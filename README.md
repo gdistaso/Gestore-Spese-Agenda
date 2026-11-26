@@ -1,11 +1,9 @@
-<div align="center">
+# 💰 Gestore Spese Personali
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Una moderna applicazione web per il tracciamento delle spese quotidiane, sviluppata con l'assistenza dell'Intelligenza Artificiale (Google Antigravity).
 
-  <h1>Built with AI Studio</h2>
-
-  <p>The fastest path from prompt to production with Gemini.</p>
-
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+## ✨ Funzionalità
+- ⚡ **Scorciatoie veloci**: inserimento con un clic per spese frequenti (pane, pasta, frutta, caffè, trasporti).
+- 🔍 **Filtro per categoria**: visualizzazione filtrata con ricalcolo immediato del totale per categoria.
+- 💾 **Salvataggio automatico**: i dati rimangono memorizzati nel browser del dispositivo (localStorage).
+- 📱 **Mobile-First**: ottimizzata per smartphone, utilizzabile come Web App.

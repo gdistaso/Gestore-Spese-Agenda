@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestore Spese — Lista, Scadenze, Note & Indice</title>
+  <meta name="description" content="Organizzatore personale: indice generale, lista della spesa, registro spese, promemoria, scadenze, note e report mensili/annuali.">
+  <meta property="og:title" content="Gestore Spese — Lista, Scadenze, Note & Indice">
+  <meta property="og:description" content="Organizzatore personale: indice generale, lista della spesa, registro spese, promemoria, scadenze, note e report mensili/annuali.">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gestore Spese">
+  <link rel="stylesheet" href="style.css?v=5.0">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Gestore Spese &amp; Agenda</h1>
+      <p class="subtitle">Indice generale, lista della spesa, spese, promemoria, scadenze e note</p>
+    </header>
+
+    <!-- Navigazione principale -->
+    <nav class="nav-tabs" aria-label="Sezioni principali">
+      <button type="button" class="tab-btn active" id="tab-index-btn">
+        🧭 Indice
+      </button>
+      <button type="button" class="tab-btn" id="tab-shopping-btn">
+        🛒 Lista <span id="shopping-badge" class="badge-count">0</span>
+      </button>
+      <button type="button" class="tab-btn" id="tab-expenses-btn">
+        💰 Spese
+      </button>
+      <button type="button" class="tab-btn" id="tab-reminders-btn">
+        ⏰ Scadenze <span id="reminders-badge" class="badge-count">0</span>
+      </button>
+      <button type="button" class="tab-btn" id="tab-notes-btn">
+        📝 Note
+      </button>
+      <button type="button" class="tab-btn" id="tab-reports-btn">
+        📊 Storico
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 0: INDICE GENERALE                                             -->
+    <!-- ===================================================================== -->
+    <main id="tab-index-view" class="tab-view active">
+      <!-- Ricerca globale nell'indice -->
+      <section class="form-section index-search-section">
+        <div class="index-search-header">
+          <div>
+            <h2>Indice Generale</h2>
+            <p class="section-hint" id="index-today-date">Panoramica completa delle attività</p>
+          </div>
+        </div>
+        <div class="index-search-bar">
+          <input
+            type="search"
+            id="index-global-search"
+            placeholder="Cerca in tutto l'indice: spese, articoli, scadenze, note..."
+            autocomplete="off"
+          >
+        </div>
+        <div id="index-search-results" class="index-search-results" style="display: none;"></div>
+      </section>
+
+      <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->
+      <section class="index-directory-grid" aria-label="Indice delle sezioni">
+        <button type="button" class="index-dir-card" data-nav-target="shopping">
+          <div class="index-dir-top">
+            <span class="index-dir-title">🛒 Lista della Spesa</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-shopping-count">0 da comprare</div>
+          <div class="index-dir-sub" id="idx-shopping-preview">Nessun articolo in attesa</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="expenses">
+          <div class="index-dir-top">
+            <span class="index-dir-title">💰 Spese Correnti</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-expenses-total">€ 0.00</div>
+          <div class="index-dir-sub" id="idx-expenses-sub">0 spese nella sessione</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="reminders">
+          <div class="index-dir-top">
+            <span class="index-dir-title">⏰ Promemoria &amp; Scadenze</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-reminders-count">0 attivi</div>
+          <div class="index-dir-sub" id="idx-reminders-sub">Nessuna scadenza imminente</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="notes">
+          <div class="index-dir-top">
+            <span class="index-dir-title">📝 Note &amp; Appunti</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-notes-count">0 note</div>
+          <div class="index-dir-sub" id="idx-notes-sub">Nessuna nota salvata</div>
+        </button>
+      </section>
+
+      <!-- Azioni rapide dall'indice -->
+      <section class="list-section">
+        <div class="list-header">
+          <h2>Azioni Rapide</h2>
+        </div>
+        <div class="quick-actions-grid">
+          <button type="button" class="quick-action-btn" id="qa-add-shopping">
+            + Articolo Lista
+          </button>
+          <button type="button" class="quick-action-btn" id="qa-add-expense">
+            + Nuova Spesa
+          </button>
+          <button type="button" class="quick-action-btn" id="qa-add-reminder">
+            + Scadenza / Promemoria
+          </button>
+          <button type="button" class="quick-action-btn" id="qa-add-note">
+            + Nuova Nota
+          </button>
+        </div>
+      </section>
+
+      <!-- Riepilogo Scadenze e Promemoria imminenti + Note fissate -->
+      <div class="index-two-col">
+        <section class="list-section">
+          <div class="list-header">
+            <h2>Prossime Scadenze &amp; Promemoria</h2>
+            <button type="button" class="btn-link" data-nav-target="reminders">Vedi tutti</button>
+          </div>
+          <ul id="index-upcoming-reminders" class="compact-list"></ul>
+          <div id="index-reminders-empty" class="empty-state">
+            <p>Nessun promemoria o scadenza attiva.</p>
+          </div>
+        </section>
+
+        <section class="list-section">
+          <div class="list-header">
+            <h2>Note in Evidenza</h2>
+            <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte</button>
+          </div>
+          <ul id="index-pinned-notes" class="compact-list"></ul>
+          <div id="index-notes-empty" class="empty-state">
+            <p>Nessuna nota salvata. Fissa le note importanti per trovarle subito qui.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Riepilogo mese corrente e link allo storico -->
+      <section class="list-section index-month-banner">
+        <div class="list-header" style="margin-bottom: 0;">
+          <div>
+            <h2 id="idx-month-title">Riepilogo Mese Corrente</h2>
+            <p class="section-hint" id="idx-month-detail">0 spese registrate nello storico questo mese</p>
+          </div>
+          <div class="index-month-right">
+            <span class="index-month-amount" id="idx-month-total">€ 0.00</span>
+            <button type="button" class="btn-link" data-nav-target="reports">Apri Storico →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Backup dati e scaricamento file singolo per Android -->
+      <section class="list-section">
+        <div class="list-header">
+          <div>
+            <h2>Backup Dati &amp; File Offline</h2>
+            <p class="section-hint">Salva o trasferisci i dati tra dispositivi, oppure scarica l'app in file unico per Android.</p>
+          </div>
+        </div>
+        <div class="backup-actions-row">
+          <button type="button" class="btn-outline" id="btn-export-backup">📤 Esporta Backup (.json)</button>
+          <button type="button" class="btn-outline" id="btn-import-backup">📥 Importa Backup (.json)</button>
+          <button type="button" class="btn-outline" id="btn-export-csv">📊 Esporta Storico (.csv)</button>
+          <a href="spese.html" download="spese.html" class="btn-outline-primary" id="btn-download-singlefile">📱 Scarica spese.html</a>
+          <input type="file" id="import-backup-input" accept=".json,application/json" style="display: none;">
+        </div>
+      </section>
+
+      <!-- Pulsante flottante per inserimento rapido spesa -->
+      <button
+        type="button"
+        id="fab-quick-expense"
+        class="fab-quick-expense"
+        title="Aggiungi una spesa subito"
+        aria-label="Aggiungi spesa rapida"
+      >
+        + Spesa
+      </button>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 1: LISTA DELLA SPESA                                           -->
+    <!-- ===================================================================== -->
+    <main id="tab-shopping-view" class="tab-view">
+      <section class="form-section">
+        <h2>📝 Aggiungi articolo alla lista</h2>
+
+        <form id="shopping-form">
+          <div class="form-group">
+            <label for="shopping-item-name">Cosa devi comprare?</label>
+            <input 
+              type="text" 
+              id="shopping-item-name" 
+              placeholder="Es. Pane, Latte, Mele, Detersivo..." 
+              required 
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="shopping-quantity">Quantità / Dettaglio (opzionale)</label>
+              <input type="text" id="shopping-quantity" placeholder="Es. 1kg, 2 pezzi, 1 pacco...">
+            </div>
+
+            <div class="form-group">
+              <label for="shopping-category">Categoria</label>
+              <select id="shopping-category">
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Casa">🏠 Casa</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Trasporti">🚗 Trasporti</option>
+                <option value="Altro">✨ Altro</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" id="btn-add-shopping">
+            ➕ Aggiungi alla Lista
+          </button>
+        </form>
+
+        <div class="quick-select-group">
+          <label for="shopping-quick-select">⚡ Oppure scegli da acquisti frequenti:</label>
+          <div class="quick-select-row">
+            <select id="shopping-quick-select">
+              <option value="">-- Seleziona o elimina una voce frequente --</option>
+            </select>
+            <button type="button" id="delete-shopping-frequent-btn" class="btn-delete-frequent" title="Elimina questa voce dagli acquisti frequenti" disabled>🗑️</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="list-section">
+        <div class="list-header">
+          <h2>Articoli da comprare</h2>
+          <div class="list-controls">
+            <button id="clear-checked-shopping-btn" class="btn-secondary" type="button" style="display:none;">
+              Cancella spuntati
+            </button>
+          </div>
+        </div>
+
+        <ul id="shopping-list" class="shopping-list"></ul>
+
+        <div id="shopping-empty-state" class="empty-state">
+          <p>La tua lista della spesa è vuota! Scrivi un articolo sopra e premi <strong>"Aggiungi alla Lista"</strong>.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 2: REGISTRO DELLE SPESE SOSTENUTE                              -->
+    <!-- ===================================================================== -->
+    <main id="tab-expenses-view" class="tab-view">
+      <section class="summary-cards">
+        <div class="card card-total">
+          <span class="label" id="total-label">Totale Spesa Corrente</span>
+          <span class="amount" id="total-amount">€ 0.00</span>
+        </div>
+        <div class="card card-count">
+          <span class="label">Numero Spese</span>
+          <span class="amount" id="total-count">0</span>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h2>Registra una Spesa</h2>
+
+        <div class="form-group quick-select-group">
+          <label for="quick-select">⚡ Acquisto frequente (seleziona per compilare):</label>
+          <div class="quick-select-row">
+            <select id="quick-select">
+              <option value="">-- Seleziona o inserisci una nuova spesa sotto --</option>
+            </select>
+            <button type="button" id="delete-frequent-btn" class="btn-delete-frequent" title="Elimina questa voce dall'elenco a discesa" disabled>🗑️</button>
+          </div>
+        </div>
+
+        <form id="expense-form">
+          <div class="form-group">
+            <label for="description">Descrizione articolo</label>
+            <input type="text" id="description" placeholder="Es. Pane, Pasta, Caffè..." required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="quantity">Quantità</label>
+              <input type="number" id="quantity" min="1" step="1" value="1" required>
+            </div>
+
+            <div class="form-group">
+              <label for="store-select">Negozio / Fornitore</label>
+              <div class="store-select-row">
+                <select id="store-select">
+                  <option value="">-- Seleziona negozio / fornitore --</option>
+                </select>
+                <button type="button" id="delete-store-btn" class="btn-delete-frequent" title="Elimina questo negozio dall'elenco" disabled>🗑️</button>
+              </div>
+              <input type="text" id="store" class="store-custom-input" placeholder="Scrivi il nome del negozio o fornitore..." autocomplete="off" style="display: none;">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="amount">Importo pagato (€)</label>
+              <div class="amount-input-row">
+                <div class="amount-input-wrap">
+                  <input type="text" id="amount" inputmode="decimal" placeholder="0.00 (es. 12.50+3.20)" required autocomplete="off">
+                  <span id="amount-eval-preview" class="amount-eval-preview" aria-live="polite" style="display: none;"></span>
+                </div>
+                <button type="button" id="toggle-amount-calc-btn" class="btn-calc-toggle" aria-expanded="false" aria-controls="amount-calc-widget" title="Apri calcolatrice rapida" aria-label="Apri calcolatrice rapida">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+                    <line x1="8" y1="6" x2="16" y2="6"></line>
+                    <line x1="8" y1="10" x2="8.01" y2="10"></line>
+                    <line x1="12" y1="10" x2="12.01" y2="10"></line>
+                    <line x1="16" y1="10" x2="16.01" y2="10"></line>
+                    <line x1="8" y1="14" x2="8.01" y2="14"></line>
+                    <line x1="12" y1="14" x2="12.01" y2="14"></line>
+                    <line x1="16" y1="14" x2="16.01" y2="14"></line>
+                    <line x1="8" y1="18" x2="8.01" y2="18"></line>
+                    <line x1="12" y1="18" x2="16" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+              <div id="amount-calc-widget" class="calc-widget" style="display: none;" role="region" aria-label="Calcolatrice rapida importo"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="category">Categoria</label>
+              <select id="category" required>
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Trasporti">🚗 Trasporti</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Casa">🏠 Casa</option>
+                <option value="Altro">✨ Altro</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary">Salva Spesa nel Registro</button>
+        </form>
+      </section>
+
+      <section class="list-section">
+        <div class="list-header">
+          <h2>Ultime spese registrate</h2>
+          <div class="list-controls">
+            <select id="filter-category" class="filter-select" title="Filtra per categoria">
+              <option value="ALL">🔍 Tutte le categorie</option>
+              <option value="Alimentari">🛒 Alimentari</option>
+              <option value="Trasporti">🚗 Trasporti</option>
+              <option value="Svago">🍿 Svago</option>
+              <option value="Casa">🏠 Casa</option>
+              <option value="Altro">✨ Altro</option>
+            </select>
+            <button id="clear-all-btn" class="btn-secondary" type="button" title="Azzera le spese correnti per iniziare una nuova spesa (lo storico resta salvato)">Svuota spese</button>
+          </div>
+        </div>
+
+        <ul id="expense-list" class="expense-list"></ul>
+
+        <div id="empty-state" class="empty-state">
+          <p id="empty-state-text">Nessuna spesa registrata. Aggiungine una dal modulo sopra!</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 3: PROMEMORIA E SCADENZE                                       -->
+    <!-- ===================================================================== -->
+    <main id="tab-reminders-view" class="tab-view">
+      <section class="summary-cards">
+        <div class="card card-total">
+          <span class="label">Attivi da completare</span>
+          <span class="amount" id="reminders-active-count">0</span>
+        </div>
+        <div class="card card-urgent">
+          <span class="label">Scaduti o Oggi</span>
+          <span class="amount" id="reminders-urgent-count">0</span>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-header-row">
+          <h2 id="reminder-form-title">Nuovo Promemoria / Scadenza</h2>
+          <button type="button" id="reminder-cancel-edit-btn" class="btn-ghost" style="display: none;">Annulla modifica</button>
+        </div>
+
+        <form id="reminder-form">
+          <input type="hidden" id="reminder-edit-id" value="">
+
+          <div class="form-group">
+            <label for="reminder-title">Titolo promemoria o scadenza</label>
+            <input
+              type="text"
+              id="reminder-title"
+              placeholder="Es. Bolletta luce, Assicurazione auto, Controllo caldaia..."
+              required
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="reminder-type">Tipo</label>
+              <select id="reminder-type">
+                <option value="Scadenza">📅 Scadenza</option>
+                <option value="Promemoria">⏰ Promemoria</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="reminder-category">Categoria</label>
+              <select id="reminder-category">
+                <option value="Casa">🏠 Casa / Utenze</option>
+                <option value="Trasporti">🚗 Trasporti / Auto</option>
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Altro">✨ Altro / Personale</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="reminder-date">Data scadenza (opzionale)</label>
+              <input type="date" id="reminder-date">
+            </div>
+
+            <div class="form-group">
+              <label for="reminder-time">Ora (opzionale)</label>
+              <input type="time" id="reminder-time">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="reminder-priority">Priorità</label>
+              <select id="reminder-priority">
+                <option value="Normale">Normale</option>
+                <option value="Alta">Alta</option>
+                <option value="Bassa">Bassa</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="reminder-amount">Importo previsto € (opzionale)</label>
+              <input type="number" id="reminder-amount" step="0.01" min="0" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="reminder-recurrence">Ricorrenza</label>
+              <select id="reminder-recurrence">
+                <option value="Nessuna">Nessuna (una tantum)</option>
+                <option value="Mensile">Mensile</option>
+                <option value="Annuale">Annuale</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="reminder-note">Dettaglio breve (opzionale)</label>
+              <input type="text" id="reminder-note" placeholder="Es. Addebito SEPA, sportello...">
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" id="reminder-submit-btn">
+            Salva Promemoria / Scadenza
+          </button>
+        </form>
+      </section>
+
+      <section class="list-section">
+        <div class="list-header">
+          <h2>Elenco Scadenze &amp; Promemoria</h2>
+          <div class="list-controls">
+            <select id="reminder-filter-status" class="filter-select" title="Filtra per stato">
+              <option value="PENDING">Da completare</option>
+              <option value="URGENT">Scaduti / Imminenti</option>
+              <option value="ALL">Tutti</option>
+              <option value="COMPLETED">Completati</option>
+            </select>
+            <select id="reminder-filter-type" class="filter-select" title="Filtra per tipo">
+              <option value="ALL">Tutti i tipi</option>
+              <option value="Scadenza">Solo Scadenze</option>
+              <option value="Promemoria">Solo Promemoria</option>
+            </select>
+            <button id="clear-completed-reminders-btn" class="btn-secondary" type="button" style="display: none;">
+              Elimina completati
+            </button>
+          </div>
+        </div>
+
+        <ul id="reminders-list" class="reminders-list"></ul>
+
+        <div id="reminders-empty-state" class="empty-state">
+          <p id="reminders-empty-text">Nessun promemoria o scadenza registrata. Aggiungine una sopra!</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 4: NOTE E APPUNTI                                              -->
+    <!-- ===================================================================== -->
+    <main id="tab-notes-view" class="tab-view">
+      <section class="form-section">
+        <div class="form-header-row">
+          <h2 id="note-form-title">Nuova Nota</h2>
+          <button type="button" id="note-cancel-edit-btn" class="btn-ghost" style="display: none;">Annulla modifica</button>
+        </div>
+
+        <form id="note-form">
+          <input type="hidden" id="note-edit-id" value="">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="note-title">Titolo</label>
+              <input
+                type="text"
+                id="note-title"
+                placeholder="Es. Lista documenti, Budget vacanze, Numeri utili..."
+                required
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="note-category">Cartella / Argomento</label>
+              <select id="note-category">
+                <option value="Generale">Generale</option>
+                <option value="Spese e Budget">Spese e Budget</option>
+                <option value="Casa">Casa</option>
+                <option value="Lavoro">Lavoro</option>
+                <option value="Personale">Personale</option>
+                <option value="Idee">Idee</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="note-content">Testo della nota</label>
+            <textarea
+              id="note-content"
+              rows="4"
+              placeholder="Scrivi qui i tuoi appunti, dettagli o elenchi..."
+              required
+            ></textarea>
+          </div>
+
+          <label class="checkbox-inline" for="note-pinned">
+            <input type="checkbox" id="note-pinned">
+            <span>📌 Fissa in alto e mostra nell'Indice Generale</span>
+          </label>
+
+          <button type="submit" class="btn-primary" id="note-submit-btn">
+            Salva Nota
+          </button>
+        </form>
+      </section>
+
+      <section class="list-section">
+        <div class="list-header">
+          <h2>Le tue Note (<span id="notes-total-count">0</span>)</h2>
+          <div class="list-controls">
+            <input
+              type="search"
+              id="note-search-input"
+              class="filter-input"
+              placeholder="Cerca nelle note..."
+              autocomplete="off"
+            >
+            <select id="note-filter-category" class="filter-select" title="Filtra per argomento">
+              <option value="ALL">Tutte le cartelle</option>
+              <option value="Generale">Generale</option>
+              <option value="Spese e Budget">Spese e Budget</option>
+              <option value="Casa">Casa</option>
+              <option value="Lavoro">Lavoro</option>
+              <option value="Personale">Personale</option>
+              <option value="Idee">Idee</option>
+            </select>
+          </div>
+        </div>
+
+        <ul id="notes-list" class="notes-list"></ul>
+
+        <div id="notes-empty-state" class="empty-state">
+          <p id="notes-empty-text">Nessuna nota salvata. Scrivi il tuo primo appunto sopra!</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 5: STORICO, REPORT MENSILE E ANNUALE                           -->
+    <!-- ===================================================================== -->
+    <main id="tab-reports-view" class="tab-view">
+      <!-- Selettore modalità: Mensile vs Annuale -->
+      <section class="form-section">
+        <div class="report-mode-toggle">
+          <button type="button" class="btn-mode active" id="btn-mode-monthly">📅 Vista Mensile</button>
+          <button type="button" class="btn-mode" id="btn-mode-yearly">📆 Vista Annuale</button>
+        </div>
+
+        <!-- Selettore del Mese -->
+        <div id="section-select-month" class="form-group" style="margin-top: 14px; margin-bottom: 0;">
+          <label for="report-month-select">Seleziona il Mese da consultare:</label>
+          <select id="report-month-select">
+            <!-- Popolato dinamicamente da JavaScript -->
+          </select>
+        </div>
+
+        <!-- Selettore dell'Anno -->
+        <div id="section-select-year" class="form-group" style="margin-top: 14px; margin-bottom: 0; display: none;">
+          <label for="report-year-select">Seleziona l'Anno da consultare:</label>
+          <select id="report-year-select">
+            <!-- Popolato dinamicamente da JavaScript -->
+          </select>
+        </div>
+      </section>
+
+      <!-- Totali del Periodo Selezionato -->
+      <section class="summary-cards">
+        <div class="card card-total">
+          <span class="label" id="report-summary-label">Totale Mese</span>
+          <span class="amount" id="report-total-amount">€ 0.00</span>
+        </div>
+        <div class="card card-count">
+          <span class="label">Numero Spese</span>
+          <span class="amount" id="report-total-count">0</span>
+        </div>
+      </section>
+
+      <!-- Grafico a Barre Recharts (Spese Mensili per Categoria) -->
+      <section class="list-section" id="reports-chart-section">
+        <div class="list-header">
+          <div>
+            <h2 id="reports-chart-title">Spese per Categoria</h2>
+            <p class="section-hint" id="reports-chart-subtitle">Distribuzione delle spese nel periodo selezionato</p>
+          </div>
+        </div>
+        <div id="reports-chart-root" class="reports-chart-root"></div>
+      </section>
+
+      <!-- Grafico a Torta D3 (Peso Percentuale sul Totale Mensile) -->
+      <section class="list-section" id="reports-pie-section">
+        <div class="list-header">
+          <div>
+            <h2 id="reports-pie-title">Peso Percentuale Categorie</h2>
+            <p class="section-hint" id="reports-pie-subtitle">Incidenza percentuale di ciascuna categoria sul totale del mese</p>
+          </div>
+        </div>
+        <div id="reports-pie-root" class="reports-pie-root"></div>
+      </section>
+
+      <!-- Tabella / Ripartizione Mesi (Visibile solo in Vista Annuale) -->
+      <section id="yearly-breakdown-section" class="list-section" style="display: none;">
+        <h2>Ripartizione Mese per Mese</h2>
+        <div id="yearly-months-grid" class="yearly-months-grid">
+          <!-- Popolato dinamicamente -->
+        </div>
+      </section>
+
+      <!-- Elenco Dettagliato Spese del Periodo -->
+      <section class="list-section">
+        <div class="list-header">
+          <h2 id="report-list-title">Dettaglio Spese</h2>
+          <div class="list-controls">
+            <button type="button" class="btn-outline btn-sm-export" id="btn-export-report-csv" title="Esporta le spese del periodo selezionato in CSV">📥 Esporta Periodo (.csv)</button>
+            <button type="button" class="btn-outline btn-sm-export" id="btn-export-all-csv" title="Esporta tutto lo storico delle spese in CSV">📊 Esporta Tutto (.csv)</button>
+          </div>
+        </div>
+
+        <ul id="report-expense-list" class="expense-list"></ul>
+
+        <div id="report-empty-state" class="empty-state">
+          <p>Nessuna spesa trovata per questo periodo.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Overlay inserimento spesa rapida dall'Indice -->
+  <div id="quick-expense-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quick-expense-modal-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="quick-expense-modal-title">Nuova Spesa Rapida</h2>
+        <button type="button" id="quick-expense-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+
+      <form id="quick-expense-form">
+        <div class="form-group">
+          <label for="quick-expense-frequent">⚡ Acquisto frequente (opzionale)</label>
+          <select id="quick-expense-frequent">
+            <option value="">-- Compila manualmente sotto --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="quick-expense-desc">Descrizione articolo</label>
+          <input type="text" id="quick-expense-desc" placeholder="Es. Pane, Caffè, Carburante..." required autocomplete="off">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="quick-expense-amount">Importo (€)</label>
+            <div class="amount-input-row">
+              <div class="amount-input-wrap">
+                <input type="text" id="quick-expense-amount" inputmode="decimal" placeholder="0.00 (es. 12.50+3.20)" required autocomplete="off">
+                <span id="quick-amount-eval-preview" class="amount-eval-preview" aria-live="polite" style="display: none;"></span>
+              </div>
+              <button type="button" id="toggle-quick-amount-calc-btn" class="btn-calc-toggle" aria-expanded="false" aria-controls="quick-amount-calc-widget" title="Apri calcolatrice rapida" aria-label="Apri calcolatrice rapida">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+                  <line x1="8" y1="6" x2="16" y2="6"></line>
+                  <line x1="8" y1="10" x2="8.01" y2="10"></line>
+                  <line x1="12" y1="10" x2="12.01" y2="10"></line>
+                  <line x1="16" y1="10" x2="16.01" y2="10"></line>
+                  <line x1="8" y1="14" x2="8.01" y2="14"></line>
+                  <line x1="12" y1="14" x2="12.01" y2="14"></line>
+                  <line x1="16" y1="14" x2="16.01" y2="14"></line>
+                  <line x1="8" y1="18" x2="8.01" y2="18"></line>
+                  <line x1="12" y1="18" x2="16" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <div id="quick-amount-calc-widget" class="calc-widget" style="display: none;" role="region" aria-label="Calcolatrice rapida importo"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="quick-expense-category">Categoria</label>
+            <select id="quick-expense-category" required>
+              <option value="Alimentari">🛒 Alimentari</option>
+              <option value="Trasporti">🚗 Trasporti</option>
+              <option value="Svago">🍿 Svago</option>
+              <option value="Casa">🏠 Casa</option>
+              <option value="Altro">✨ Altro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="quick-expense-qty">Quantità</label>
+            <input type="number" id="quick-expense-qty" min="1" step="1" value="1" required>
+          </div>
+
+          <div class="form-group">
+            <label for="quick-expense-store-select">Negozio / Fornitore (opzionale)</label>
+            <select id="quick-expense-store-select">
+              <option value="">-- Seleziona negozio --</option>
+            </select>
+            <input type="text" id="quick-expense-store" class="store-custom-input" placeholder="Scrivi il nome del negozio..." autocomplete="off" style="display: none;">
+          </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 8px;">
+          <button type="button" id="quick-expense-cancel-btn" class="btn-modal-cancel">Annulla</button>
+          <button type="submit" class="btn-modal-save">Salva Spesa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale di conferma in-app (evita window.confirm/alert bloccati negli iframe) -->
+  <div id="app-confirm-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="app-confirm-message" style="display: none;">
+    <div class="modal-box">
+      <p id="app-confirm-message" class="modal-message"></p>
+      <div class="modal-actions">
+        <button type="button" id="app-confirm-cancel" class="btn-modal-cancel">Annulla</button>
+        <button type="button" id="app-confirm-ok" class="btn-modal-confirm">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast di notifica -->
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
+
+  <script src="reports-chart.bundle.js?v=5.0"></script>
+  <script src="app.js?v=5.0"></script>
+</body>
+</html>
