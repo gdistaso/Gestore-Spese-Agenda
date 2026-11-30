@@ -3135,6 +3135,219 @@ button {
   }
 }
 
+/* ==========================================================================
+   CONTROLLO CONNESSIONE, AVVISO COOKIE & GUIDA TROUBLESHOOTING
+   ========================================================================== */
+.connection-warning-banner {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.08);
+}
+
+.connection-warning-banner.is-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  border-left-color: #dc2626;
+}
+
+.connection-warning-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.connection-warning-banner.is-error .connection-warning-title {
+  color: #991b1b;
+}
+
+.connection-warning-text {
+  margin-top: 3px;
+  font-size: 0.84rem;
+  color: #78350f;
+  line-height: 1.45;
+}
+
+.connection-warning-banner.is-error .connection-warning-text {
+  color: #7f1d1d;
+}
+
+.connection-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-warning-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.btn-warning-link:hover {
+  background: #b45309;
+}
+
+.connection-warning-banner.is-error .btn-warning-link {
+  background: #dc2626;
+}
+
+.connection-warning-banner.is-error .btn-warning-link:hover {
+  background: #b91c1c;
+}
+
+.download-env-status-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.download-env-status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: #1e293b;
+}
+
+.troubleshooting-inline-link {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.download-env-status-list,
+.troubleshooting-checks-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.env-check-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.83rem;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  line-height: 1.4;
+}
+
+.env-check-item.is-ok {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.env-check-item.is-warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.env-check-item.is-fail {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.env-check-label {
+  font-weight: 700;
+}
+
+.env-check-detail {
+  font-size: 0.78rem;
+  opacity: 0.92;
+  margin-top: 2px;
+}
+
+.env-check-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.troubleshooting-status-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.troubleshooting-status-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  color: #111827;
+}
+
+.troubleshooting-guide-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.troubleshooting-step-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-left: 3px solid #2563eb;
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+
+.troubleshooting-step-card h3 {
+  font-size: 0.92rem;
+  color: #1e3a8a;
+  margin-bottom: 6px;
+}
+
+.troubleshooting-step-card ul {
+  padding-left: 18px;
+  font-size: 0.84rem;
+  color: #374151;
+  line-height: 1.48;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+
 </style>
 </head>
 <body>
@@ -3173,6 +3386,19 @@ button {
         🎯 Risparmi
       </button>
     </nav>
+
+    <!-- Avviso Connessione & Compatibilità Browser (visibile solo se rileva blocchi o servizi non raggiungibili) -->
+    <aside id="connection-warning-banner" class="connection-warning-banner" role="alert" style="display: none;">
+      <div class="connection-warning-body">
+        <div class="connection-warning-title" id="connection-warning-title">⚠️ Attenzione: verifica connessione o impostazioni browser</div>
+        <p class="connection-warning-text" id="connection-warning-text"></p>
+      </div>
+      <div class="connection-warning-actions">
+        <button type="button" id="btn-recheck-connection" class="btn-outline btn-sm-export">🔄 Ricontrolla</button>
+        <a href="#troubleshooting" id="btn-open-troubleshooting-banner" class="btn-warning-link">🔧 Troubleshooting</a>
+        <button type="button" id="btn-dismiss-connection-warning" class="btn-icon-action" aria-label="Chiudi avviso">✕</button>
+      </div>
+    </aside>
 
     <!-- ===================================================================== -->
     <!-- SCHEDA 0: INDICE GENERALE                                             -->
@@ -3324,6 +3550,7 @@ button {
           <button type="button" class="btn-outline" id="btn-import-backup">📥 Importa Backup (.json)</button>
           <button type="button" class="btn-outline" id="btn-export-csv">📊 Esporta Storico (.csv)</button>
           <button type="button" class="btn-outline-primary" id="btn-download-singlefile">📱 Scarica App Offline (spese.html)</button>
+          <button type="button" class="btn-outline" id="btn-open-troubleshooting-backup">🔧 Troubleshooting</button>
           <input type="file" id="import-backup-input" accept=".json,application/json" style="display: none;">
         </div>
       </section>
@@ -4463,8 +4690,79 @@ button {
         </ul>
       </div>
 
+      <div id="download-env-status-box" class="download-env-status-box" style="display: none;">
+        <div class="download-env-status-header">
+          <strong>🔎 Controllo Connessione &amp; Browser</strong>
+          <a href="#troubleshooting" id="btn-open-troubleshooting-modal" class="troubleshooting-inline-link">🔧 Apri Guida Troubleshooting</a>
+        </div>
+        <ul id="download-env-status-list" class="download-env-status-list"></ul>
+      </div>
+
       <div class="modal-actions">
+        <button type="button" id="btn-recheck-connection-modal" class="btn-outline">🔄 Ricontrolla servizi</button>
         <button type="button" id="app-download-done-btn" class="btn-modal-cancel">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Guida Troubleshooting Connessione, Cookie & Download -->
+  <div id="troubleshooting-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="troubleshooting-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="troubleshooting-title">🔧 Troubleshooting — Connessione &amp; Download</h2>
+        <button type="button" id="troubleshooting-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+
+      <p class="section-hint" style="font-size: 0.9rem; color: #374151; line-height: 1.5;">
+        Questa diagnostica verifica se l'app riesce a raggiungere i servizi locali e se il tuo browser consente cookie e scaricamento file.
+      </p>
+
+      <div class="troubleshooting-status-card">
+        <div class="troubleshooting-status-top">
+          <strong>Stato attuale dei controlli</strong>
+          <button type="button" id="btn-troubleshooting-recheck" class="btn-outline btn-sm-export">🔄 Esegui controllo ora</button>
+        </div>
+        <ul id="troubleshooting-checks-list" class="troubleshooting-checks-list"></ul>
+      </div>
+
+      <div class="troubleshooting-guide-sections">
+        <div class="troubleshooting-step-card">
+          <h3>1. Avviso "Cookie di sicurezza bloccato" su iPhone / Safari</h3>
+          <ul>
+            <li>Apri <strong>Impostazioni → Safari</strong> sul telefono e disattiva temporaneamente <em>Impedisci monitoraggio tra siti web</em> e <em>Blocca tutti i cookie</em>.</li>
+            <li>Apri il link direttamente in <strong>Safari</strong> o <strong>Chrome</strong> (non dentro WhatsApp, Telegram o Gmail).</li>
+            <li>In alternativa, scarica <code>spese.html</code> su PC e inviatelo sul telefono per aprirlo in locale senza bisogno di cookie o login.</li>
+          </ul>
+        </div>
+
+        <div class="troubleshooting-step-card">
+          <h3>2. Il download di <code>spese.html</code> non parte sul PC</h3>
+          <ul>
+            <li>Se stai usando l'app dentro la finestra di anteprima di Google AI Studio, il riquadro protetto può bloccare i download automatici.</li>
+            <li>Clicca l'icona <strong>↗ Apri in nuova scheda</strong> in alto nell'anteprima, oppure usa <strong>↗️ Scarica in nuova scheda</strong> nel pannello Scarica App.</li>
+            <li>Come alternativa immediata, clicca <strong>📋 Copia file HTML</strong>, incolla in Blocco Note e salva come <code>spese.html</code>.</li>
+          </ul>
+        </div>
+
+        <div class="troubleshooting-step-card">
+          <h3>3. Errore "The requested URL was not found on this server"</h3>
+          <ul>
+            <li>Controlla di usare il link dell'app attiva o di aver prima premuto <strong>Share / Condividi</strong> in Google AI Studio se usi il link condiviso.</li>
+            <li>Evita di digitare manualmente percorsi come <code>/sepese.html</code>: usa i pulsanti dentro <strong>📲 Scarica App</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="troubleshooting-step-card">
+          <h3>4. Servizi locali non raggiungibili</h3>
+          <ul>
+            <li>Se il controllo segnala che i servizi locali non rispondono, verifica la connessione Wi-Fi/dati o ricarica la pagina.</li>
+            <li>Anche se i servizi locali o la rete sono assenti, lista della spesa, registro spese, note e storico continuano a funzionare offline dal dispositivo.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="troubleshooting-done-btn" class="btn-primary">Ho capito, chiudi</button>
       </div>
     </div>
   </div>
@@ -7296,7 +7594,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v16";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v17";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -11428,6 +11726,9 @@ function openAppDownloadOverlay() {
   }
   appDownloadOverlay.style.display = "flex";
   prepareSingleFileOfflinePayload().catch(() => {});
+  if (typeof runConnectionDiagnostics === "function") {
+    runConnectionDiagnostics(false).catch(() => {});
+  }
 }
 
 function closeAppDownloadOverlay() {
@@ -11464,9 +11765,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
     fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=16.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=16.0", { cache: "no-store" }),
-    fetch("app.js?v=16.0", { cache: "no-store" }),
+    fetch("style.css?v=17.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=17.0", { cache: "no-store" }),
+    fetch("app.js?v=17.0", { cache: "no-store" }),
   ]);
 
   if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
@@ -12739,6 +13040,407 @@ function initDeviceNotifications() {
 }
 
 // ==============================================================================
+// 13D. CONTROLLO CONNESSIONE, SERVIZI LOCALI & COMPATIBILITÀ BROWSER
+// ==============================================================================
+const connectionWarningBanner = document.getElementById("connection-warning-banner");
+const connectionWarningTitle = document.getElementById("connection-warning-title");
+const connectionWarningText = document.getElementById("connection-warning-text");
+const btnRecheckConnection = document.getElementById("btn-recheck-connection");
+const btnOpenTroubleshootingBanner = document.getElementById("btn-open-troubleshooting-banner");
+const btnDismissConnectionWarning = document.getElementById("btn-dismiss-connection-warning");
+
+const downloadEnvStatusBox = document.getElementById("download-env-status-box");
+const downloadEnvStatusList = document.getElementById("download-env-status-list");
+const btnOpenTroubleshootingModal = document.getElementById("btn-open-troubleshooting-modal");
+const btnRecheckConnectionModal = document.getElementById("btn-recheck-connection-modal");
+const btnOpenTroubleshootingBackup = document.getElementById("btn-open-troubleshooting-backup");
+
+const troubleshootingOverlay = document.getElementById("troubleshooting-overlay");
+const troubleshootingCloseBtn = document.getElementById("troubleshooting-close-btn");
+const troubleshootingDoneBtn = document.getElementById("troubleshooting-done-btn");
+const btnTroubleshootingRecheck = document.getElementById("btn-troubleshooting-recheck");
+const troubleshootingChecksList = document.getElementById("troubleshooting-checks-list");
+
+let connectionWarningDismissed = false;
+let connectionCheckIntervalId = null;
+let lastDiagnosticReport = null;
+
+function testBrowserCookieAndStorage() {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  const isIos = /iPad|iPhone|iPod/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|FxiOS/i.test(ua);
+  const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Telegram|Line|GSA/i.test(ua);
+  const isIframe = (() => {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  })();
+
+  let cookieWritable = false;
+  try {
+    if (navigator.cookieEnabled !== false) {
+      const testName = "__gs_cookie_chk";
+      const attrs =
+        window.location.protocol === "https:" && isIframe
+          ? "; path=/; SameSite=None; Secure"
+          : "; path=/; SameSite=Lax";
+      document.cookie = `${testName}=1${attrs}`;
+      cookieWritable = document.cookie.includes(`${testName}=1`);
+      document.cookie = `${testName}=; Max-Age=0${attrs}`;
+
+      if (!cookieWritable && window.location.protocol === "https:" && isIframe) {
+        document.cookie = `${testName}=1; path=/; SameSite=Lax`;
+        cookieWritable = document.cookie.includes(`${testName}=1`);
+        document.cookie = `${testName}=; Max-Age=0; path=/; SameSite=Lax`;
+      }
+    }
+  } catch {
+    cookieWritable = false;
+  }
+
+  let storageWritable = false;
+  try {
+    const key = "__gs_ls_chk";
+    localStorage.setItem(key, "1");
+    storageWritable = localStorage.getItem(key) === "1";
+    localStorage.removeItem(key);
+  } catch {
+    storageWritable = false;
+  }
+
+  const blobSupported =
+    typeof Blob !== "undefined" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL === "function";
+
+  return {
+    cookieEnabledFlag: navigator.cookieEnabled !== false,
+    cookieWritable,
+    storageWritable,
+    blobSupported,
+    isIos,
+    isSafari,
+    isInAppBrowser,
+    isIframe,
+  };
+}
+
+async function pingLocalEndpoint(url, method = "GET", timeoutMs = 3500) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      method,
+      cache: "no-store",
+      credentials: "same-origin",
+      signal: controller ? controller.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
+    return { reachable: res.ok, status: res.status };
+  } catch {
+    if (timer) clearTimeout(timer);
+    return { reachable: false, status: 0 };
+  }
+}
+
+function renderCheckItemsIntoList(listEl, checks) {
+  if (!listEl) return;
+  listEl.innerHTML = "";
+  checks.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = `env-check-item is-${item.level}`;
+    const badgeLabel =
+      item.level === "ok" ? "OK" : item.level === "warn" ? "Avviso" : "Bloccato";
+    li.innerHTML = `
+      <div>
+        <div class="env-check-label">${escapeHtml(item.label)}</div>
+        <div class="env-check-detail">${escapeHtml(item.detail)}</div>
+      </div>
+      <span class="env-check-badge">${badgeLabel}</span>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function updateConnectionUiFromReport(report) {
+  if (!report) return;
+
+  if (downloadEnvStatusBox && downloadEnvStatusList) {
+    downloadEnvStatusBox.style.display = "flex";
+    renderCheckItemsIntoList(downloadEnvStatusList, report.checks);
+  }
+  if (troubleshootingChecksList) {
+    renderCheckItemsIntoList(troubleshootingChecksList, report.checks);
+  }
+
+  if (!connectionWarningBanner) return;
+  if (report.warnings.length === 0 || (connectionWarningDismissed && !report.hasCriticalFailure)) {
+    connectionWarningBanner.style.display = "none";
+    return;
+  }
+
+  connectionWarningBanner.classList.toggle("is-error", report.hasCriticalFailure);
+  if (connectionWarningTitle) {
+    connectionWarningTitle.textContent = report.hasCriticalFailure
+      ? "⚠️ Servizi locali non raggiungibili o blocco browser rilevato"
+      : "⚠️ Possibile blocco download o cookie nel browser";
+  }
+  if (connectionWarningText) {
+    connectionWarningText.textContent = report.warnings.join(" • ");
+  }
+  connectionWarningBanner.style.display = "flex";
+}
+
+async function runConnectionDiagnostics(showFeedbackToast = false) {
+  const env = testBrowserCookieAndStorage();
+  const httpMode = isHttpProtocol();
+  const isOnline = typeof navigator === "undefined" ? true : navigator.onLine !== false;
+  const checks = [];
+  const warnings = [];
+  let hasCriticalFailure = false;
+
+  if (!httpMode) {
+    checks.push({
+      level: "ok",
+      label: "Modalità file offline locale",
+      detail: "Stai usando l'app direttamente dal file locale sul dispositivo.",
+    });
+    checks.push({
+      level: "ok",
+      label: "File offline spese.html",
+      detail: "Pronto e funzionante in locale senza server.",
+    });
+  } else if (!isOnline) {
+    checks.push({
+      level: "warn",
+      label: "Servizi locali e rete",
+      detail: "Dispositivo offline: l'app usa i dati salvati in cache.",
+    });
+    warnings.push("Sei offline: alcuni servizi locali e il cambio valuta live non sono raggiungibili.");
+  } else {
+    const [healthRes, speseRes, fxRes] = await Promise.all([
+      pingLocalEndpoint("/api/health", "GET"),
+      pingLocalEndpoint("/spese.html", "HEAD"),
+      pingLocalEndpoint("/api/exchange-rates", "GET"),
+    ]);
+
+    if (healthRes.reachable) {
+      checks.push({
+        level: "ok",
+        label: "Servizi locali app",
+        detail: fxRes.reachable
+          ? "Server locale e servizio cambio valuta raggiungibili."
+          : "Server locale attivo (servizio cambio valuta in modalità fallback).",
+      });
+    } else {
+      hasCriticalFailure = true;
+      checks.push({
+        level: "fail",
+        label: "Servizi locali app",
+        detail: "Impossibile contattare il server locale (/api/health).",
+      });
+      warnings.push("I servizi locali dell'app non rispondono al momento.");
+    }
+
+    if (speseRes.reachable) {
+      checks.push({
+        level: "ok",
+        label: "Pacchetto offline (spese.html)",
+        detail: "Disponibile sul server locale per il download.",
+      });
+    } else {
+      hasCriticalFailure = true;
+      checks.push({
+        level: "fail",
+        label: "Pacchetto offline (spese.html)",
+        detail: "File non raggiungibile dal server (possibile blocco sessione/proxy).",
+      });
+      warnings.push("Il file spese.html non risulta raggiungibile dal server locale.");
+    }
+  }
+
+  if (!env.cookieEnabledFlag || !env.cookieWritable || !env.storageWritable) {
+    hasCriticalFailure = true;
+    checks.push({
+      level: "fail",
+      label: "Cookie & archiviazione browser",
+      detail:
+        "I cookie o la memoria locale risultano bloccati. Questo può impedire il salvataggio e i download.",
+    });
+    warnings.push(
+      "Il tuo browser blocca i cookie o l'archiviazione locale: i download e l'accesso possono fallire."
+    );
+  } else if ((env.isSafari || env.isIos) && (env.isIframe || httpMode)) {
+    checks.push({
+      level: "warn",
+      label: "Cookie su Safari / iOS",
+      detail:
+        "Safari può bloccare i cookie di sicurezza nei riquadri o reindirizzamenti Google.",
+    });
+    warnings.push(
+      "Su Safari/iOS il blocco dei cookie tra siti può impedire l'apertura o il download."
+    );
+  } else if (env.isInAppBrowser) {
+    checks.push({
+      level: "warn",
+      label: "Browser integrato in app",
+      detail:
+        "Stai aprendo l'app dentro WhatsApp/Mail/Social: i download potrebbero essere bloccati.",
+    });
+    warnings.push("Apri l'app in Chrome o Safari esterni per scaricare correttamente i file.");
+  } else {
+    checks.push({
+      level: "ok",
+      label: "Cookie & archiviazione browser",
+      detail: "Cookie di sessione e memoria locale abilitati.",
+    });
+  }
+
+  if (env.isIframe) {
+    checks.push({
+      level: "warn",
+      label: "Finestra di anteprima (iframe)",
+      detail:
+        "Il riquadro di anteprima può bloccare i download diretti: usa 'Scarica in nuova scheda' o apri fuori dall'anteprima.",
+    });
+    warnings.push(
+      "L'app è aperta nel riquadro di anteprima: il browser potrebbe bloccare il download diretto dei file."
+    );
+  } else if (!env.blobSupported) {
+    checks.push({
+      level: "warn",
+      label: "Compatibilità download",
+      detail: "Download Blob locale limitato in questo browser.",
+    });
+    warnings.push("Il browser attuale potrebbe non supportare il download locale del file.");
+  } else {
+    checks.push({
+      level: "ok",
+      label: "Compatibilità download",
+      detail: "Download diretto e copia HTML supportati.",
+    });
+  }
+
+  lastDiagnosticReport = {
+    checkedAt: Date.now(),
+    checks,
+    warnings,
+    hasCriticalFailure,
+  };
+
+  updateConnectionUiFromReport(lastDiagnosticReport);
+
+  if (showFeedbackToast) {
+    if (warnings.length === 0) {
+      showToast("Controllo completato: servizi locali e impostazioni browser OK.");
+    } else {
+      showToast("Rilevato un possibile blocco: consulta la guida Troubleshooting.");
+    }
+  }
+
+  return lastDiagnosticReport;
+}
+
+function openTroubleshootingModal() {
+  if (!troubleshootingOverlay) return;
+  troubleshootingOverlay.style.display = "flex";
+  runConnectionDiagnostics(false).catch(() => {});
+}
+
+function closeTroubleshootingModal() {
+  if (!troubleshootingOverlay) return;
+  troubleshootingOverlay.style.display = "none";
+}
+
+if (btnDismissConnectionWarning) {
+  btnDismissConnectionWarning.addEventListener("click", () => {
+    connectionWarningDismissed = true;
+    if (connectionWarningBanner) connectionWarningBanner.style.display = "none";
+  });
+}
+
+if (btnRecheckConnection) {
+  btnRecheckConnection.addEventListener("click", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(true);
+  });
+}
+
+if (btnRecheckConnectionModal) {
+  btnRecheckConnectionModal.addEventListener("click", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(true);
+  });
+}
+
+if (btnTroubleshootingRecheck) {
+  btnTroubleshootingRecheck.addEventListener("click", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(true);
+  });
+}
+
+if (btnOpenTroubleshootingBanner) {
+  btnOpenTroubleshootingBanner.addEventListener("click", (e) => {
+    e.preventDefault();
+    openTroubleshootingModal();
+  });
+}
+
+if (btnOpenTroubleshootingModal) {
+  btnOpenTroubleshootingModal.addEventListener("click", (e) => {
+    e.preventDefault();
+    openTroubleshootingModal();
+  });
+}
+
+if (btnOpenTroubleshootingBackup) {
+  btnOpenTroubleshootingBackup.addEventListener("click", () => {
+    openTroubleshootingModal();
+  });
+}
+
+if (troubleshootingCloseBtn) {
+  troubleshootingCloseBtn.addEventListener("click", closeTroubleshootingModal);
+}
+if (troubleshootingDoneBtn) {
+  troubleshootingDoneBtn.addEventListener("click", closeTroubleshootingModal);
+}
+if (troubleshootingOverlay) {
+  troubleshootingOverlay.addEventListener("click", (e) => {
+    if (e.target === troubleshootingOverlay) closeTroubleshootingModal();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && troubleshootingOverlay && troubleshootingOverlay.style.display === "flex") {
+    closeTroubleshootingModal();
+  }
+});
+
+function initConnectionMonitor() {
+  runConnectionDiagnostics(false).catch(() => {});
+  if (connectionCheckIntervalId) clearInterval(connectionCheckIntervalId);
+  connectionCheckIntervalId = setInterval(() => {
+    runConnectionDiagnostics(false).catch(() => {});
+  }, 60000);
+
+  window.addEventListener("online", () => {
+    runConnectionDiagnostics(false).catch(() => {});
+  });
+  window.addEventListener("offline", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(false).catch(() => {});
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      runConnectionDiagnostics(false).catch(() => {});
+    }
+  });
+}
+
+// ==============================================================================
 // 14. AVVIO INIZIALE
 // ==============================================================================
 renderFrequentDropdowns();
@@ -12752,6 +13454,11 @@ renderSavingsCalculator();
 renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);
+initConnectionMonitor();
+
+if (typeof window !== "undefined" && window.location.hash === "#troubleshooting") {
+  setTimeout(() => openTroubleshootingModal(), 150);
+}
 
 (function handleInitialTabFromUrl() {
   try {

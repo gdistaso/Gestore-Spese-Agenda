@@ -13,6 +13,15 @@ const FX_UPSTREAM_URL = "https://api.frankfurter.app/latest?from=EUR";
 const FX_CACHE_TTL_MS = 60 * 60 * 1000;
 let fxMemoryCache = null;
 
+app.get("/api/health", (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  return res.json({
+    ok: true,
+    service: "gestore-spese",
+    timestamp: Date.now(),
+  });
+});
+
 function sanitizeRatesMap(rawRates) {
   if (!rawRates || typeof rawRates !== "object") return null;
   const clean = { EUR: 1 };

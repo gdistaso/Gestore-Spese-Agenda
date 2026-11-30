@@ -3116,3 +3116,216 @@ button {
     font-size: 0.82rem;
   }
 }
+
+/* ==========================================================================
+   CONTROLLO CONNESSIONE, AVVISO COOKIE & GUIDA TROUBLESHOOTING
+   ========================================================================== */
+.connection-warning-banner {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.08);
+}
+
+.connection-warning-banner.is-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  border-left-color: #dc2626;
+}
+
+.connection-warning-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.connection-warning-banner.is-error .connection-warning-title {
+  color: #991b1b;
+}
+
+.connection-warning-text {
+  margin-top: 3px;
+  font-size: 0.84rem;
+  color: #78350f;
+  line-height: 1.45;
+}
+
+.connection-warning-banner.is-error .connection-warning-text {
+  color: #7f1d1d;
+}
+
+.connection-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-warning-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.btn-warning-link:hover {
+  background: #b45309;
+}
+
+.connection-warning-banner.is-error .btn-warning-link {
+  background: #dc2626;
+}
+
+.connection-warning-banner.is-error .btn-warning-link:hover {
+  background: #b91c1c;
+}
+
+.download-env-status-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.download-env-status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: #1e293b;
+}
+
+.troubleshooting-inline-link {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.download-env-status-list,
+.troubleshooting-checks-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.env-check-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.83rem;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  line-height: 1.4;
+}
+
+.env-check-item.is-ok {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.env-check-item.is-warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.env-check-item.is-fail {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.env-check-label {
+  font-weight: 700;
+}
+
+.env-check-detail {
+  font-size: 0.78rem;
+  opacity: 0.92;
+  margin-top: 2px;
+}
+
+.env-check-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.troubleshooting-status-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.troubleshooting-status-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  color: #111827;
+}
+
+.troubleshooting-guide-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.troubleshooting-step-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-left: 3px solid #2563eb;
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+
+.troubleshooting-step-card h3 {
+  font-size: 0.92rem;
+  color: #1e3a8a;
+  margin-bottom: 6px;
+}
+
+.troubleshooting-step-card ul {
+  padding-left: 18px;
+  font-size: 0.84rem;
+  color: #374151;
+  line-height: 1.48;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+

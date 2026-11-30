@@ -2352,7 +2352,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v16";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v17";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -6484,6 +6484,9 @@ function openAppDownloadOverlay() {
   }
   appDownloadOverlay.style.display = "flex";
   prepareSingleFileOfflinePayload().catch(() => {});
+  if (typeof runConnectionDiagnostics === "function") {
+    runConnectionDiagnostics(false).catch(() => {});
+  }
 }
 
 function closeAppDownloadOverlay() {
@@ -6520,9 +6523,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
     fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=16.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=16.0", { cache: "no-store" }),
-    fetch("app.js?v=16.0", { cache: "no-store" }),
+    fetch("style.css?v=17.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=17.0", { cache: "no-store" }),
+    fetch("app.js?v=17.0", { cache: "no-store" }),
   ]);
 
   if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
@@ -7795,6 +7798,407 @@ function initDeviceNotifications() {
 }
 
 // ==============================================================================
+// 13D. CONTROLLO CONNESSIONE, SERVIZI LOCALI & COMPATIBILITÀ BROWSER
+// ==============================================================================
+const connectionWarningBanner = document.getElementById("connection-warning-banner");
+const connectionWarningTitle = document.getElementById("connection-warning-title");
+const connectionWarningText = document.getElementById("connection-warning-text");
+const btnRecheckConnection = document.getElementById("btn-recheck-connection");
+const btnOpenTroubleshootingBanner = document.getElementById("btn-open-troubleshooting-banner");
+const btnDismissConnectionWarning = document.getElementById("btn-dismiss-connection-warning");
+
+const downloadEnvStatusBox = document.getElementById("download-env-status-box");
+const downloadEnvStatusList = document.getElementById("download-env-status-list");
+const btnOpenTroubleshootingModal = document.getElementById("btn-open-troubleshooting-modal");
+const btnRecheckConnectionModal = document.getElementById("btn-recheck-connection-modal");
+const btnOpenTroubleshootingBackup = document.getElementById("btn-open-troubleshooting-backup");
+
+const troubleshootingOverlay = document.getElementById("troubleshooting-overlay");
+const troubleshootingCloseBtn = document.getElementById("troubleshooting-close-btn");
+const troubleshootingDoneBtn = document.getElementById("troubleshooting-done-btn");
+const btnTroubleshootingRecheck = document.getElementById("btn-troubleshooting-recheck");
+const troubleshootingChecksList = document.getElementById("troubleshooting-checks-list");
+
+let connectionWarningDismissed = false;
+let connectionCheckIntervalId = null;
+let lastDiagnosticReport = null;
+
+function testBrowserCookieAndStorage() {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  const isIos = /iPad|iPhone|iPod/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|FxiOS/i.test(ua);
+  const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Telegram|Line|GSA/i.test(ua);
+  const isIframe = (() => {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  })();
+
+  let cookieWritable = false;
+  try {
+    if (navigator.cookieEnabled !== false) {
+      const testName = "__gs_cookie_chk";
+      const attrs =
+        window.location.protocol === "https:" && isIframe
+          ? "; path=/; SameSite=None; Secure"
+          : "; path=/; SameSite=Lax";
+      document.cookie = `${testName}=1${attrs}`;
+      cookieWritable = document.cookie.includes(`${testName}=1`);
+      document.cookie = `${testName}=; Max-Age=0${attrs}`;
+
+      if (!cookieWritable && window.location.protocol === "https:" && isIframe) {
+        document.cookie = `${testName}=1; path=/; SameSite=Lax`;
+        cookieWritable = document.cookie.includes(`${testName}=1`);
+        document.cookie = `${testName}=; Max-Age=0; path=/; SameSite=Lax`;
+      }
+    }
+  } catch {
+    cookieWritable = false;
+  }
+
+  let storageWritable = false;
+  try {
+    const key = "__gs_ls_chk";
+    localStorage.setItem(key, "1");
+    storageWritable = localStorage.getItem(key) === "1";
+    localStorage.removeItem(key);
+  } catch {
+    storageWritable = false;
+  }
+
+  const blobSupported =
+    typeof Blob !== "undefined" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL === "function";
+
+  return {
+    cookieEnabledFlag: navigator.cookieEnabled !== false,
+    cookieWritable,
+    storageWritable,
+    blobSupported,
+    isIos,
+    isSafari,
+    isInAppBrowser,
+    isIframe,
+  };
+}
+
+async function pingLocalEndpoint(url, method = "GET", timeoutMs = 3500) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      method,
+      cache: "no-store",
+      credentials: "same-origin",
+      signal: controller ? controller.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
+    return { reachable: res.ok, status: res.status };
+  } catch {
+    if (timer) clearTimeout(timer);
+    return { reachable: false, status: 0 };
+  }
+}
+
+function renderCheckItemsIntoList(listEl, checks) {
+  if (!listEl) return;
+  listEl.innerHTML = "";
+  checks.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = `env-check-item is-${item.level}`;
+    const badgeLabel =
+      item.level === "ok" ? "OK" : item.level === "warn" ? "Avviso" : "Bloccato";
+    li.innerHTML = `
+      <div>
+        <div class="env-check-label">${escapeHtml(item.label)}</div>
+        <div class="env-check-detail">${escapeHtml(item.detail)}</div>
+      </div>
+      <span class="env-check-badge">${badgeLabel}</span>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function updateConnectionUiFromReport(report) {
+  if (!report) return;
+
+  if (downloadEnvStatusBox && downloadEnvStatusList) {
+    downloadEnvStatusBox.style.display = "flex";
+    renderCheckItemsIntoList(downloadEnvStatusList, report.checks);
+  }
+  if (troubleshootingChecksList) {
+    renderCheckItemsIntoList(troubleshootingChecksList, report.checks);
+  }
+
+  if (!connectionWarningBanner) return;
+  if (report.warnings.length === 0 || (connectionWarningDismissed && !report.hasCriticalFailure)) {
+    connectionWarningBanner.style.display = "none";
+    return;
+  }
+
+  connectionWarningBanner.classList.toggle("is-error", report.hasCriticalFailure);
+  if (connectionWarningTitle) {
+    connectionWarningTitle.textContent = report.hasCriticalFailure
+      ? "⚠️ Servizi locali non raggiungibili o blocco browser rilevato"
+      : "⚠️ Possibile blocco download o cookie nel browser";
+  }
+  if (connectionWarningText) {
+    connectionWarningText.textContent = report.warnings.join(" • ");
+  }
+  connectionWarningBanner.style.display = "flex";
+}
+
+async function runConnectionDiagnostics(showFeedbackToast = false) {
+  const env = testBrowserCookieAndStorage();
+  const httpMode = isHttpProtocol();
+  const isOnline = typeof navigator === "undefined" ? true : navigator.onLine !== false;
+  const checks = [];
+  const warnings = [];
+  let hasCriticalFailure = false;
+
+  if (!httpMode) {
+    checks.push({
+      level: "ok",
+      label: "Modalità file offline locale",
+      detail: "Stai usando l'app direttamente dal file locale sul dispositivo.",
+    });
+    checks.push({
+      level: "ok",
+      label: "File offline spese.html",
+      detail: "Pronto e funzionante in locale senza server.",
+    });
+  } else if (!isOnline) {
+    checks.push({
+      level: "warn",
+      label: "Servizi locali e rete",
+      detail: "Dispositivo offline: l'app usa i dati salvati in cache.",
+    });
+    warnings.push("Sei offline: alcuni servizi locali e il cambio valuta live non sono raggiungibili.");
+  } else {
+    const [healthRes, speseRes, fxRes] = await Promise.all([
+      pingLocalEndpoint("/api/health", "GET"),
+      pingLocalEndpoint("/spese.html", "HEAD"),
+      pingLocalEndpoint("/api/exchange-rates", "GET"),
+    ]);
+
+    if (healthRes.reachable) {
+      checks.push({
+        level: "ok",
+        label: "Servizi locali app",
+        detail: fxRes.reachable
+          ? "Server locale e servizio cambio valuta raggiungibili."
+          : "Server locale attivo (servizio cambio valuta in modalità fallback).",
+      });
+    } else {
+      hasCriticalFailure = true;
+      checks.push({
+        level: "fail",
+        label: "Servizi locali app",
+        detail: "Impossibile contattare il server locale (/api/health).",
+      });
+      warnings.push("I servizi locali dell'app non rispondono al momento.");
+    }
+
+    if (speseRes.reachable) {
+      checks.push({
+        level: "ok",
+        label: "Pacchetto offline (spese.html)",
+        detail: "Disponibile sul server locale per il download.",
+      });
+    } else {
+      hasCriticalFailure = true;
+      checks.push({
+        level: "fail",
+        label: "Pacchetto offline (spese.html)",
+        detail: "File non raggiungibile dal server (possibile blocco sessione/proxy).",
+      });
+      warnings.push("Il file spese.html non risulta raggiungibile dal server locale.");
+    }
+  }
+
+  if (!env.cookieEnabledFlag || !env.cookieWritable || !env.storageWritable) {
+    hasCriticalFailure = true;
+    checks.push({
+      level: "fail",
+      label: "Cookie & archiviazione browser",
+      detail:
+        "I cookie o la memoria locale risultano bloccati. Questo può impedire il salvataggio e i download.",
+    });
+    warnings.push(
+      "Il tuo browser blocca i cookie o l'archiviazione locale: i download e l'accesso possono fallire."
+    );
+  } else if ((env.isSafari || env.isIos) && (env.isIframe || httpMode)) {
+    checks.push({
+      level: "warn",
+      label: "Cookie su Safari / iOS",
+      detail:
+        "Safari può bloccare i cookie di sicurezza nei riquadri o reindirizzamenti Google.",
+    });
+    warnings.push(
+      "Su Safari/iOS il blocco dei cookie tra siti può impedire l'apertura o il download."
+    );
+  } else if (env.isInAppBrowser) {
+    checks.push({
+      level: "warn",
+      label: "Browser integrato in app",
+      detail:
+        "Stai aprendo l'app dentro WhatsApp/Mail/Social: i download potrebbero essere bloccati.",
+    });
+    warnings.push("Apri l'app in Chrome o Safari esterni per scaricare correttamente i file.");
+  } else {
+    checks.push({
+      level: "ok",
+      label: "Cookie & archiviazione browser",
+      detail: "Cookie di sessione e memoria locale abilitati.",
+    });
+  }
+
+  if (env.isIframe) {
+    checks.push({
+      level: "warn",
+      label: "Finestra di anteprima (iframe)",
+      detail:
+        "Il riquadro di anteprima può bloccare i download diretti: usa 'Scarica in nuova scheda' o apri fuori dall'anteprima.",
+    });
+    warnings.push(
+      "L'app è aperta nel riquadro di anteprima: il browser potrebbe bloccare il download diretto dei file."
+    );
+  } else if (!env.blobSupported) {
+    checks.push({
+      level: "warn",
+      label: "Compatibilità download",
+      detail: "Download Blob locale limitato in questo browser.",
+    });
+    warnings.push("Il browser attuale potrebbe non supportare il download locale del file.");
+  } else {
+    checks.push({
+      level: "ok",
+      label: "Compatibilità download",
+      detail: "Download diretto e copia HTML supportati.",
+    });
+  }
+
+  lastDiagnosticReport = {
+    checkedAt: Date.now(),
+    checks,
+    warnings,
+    hasCriticalFailure,
+  };
+
+  updateConnectionUiFromReport(lastDiagnosticReport);
+
+  if (showFeedbackToast) {
+    if (warnings.length === 0) {
+      showToast("Controllo completato: servizi locali e impostazioni browser OK.");
+    } else {
+      showToast("Rilevato un possibile blocco: consulta la guida Troubleshooting.");
+    }
+  }
+
+  return lastDiagnosticReport;
+}
+
+function openTroubleshootingModal() {
+  if (!troubleshootingOverlay) return;
+  troubleshootingOverlay.style.display = "flex";
+  runConnectionDiagnostics(false).catch(() => {});
+}
+
+function closeTroubleshootingModal() {
+  if (!troubleshootingOverlay) return;
+  troubleshootingOverlay.style.display = "none";
+}
+
+if (btnDismissConnectionWarning) {
+  btnDismissConnectionWarning.addEventListener("click", () => {
+    connectionWarningDismissed = true;
+    if (connectionWarningBanner) connectionWarningBanner.style.display = "none";
+  });
+}
+
+if (btnRecheckConnection) {
+  btnRecheckConnection.addEventListener("click", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(true);
+  });
+}
+
+if (btnRecheckConnectionModal) {
+  btnRecheckConnectionModal.addEventListener("click", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(true);
+  });
+}
+
+if (btnTroubleshootingRecheck) {
+  btnTroubleshootingRecheck.addEventListener("click", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(true);
+  });
+}
+
+if (btnOpenTroubleshootingBanner) {
+  btnOpenTroubleshootingBanner.addEventListener("click", (e) => {
+    e.preventDefault();
+    openTroubleshootingModal();
+  });
+}
+
+if (btnOpenTroubleshootingModal) {
+  btnOpenTroubleshootingModal.addEventListener("click", (e) => {
+    e.preventDefault();
+    openTroubleshootingModal();
+  });
+}
+
+if (btnOpenTroubleshootingBackup) {
+  btnOpenTroubleshootingBackup.addEventListener("click", () => {
+    openTroubleshootingModal();
+  });
+}
+
+if (troubleshootingCloseBtn) {
+  troubleshootingCloseBtn.addEventListener("click", closeTroubleshootingModal);
+}
+if (troubleshootingDoneBtn) {
+  troubleshootingDoneBtn.addEventListener("click", closeTroubleshootingModal);
+}
+if (troubleshootingOverlay) {
+  troubleshootingOverlay.addEventListener("click", (e) => {
+    if (e.target === troubleshootingOverlay) closeTroubleshootingModal();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && troubleshootingOverlay && troubleshootingOverlay.style.display === "flex") {
+    closeTroubleshootingModal();
+  }
+});
+
+function initConnectionMonitor() {
+  runConnectionDiagnostics(false).catch(() => {});
+  if (connectionCheckIntervalId) clearInterval(connectionCheckIntervalId);
+  connectionCheckIntervalId = setInterval(() => {
+    runConnectionDiagnostics(false).catch(() => {});
+  }, 60000);
+
+  window.addEventListener("online", () => {
+    runConnectionDiagnostics(false).catch(() => {});
+  });
+  window.addEventListener("offline", () => {
+    connectionWarningDismissed = false;
+    runConnectionDiagnostics(false).catch(() => {});
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      runConnectionDiagnostics(false).catch(() => {});
+    }
+  });
+}
+
+// ==============================================================================
 // 14. AVVIO INIZIALE
 // ==============================================================================
 renderFrequentDropdowns();
@@ -7808,6 +8212,11 @@ renderSavingsCalculator();
 renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);
+initConnectionMonitor();
+
+if (typeof window !== "undefined" && window.location.hash === "#troubleshooting") {
+  setTimeout(() => openTroubleshootingModal(), 150);
+}
 
 (function handleInitialTabFromUrl() {
   try {
