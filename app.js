@@ -98,6 +98,306 @@ const MONTH_NAMES = [
 let reportMode = "monthly";
 let selectedReportMonth = ""; // formato "YYYY-MM"
 let selectedReportYear = "";  // formato "YYYY"
+let reportTagFilter = "ALL";  // "ALL" oppure "#tag"
+
+// TAG PERSONALIZZATI PER SPESE
+const DEFAULT_EXPENSE_TAGS = ["#lavoro", "#casa", "#emergenza"];
+
+function normalizeExpenseTag(rawTag) {
+  if (rawTag === null || rawTag === undefined) return "";
+  let clean = String(rawTag).trim().toLowerCase();
+  clean = clean.replace(/^#+/, "");
+  clean = clean.replace(/[^a-z0-9àèéìòù_-]/gi, "");
+  if (!clean) return "";
+  return `#${clean}`;
+}
+
+function parseExpenseTagsInput(rawInput) {
+  if (!rawInput) return [];
+  const parts = String(rawInput).split(/[\s,;]+/);
+  const seen = new Set();
+  const result = [];
+  parts.forEach((p) => {
+    const tag = normalizeExpenseTag(p);
+    if (tag && !seen.has(tag)) {
+      seen.add(tag);
+      result.push(tag);
+    }
+  });
+  return result;
+}
+
+function normalizeExpenseTagsArray(tags) {
+  if (!Array.isArray(tags)) return [];
+  const seen = new Set();
+  const out = [];
+  tags.forEach((t) => {
+    const norm = normalizeExpenseTag(t);
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      out.push(norm);
+    }
+  });
+  return out;
+}
+
+function buildInitialExpenseTags() {
+  const map = new Set(DEFAULT_EXPENSE_TAGS);
+  try {
+    const saved = JSON.parse(localStorage.getItem("expense_tags") || "[]");
+    if (Array.isArray(saved)) {
+      saved.forEach((t) => {
+        const norm = normalizeExpenseTag(t);
+        if (norm) map.add(norm);
+      });
+    }
+  } catch {
+    // ignore
+  }
+  [...expenseHistory, ...expenses].forEach((exp) => {
+    normalizeExpenseTagsArray(exp.tags).forEach((t) => map.add(t));
+  });
+  return Array.from(map);
+}
+
+let savedExpenseTags = buildInitialExpenseTags();
+
+function saveExpenseTags() {
+  try {
+    localStorage.setItem("expense_tags", JSON.stringify(savedExpenseTags));
+  } catch {
+    // ignore
+  }
+}
+
+function registerExpenseTags(tags) {
+  const normalized = normalizeExpenseTagsArray(tags);
+  let changed = false;
+  normalized.forEach((tag) => {
+    if (!savedExpenseTags.includes(tag)) {
+      savedExpenseTags.push(tag);
+      changed = true;
+    }
+  });
+  if (changed) {
+    saveExpenseTags();
+  }
+  return normalized;
+}
+
+// ==============================================================================
+// 1A. TASSI DI CAMBIO VALUTA (EUR PRINCIPALE + CONVERSIONE AUTOMATICA)
+// ==============================================================================
+const FX_RATES_STORAGE_KEY = "fx_rates_cache";
+const SUPPORTED_CURRENCIES = [
+  { code: "EUR", symbol: "€", label: "Euro" },
+  { code: "USD", symbol: "$", label: "Dollaro USA" },
+  { code: "GBP", symbol: "£", label: "Sterlina UK" },
+  { code: "CHF", symbol: "CHF", label: "Franco Svizzero" },
+  { code: "JPY", symbol: "¥", label: "Yen Giapponese" },
+  { code: "CAD", symbol: "C$", label: "Dollaro Canadese" },
+  { code: "AUD", symbol: "A$", label: "Dollaro Australiano" },
+  { code: "SEK", symbol: "kr", label: "Corona Svedese" },
+  { code: "NOK", symbol: "kr", label: "Corona Norvegese" },
+  { code: "DKK", symbol: "kr", label: "Corona Danese" },
+  { code: "PLN", symbol: "zł", label: "Zloty Polacco" },
+  { code: "CZK", symbol: "Kč", label: "Corona Ceca" },
+  { code: "HUF", symbol: "Ft", label: "Fiorino Ungherese" },
+  { code: "RON", symbol: "lei", label: "Leu Romeno" },
+  { code: "TRY", symbol: "₺", label: "Lira Turca" },
+  { code: "BRL", symbol: "R$", label: "Real Brasiliano" },
+  { code: "MXN", symbol: "MX$", label: "Peso Messicano" },
+  { code: "CNY", symbol: "¥", label: "Yuan Cinese" },
+  { code: "INR", symbol: "₹", label: "Rupia Indiana" },
+  { code: "AED", symbol: "AED", label: "Dirham EAU" },
+];
+
+// Tassi indicativi di fallback (1 EUR = X valuta estera) per utilizzo immediato offline
+const DEFAULT_FX_RATES_FROM_EUR = {
+  EUR: 1,
+  USD: 1.08,
+  GBP: 0.85,
+  CHF: 0.95,
+  JPY: 164.0,
+  CAD: 1.49,
+  AUD: 1.65,
+  SEK: 11.4,
+  NOK: 11.6,
+  DKK: 7.46,
+  PLN: 4.3,
+  CZK: 25.2,
+  HUF: 398.0,
+  RON: 4.97,
+  TRY: 36.5,
+  BRL: 6.1,
+  MXN: 21.5,
+  CNY: 7.8,
+  INR: 91.0,
+  AED: 3.97,
+};
+
+function sanitizeFxRatesMap(rawRates) {
+  const merged = { ...DEFAULT_FX_RATES_FROM_EUR };
+  if (rawRates && typeof rawRates === "object") {
+    for (const [code, val] of Object.entries(rawRates)) {
+      if (/^[A-Z]{3}$/.test(code) && typeof val === "number" && Number.isFinite(val) && val > 0) {
+        merged[code] = val;
+      }
+    }
+  }
+  merged.EUR = 1;
+  return merged;
+}
+
+function loadCachedFxRates() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FX_RATES_STORAGE_KEY) || "null");
+    if (raw && raw.rates && typeof raw.rates === "object") {
+      return {
+        date: typeof raw.date === "string" ? raw.date : "",
+        rates: sanitizeFxRatesMap(raw.rates),
+        source: raw.source || "cached",
+        fetchedAt: Number(raw.fetchedAt) || 0,
+      };
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return {
+    date: "",
+    rates: { ...DEFAULT_FX_RATES_FROM_EUR },
+    source: "fallback",
+    fetchedAt: 0,
+  };
+}
+
+function saveCachedFxRates(state) {
+  try {
+    localStorage.setItem(FX_RATES_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+let fxState = loadCachedFxRates();
+let mainCurrencyConverter = null;
+let quickCurrencyConverter = null;
+let fxFetchInFlight = null;
+
+function getCurrencyMeta(code) {
+  const upper = String(code || "EUR").toUpperCase();
+  return SUPPORTED_CURRENCIES.find((c) => c.code === upper) || SUPPORTED_CURRENCIES[0];
+}
+
+function getCurrencySymbol(code) {
+  return getCurrencyMeta(code).symbol;
+}
+
+function getRateToEur(currencyCode) {
+  const upper = String(currencyCode || "EUR").toUpperCase();
+  if (upper === "EUR") return 1;
+  const perEur = fxState.rates[upper];
+  if (typeof perEur === "number" && Number.isFinite(perEur) && perEur > 0) {
+    return 1 / perEur;
+  }
+  const fallbackPerEur = DEFAULT_FX_RATES_FROM_EUR[upper];
+  return fallbackPerEur && fallbackPerEur > 0 ? 1 / fallbackPerEur : 1;
+}
+
+function roundCurrency2(val) {
+  return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+}
+
+async function fetchLiveFxRates(forceToast = false) {
+  if (fxFetchInFlight) return fxFetchInFlight;
+
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (isOffline) {
+    if (forceToast) {
+      showToast("Offline: uso gli ultimi tassi salvati sul dispositivo.");
+    }
+    return false;
+  }
+
+  fxFetchInFlight = (async () => {
+    try {
+      let payload = null;
+
+      if (typeof isHttpProtocol === "function" && isHttpProtocol()) {
+        try {
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+          const res = await fetch("/api/exchange-rates", {
+            cache: "no-store",
+            signal: controller ? controller.signal : undefined,
+          });
+          if (timer) clearTimeout(timer);
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.ok && json.rates) {
+              payload = json;
+            }
+          }
+        } catch {
+          // fallback below to direct upstream if reachable
+        }
+      }
+
+      if (!payload) {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+        const res = await fetch("https://api.frankfurter.app/latest?from=EUR", {
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined,
+        });
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.rates) {
+            payload = {
+              ok: true,
+              date: json.date,
+              rates: json.rates,
+              source: "live",
+            };
+          }
+        }
+      }
+
+      if (!payload || !payload.rates) {
+        if (forceToast) {
+          showToast("Impossibile aggiornare i tassi ora: uso tassi salvati.");
+        }
+        return false;
+      }
+
+      fxState = {
+        date: typeof payload.date === "string" ? payload.date : new Date().toISOString().slice(0, 10),
+        rates: sanitizeFxRatesMap(payload.rates),
+        source: payload.source === "fallback" ? "fallback" : "live",
+        fetchedAt: Date.now(),
+      };
+      saveCachedFxRates(fxState);
+
+      if (mainCurrencyConverter) mainCurrencyConverter.refreshFromState();
+      if (quickCurrencyConverter) quickCurrencyConverter.refreshFromState();
+
+      if (forceToast) {
+        showToast(`Tassi di cambio aggiornati (${fxState.date || "oggi"}).`);
+      }
+      return true;
+    } catch {
+      if (forceToast) {
+        showToast("Connessione assente: uso gli ultimi tassi salvati.");
+      }
+      return false;
+    } finally {
+      fxFetchInFlight = null;
+    }
+  })();
+
+  return fxFetchInFlight;
+}
 
 // Lista iniziale degli acquisti frequenti
 const DEFAULT_FREQUENT_ITEMS = [
@@ -182,15 +482,78 @@ let frequentStores = buildInitialFrequentStores();
 // LISTA DELLA SPESA
 let shoppingList = JSON.parse(localStorage.getItem("shopping_list")) || [];
 
-// PROMEMORIA E SCADENZE
+// PROMEMORIA, SCADENZE & ARCHIVIO
 let remindersList = JSON.parse(localStorage.getItem("reminders_list")) || [];
+let remindersArchive = JSON.parse(localStorage.getItem("reminders_archive")) || [];
+let remindersViewMode = "active"; // "active" | "archive"
 let reminderStatusFilter = "PENDING";
 let reminderTypeFilter = "ALL";
+let archiveSearchQuery = "";
+let archiveCategoryFilter = "ALL";
+let archiveYearFilter = "ALL";
+
+// Migra eventuali scadenze già completate dalla lista attiva all'archivio
+(function migrateCompletedRemindersToArchive() {
+  if (!Array.isArray(remindersList)) remindersList = [];
+  if (!Array.isArray(remindersArchive)) remindersArchive = [];
+  const completedOnes = remindersList.filter((r) => r.completed);
+  if (completedOnes.length > 0) {
+    completedOnes.forEach((rem) => {
+      if (!remindersArchive.some((a) => a.id === rem.id)) {
+        remindersArchive.unshift({
+          ...rem,
+          archiveStatus: "Completata",
+          archivedAt: rem.archivedAt || rem.completedAt || Date.now(),
+          completedAt: rem.completedAt || Date.now(),
+        });
+      }
+    });
+    remindersList = remindersList.filter((r) => !r.completed);
+    localStorage.setItem("reminders_list", JSON.stringify(remindersList));
+    localStorage.setItem("reminders_archive", JSON.stringify(remindersArchive));
+  }
+})();
 
 // NOTE E APPUNTI
 let notesList = JSON.parse(localStorage.getItem("notes_list")) || [];
 let noteSearchQuery = "";
 let noteCategoryFilter = "ALL";
+
+// CALCOLATORE RISPARMI
+const DEFAULT_SAVINGS_PLAN = {
+  goalName: "",
+  targetAmount: 0,
+  currentSaved: 0,
+  monthlyIncome: 0,
+  simulatedCut: 0,
+  basis: "actual",
+};
+
+let savingsPlan = (() => {
+  try {
+    const raw = localStorage.getItem("savings_plan");
+    if (!raw) return { ...DEFAULT_SAVINGS_PLAN };
+    const parsed = JSON.parse(raw);
+    return {
+      goalName: typeof parsed.goalName === "string" ? parsed.goalName : "",
+      targetAmount: Math.max(0, Number(parsed.targetAmount) || 0),
+      currentSaved: Math.max(0, Number(parsed.currentSaved) || 0),
+      monthlyIncome: Math.max(0, Number(parsed.monthlyIncome) || 0),
+      simulatedCut: Math.max(0, Number(parsed.simulatedCut) || 0),
+      basis: parsed.basis === "pace" ? "pace" : "actual",
+    };
+  } catch {
+    return { ...DEFAULT_SAVINGS_PLAN };
+  }
+})();
+
+function saveSavingsPlan() {
+  try {
+    localStorage.setItem("savings_plan", JSON.stringify(savingsPlan));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // ==============================================================================
 // 2. SELEZIONE DEGLI ELEMENTI HTML
@@ -202,6 +565,7 @@ const tabExpensesBtn = document.getElementById("tab-expenses-btn");
 const tabRemindersBtn = document.getElementById("tab-reminders-btn");
 const tabNotesBtn = document.getElementById("tab-notes-btn");
 const tabReportsBtn = document.getElementById("tab-reports-btn");
+const tabSavingsBtn = document.getElementById("tab-savings-btn");
 
 const tabIndexView = document.getElementById("tab-index-view");
 const tabShoppingView = document.getElementById("tab-shopping-view");
@@ -209,6 +573,7 @@ const tabExpensesView = document.getElementById("tab-expenses-view");
 const tabRemindersView = document.getElementById("tab-reminders-view");
 const tabNotesView = document.getElementById("tab-notes-view");
 const tabReportsView = document.getElementById("tab-reports-view");
+const tabSavingsView = document.getElementById("tab-savings-view");
 
 const shoppingBadge = document.getElementById("shopping-badge");
 const remindersBadge = document.getElementById("reminders-badge");
@@ -232,6 +597,9 @@ const indexNotesEmpty = document.getElementById("index-notes-empty");
 const idxMonthTitle = document.getElementById("idx-month-title");
 const idxMonthDetail = document.getElementById("idx-month-detail");
 const idxMonthTotal = document.getElementById("idx-month-total");
+const idxSavingsTitle = document.getElementById("idx-savings-title");
+const idxSavingsDetail = document.getElementById("idx-savings-detail");
+const idxSavingsMetric = document.getElementById("idx-savings-metric");
 
 const qaAddShopping = document.getElementById("qa-add-shopping");
 const qaAddExpense = document.getElementById("qa-add-expense");
@@ -259,7 +627,19 @@ const storeSelect = document.getElementById("store-select");
 const deleteStoreBtn = document.getElementById("delete-store-btn");
 const storeInput = document.getElementById("store");
 const amountInput = document.getElementById("amount");
+const expenseAmountLabel = document.getElementById("expense-amount-label");
+const expenseCurrencySelect = document.getElementById("expense-currency");
+const fxConversionBox = document.getElementById("fx-conversion-box");
+const fxRatePrefix = document.getElementById("fx-rate-prefix");
+const fxRateInput = document.getElementById("fx-rate-input");
+const fxRefreshBtn = document.getElementById("fx-refresh-btn");
+const fxConvertedPreview = document.getElementById("fx-converted-preview");
+const fxRateMeta = document.getElementById("fx-rate-meta");
 const categorySelect = document.getElementById("category");
+const expenseTagsSelectedEl = document.getElementById("expense-tags-selected");
+const expenseTagsInput = document.getElementById("expense-tags-input");
+const expenseTagsAddBtn = document.getElementById("expense-tags-add-btn");
+const expenseTagsSuggestionsEl = document.getElementById("expense-tags-suggestions");
 const expenseList = document.getElementById("expense-list");
 const totalAmountElement = document.getElementById("total-amount");
 const totalCountElement = document.getElementById("total-count");
@@ -269,7 +649,13 @@ const emptyStateText = document.getElementById("empty-state-text");
 const clearAllBtn = document.getElementById("clear-all-btn");
 const filterCategorySelect = document.getElementById("filter-category");
 
-// Form e Controlli Promemoria e Scadenze
+// Form e Controlli Promemoria, Scadenze & Archivio
+const btnRemindersModeActive = document.getElementById("btn-reminders-mode-active");
+const btnRemindersModeArchive = document.getElementById("btn-reminders-mode-archive");
+const remindersArchiveBadge = document.getElementById("reminders-archive-badge");
+const remindersActivePanel = document.getElementById("reminders-active-panel");
+const remindersArchivePanel = document.getElementById("reminders-archive-panel");
+
 const reminderForm = document.getElementById("reminder-form");
 const reminderFormTitle = document.getElementById("reminder-form-title");
 const reminderCancelEditBtn = document.getElementById("reminder-cancel-edit-btn");
@@ -288,10 +674,21 @@ const remindersActiveCountEl = document.getElementById("reminders-active-count")
 const remindersUrgentCountEl = document.getElementById("reminders-urgent-count");
 const reminderFilterStatusSelect = document.getElementById("reminder-filter-status");
 const reminderFilterTypeSelect = document.getElementById("reminder-filter-type");
-const clearCompletedRemindersBtn = document.getElementById("clear-completed-reminders-btn");
 const remindersListEl = document.getElementById("reminders-list");
 const remindersEmptyState = document.getElementById("reminders-empty-state");
 const remindersEmptyText = document.getElementById("reminders-empty-text");
+
+// Controlli Archivio Scadenze
+const archiveTotalCountEl = document.getElementById("archive-total-count");
+const archiveTotalAmountEl = document.getElementById("archive-total-amount");
+const btnExportArchiveCsv = document.getElementById("btn-export-archive-csv");
+const clearArchiveRemindersBtn = document.getElementById("clear-archive-reminders-btn");
+const archiveSearchInput = document.getElementById("archive-search-input");
+const archiveFilterCategorySelect = document.getElementById("archive-filter-category");
+const archiveFilterYearSelect = document.getElementById("archive-filter-year");
+const remindersArchiveListEl = document.getElementById("reminders-archive-list");
+const remindersArchiveEmpty = document.getElementById("reminders-archive-empty");
+const remindersArchiveEmptyText = document.getElementById("reminders-archive-empty-text");
 
 // Form e Controlli Note
 const noteForm = document.getElementById("note-form");
@@ -300,7 +697,7 @@ const noteCancelEditBtn = document.getElementById("note-cancel-edit-btn");
 const noteEditIdInput = document.getElementById("note-edit-id");
 const noteTitleInput = document.getElementById("note-title");
 const noteCategorySelect = document.getElementById("note-category");
-const noteContentInput = document.getElementById("note-content");
+const noteComposerMount = document.getElementById("note-composer-mount");
 const notePinnedCheckbox = document.getElementById("note-pinned");
 const noteSubmitBtn = document.getElementById("note-submit-btn");
 const notesTotalCountEl = document.getElementById("notes-total-count");
@@ -317,6 +714,9 @@ const sectionSelectMonth = document.getElementById("section-select-month");
 const sectionSelectYear = document.getElementById("section-select-year");
 const reportMonthSelect = document.getElementById("report-month-select");
 const reportYearSelect = document.getElementById("report-year-select");
+const reportFilterTagSelect = document.getElementById("report-filter-tag");
+const btnClearReportTagFilter = document.getElementById("btn-clear-report-tag-filter");
+const reportTagChipsEl = document.getElementById("report-tag-chips");
 const reportSummaryLabel = document.getElementById("report-summary-label");
 const reportTotalAmount = document.getElementById("report-total-amount");
 const reportTotalCount = document.getElementById("report-total-count");
@@ -325,6 +725,46 @@ const yearlyMonthsGrid = document.getElementById("yearly-months-grid");
 const reportListTitle = document.getElementById("report-list-title");
 const reportExpenseList = document.getElementById("report-expense-list");
 const reportEmptyState = document.getElementById("report-empty-state");
+
+// Controlli Scheda Calcolatore Risparmi
+const savingsCurrentMonthSpend = document.getElementById("savings-current-month-spend");
+const savingsMonthPaceNote = document.getElementById("savings-month-pace-note");
+const savingsMonthlyMargin = document.getElementById("savings-monthly-margin");
+const savingsMarginNote = document.getElementById("savings-margin-note");
+const savingsForm = document.getElementById("savings-form");
+const savingsGoalNameInput = document.getElementById("savings-goal-name");
+const savingsTargetAmountInput = document.getElementById("savings-target-amount");
+const savingsCurrentSavedInput = document.getElementById("savings-current-saved");
+const savingsMonthlyIncomeInput = document.getElementById("savings-monthly-income");
+const savingsExpenseCutInput = document.getElementById("savings-expense-cut");
+const btnSavingsBasisActual = document.getElementById("btn-savings-basis-actual");
+const btnSavingsBasisPace = document.getElementById("btn-savings-basis-pace");
+const btnResetSavings = document.getElementById("btn-reset-savings");
+const savingsGoalHeading = document.getElementById("savings-goal-heading");
+const savingsProjectionSubtitle = document.getElementById("savings-projection-subtitle");
+const savingsProgressPct = document.getElementById("savings-progress-pct");
+const savingsProgressFill = document.getElementById("savings-progress-fill");
+const savingsProgressDetail = document.getElementById("savings-progress-detail");
+const savingsForecastBanner = document.getElementById("savings-forecast-banner");
+const savingsProjectionList = document.getElementById("savings-projection-list");
+const savingsEmptyState = document.getElementById("savings-empty-state");
+
+// Controlli Modulo Analisi Trend & Consigli di Risparmio
+const reportsTrendAdvisorSection = document.getElementById("reports-trend-advisor-section");
+const trendAdvisorTitleEl = document.getElementById("trend-advisor-title");
+const trendAdvisorSubtitleEl = document.getElementById("trend-advisor-subtitle");
+const btnApplyTotalSavingCut = document.getElementById("btn-apply-total-saving-cut");
+const trendAdvisorSummaryEl = document.getElementById("trend-advisor-summary");
+const trendPotentialSavingEl = document.getElementById("trend-potential-saving");
+const trendOverallDeltaEl = document.getElementById("trend-overall-delta");
+const trendTopFocusEl = document.getElementById("trend-top-focus");
+const trendCategoryPillsEl = document.getElementById("trend-category-pills");
+const trendSuggestionsListEl = document.getElementById("trend-suggestions-list");
+const trendAdvisorEmptyEl = document.getElementById("trend-advisor-empty");
+const trendAdvisorEmptyTextEl = document.getElementById("trend-advisor-empty-text");
+const savingsAdvisorBridgeSection = document.getElementById("savings-advisor-bridge-section");
+const savingsAdvisorBridgeSubtitle = document.getElementById("savings-advisor-bridge-subtitle");
+const savingsAdvisorBridgeList = document.getElementById("savings-advisor-bridge-list");
 
 // ==============================================================================
 // 3. GESTIONE CAMBIO SCHEDA (TABS)
@@ -336,7 +776,8 @@ const ALL_TAB_BTNS = [
   tabRemindersBtn,
   tabNotesBtn,
   tabReportsBtn,
-];
+  tabSavingsBtn,
+].filter(Boolean);
 
 const ALL_TAB_VIEWS = [
   tabIndexView,
@@ -345,7 +786,8 @@ const ALL_TAB_VIEWS = [
   tabRemindersView,
   tabNotesView,
   tabReportsView,
-];
+  tabSavingsView,
+].filter(Boolean);
 
 function switchTab(target) {
   ALL_TAB_BTNS.forEach((b) => b.classList.remove("active"));
@@ -373,6 +815,10 @@ function switchTab(target) {
     tabReportsBtn.classList.add("active");
     tabReportsView.classList.add("active");
     renderReports();
+  } else if (target === "savings" && tabSavingsBtn && tabSavingsView) {
+    tabSavingsBtn.classList.add("active");
+    tabSavingsView.classList.add("active");
+    renderSavingsCalculator();
   }
 
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -384,6 +830,9 @@ tabExpensesBtn.addEventListener("click", () => switchTab("expenses"));
 tabRemindersBtn.addEventListener("click", () => switchTab("reminders"));
 tabNotesBtn.addEventListener("click", () => switchTab("notes"));
 tabReportsBtn.addEventListener("click", () => switchTab("reports"));
+if (tabSavingsBtn) {
+  tabSavingsBtn.addEventListener("click", () => switchTab("savings"));
+}
 
 // Delegazione click su bottoni/card dell'indice che puntano a una scheda
 document.querySelectorAll("[data-nav-target]").forEach((el) => {
@@ -481,16 +930,35 @@ function formatItalianDate(dateStr) {
   });
 }
 
+const RECURRENCE_OFFSETS = {
+  Mensile: { months: 1 },
+  Bimensile: { months: 2 },
+  Trimestrale: { months: 3 },
+  Quadrimestrale: { months: 4 },
+  Semestrale: { months: 6 },
+  Annuale: { years: 1 },
+  Biennale: { years: 2 },
+  Triennale: { years: 3 },
+  Quadriennale: { years: 4 },
+  Quinquennale: { years: 5 },
+  Sessennale: { years: 6 },
+  Decennale: { years: 10 },
+};
+
 function addRecurrenceToDate(dateStr, recurrence) {
   const dt = parseLocalDate(dateStr);
   if (!dt) return "";
+  const spec = RECURRENCE_OFFSETS[recurrence];
+  if (!spec) return "";
+
   const day = dt.getDate();
-  if (recurrence === "Mensile") {
-    dt.setMonth(dt.getMonth() + 1);
-    if (dt.getDate() < day) dt.setDate(0);
-  } else if (recurrence === "Annuale") {
-    dt.setFullYear(dt.getFullYear() + 1);
+  if (spec.months) {
+    dt.setMonth(dt.getMonth() + spec.months);
+  } else if (spec.years) {
+    dt.setFullYear(dt.getFullYear() + spec.years);
   }
+  if (dt.getDate() < day) dt.setDate(0);
+
   const y = dt.getFullYear();
   const m = String(dt.getMonth() + 1).padStart(2, "0");
   const d = String(dt.getDate()).padStart(2, "0");
@@ -623,6 +1091,7 @@ window.convertShoppingItemToExpense = function (id) {
   setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, "");
   amountInput.value = "";
   if (mainAmountCalc) mainAmountCalc.reset();
+  if (mainCurrencyConverter) mainCurrencyConverter.reset();
   setTimeout(() => amountInput.focus(), 120);
 
   item.checked = true;
@@ -726,6 +1195,7 @@ quickSelect.addEventListener("change", function () {
     quantityInput.value = 1;
     amountInput.value = "";
     if (mainAmountCalc) mainAmountCalc.reset();
+    if (mainCurrencyConverter) mainCurrencyConverter.reset();
     amountInput.focus();
   }
 });
@@ -749,6 +1219,7 @@ deleteFrequentBtn.addEventListener("click", function () {
         setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, "");
         amountInput.value = "";
         if (mainAmountCalc) mainAmountCalc.reset();
+        if (mainCurrencyConverter) mainCurrencyConverter.reset();
         quantityInput.value = 1;
       }
       showToast("Voce frequente rimossa.");
@@ -920,6 +1391,118 @@ function saveExpenseHistory() {
   localStorage.setItem("expense_history", JSON.stringify(expenseHistory));
 }
 
+function createExpenseTagPicker({ selectedEl, inputEl, addBtnEl, suggestionsEl }) {
+  let selectedTags = [];
+
+  function render() {
+    if (selectedEl) {
+      selectedEl.innerHTML = "";
+      selectedEl.style.display = selectedTags.length > 0 ? "flex" : "none";
+      selectedTags.forEach((tag) => {
+        const chip = document.createElement("span");
+        chip.className = "expense-tag-chip-active";
+        chip.innerHTML = `<span>${escapeHtml(tag)}</span>`;
+        const rmBtn = document.createElement("button");
+        rmBtn.type = "button";
+        rmBtn.className = "expense-tag-remove-btn";
+        rmBtn.setAttribute("aria-label", `Rimuovi tag ${tag}`);
+        rmBtn.textContent = "×";
+        rmBtn.addEventListener("click", () => {
+          selectedTags = selectedTags.filter((t) => t !== tag);
+          render();
+        });
+        chip.appendChild(rmBtn);
+        selectedEl.appendChild(chip);
+      });
+    }
+
+    if (suggestionsEl) {
+      suggestionsEl.innerHTML = "";
+      const allSuggestions = Array.from(new Set([...DEFAULT_EXPENSE_TAGS, ...savedExpenseTags]));
+      allSuggestions.forEach((tag) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isActive = selectedTags.includes(tag);
+        btn.className = `expense-tag-suggestion ${isActive ? "is-selected" : ""}`;
+        btn.textContent = tag;
+        btn.addEventListener("click", () => {
+          if (selectedTags.includes(tag)) {
+            selectedTags = selectedTags.filter((t) => t !== tag);
+          } else {
+            selectedTags.push(tag);
+          }
+          render();
+        });
+        suggestionsEl.appendChild(btn);
+      });
+    }
+  }
+
+  function addFromInput() {
+    if (!inputEl) return;
+    const parsed = parseExpenseTagsInput(inputEl.value);
+    if (parsed.length > 0) {
+      parsed.forEach((tag) => {
+        if (!selectedTags.includes(tag)) {
+          selectedTags.push(tag);
+        }
+      });
+      registerExpenseTags(parsed);
+    }
+    inputEl.value = "";
+    render();
+  }
+
+  if (addBtnEl) {
+    addBtnEl.addEventListener("click", () => {
+      addFromInput();
+      if (inputEl) inputEl.focus();
+    });
+  }
+
+  if (inputEl) {
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === ",") {
+        if (inputEl.value.trim()) {
+          e.preventDefault();
+          addFromInput();
+        }
+      } else if (e.key === "Backspace" && !inputEl.value && selectedTags.length > 0) {
+        selectedTags.pop();
+        render();
+      }
+    });
+  }
+
+  render();
+
+  return {
+    getTags() {
+      const pending = inputEl ? parseExpenseTagsInput(inputEl.value) : [];
+      const combined = normalizeExpenseTagsArray([...selectedTags, ...pending]);
+      return combined;
+    },
+    setTags(tags) {
+      selectedTags = normalizeExpenseTagsArray(tags);
+      if (inputEl) inputEl.value = "";
+      render();
+    },
+    reset() {
+      selectedTags = [];
+      if (inputEl) inputEl.value = "";
+      render();
+    },
+    refreshSuggestions: render,
+  };
+}
+
+const mainExpenseTagPicker = createExpenseTagPicker({
+  selectedEl: expenseTagsSelectedEl,
+  inputEl: expenseTagsInput,
+  addBtnEl: expenseTagsAddBtn,
+  suggestionsEl: expenseTagsSuggestionsEl,
+});
+
 function renderExpenses() {
   expenseList.innerHTML = "";
 
@@ -962,6 +1545,17 @@ function renderExpenses() {
       ? `<span class="badge-store">🏬 ${escapeHtml(expense.store)}</span>`
       : "";
 
+    const tagsHtml = normalizeExpenseTagsArray(expense.tags)
+      .map((tag) => `<span class="badge-hashtag">${escapeHtml(tag)}</span>`)
+      .join("");
+
+    const currencyBadge =
+      expense.originalCurrency &&
+      expense.originalCurrency !== "EUR" &&
+      Number(expense.originalAmount) > 0
+        ? `<span class="badge-currency" title="Importo originale convertito in Euro">💱 ${Number(expense.originalAmount).toFixed(2)} ${escapeHtml(expense.originalCurrency)}</span>`
+        : "";
+
     li.innerHTML = `
       <div class="expense-info">
         <span class="expense-desc">${escapeHtml(expense.description)}</span>
@@ -969,6 +1563,8 @@ function renderExpenses() {
           <span class="badge-tag">${escapeHtml(expense.category)}</span>
           ${storeBadge}
           ${qtyBadge}
+          ${currencyBadge}
+          ${tagsHtml}
           <span>📅 ${escapeHtml(expense.date)}</span>
         </div>
       </div>
@@ -982,6 +1578,9 @@ function renderExpenses() {
   });
 
   renderIndexOverview();
+  if (typeof renderSavingsCalculator === "function") {
+    renderSavingsCalculator();
+  }
 }
 
 filterCategorySelect.addEventListener("change", function (event) {
@@ -995,10 +1594,19 @@ expenseForm.addEventListener("submit", function (event) {
   const description = descriptionInput.value.trim();
   const quantity = parseInt(quantityInput.value, 10) || 1;
   const store = getStoreFieldValue(storeSelect, storeInput);
-  const amount = mainAmountCalc
-    ? mainAmountCalc.getEvaluatedAmount()
-    : evaluateMathExpression(amountInput.value);
+  const fxPayload = mainCurrencyConverter
+    ? mainCurrencyConverter.getConversionPayload()
+    : {
+        amountEur: mainAmountCalc
+          ? mainAmountCalc.getEvaluatedAmount()
+          : evaluateMathExpression(amountInput.value),
+        originalCurrency: "EUR",
+        originalAmount: null,
+        exchangeRate: 1,
+      };
+  const amount = fxPayload ? fxPayload.amountEur : null;
   const category = categorySelect.value;
+  const tags = registerExpenseTags(mainExpenseTagPicker ? mainExpenseTagPicker.getTags() : []);
 
   if (!description || amount === null || isNaN(amount) || amount <= 0) {
     showToast("Inserisci una descrizione e un importo valido!");
@@ -1028,8 +1636,14 @@ expenseForm.addEventListener("submit", function (event) {
     store: store,
     amount: amount,
     category: category,
+    tags: tags,
     date: new Date().toLocaleDateString("it-IT"),
   };
+  if (fxPayload && fxPayload.originalCurrency && fxPayload.originalCurrency !== "EUR") {
+    newExpense.originalCurrency = fxPayload.originalCurrency;
+    newExpense.originalAmount = fxPayload.originalAmount;
+    newExpense.exchangeRate = fxPayload.exchangeRate;
+  }
 
   expenses.unshift(newExpense);
   saveExpenses();
@@ -1044,12 +1658,21 @@ expenseForm.addEventListener("submit", function (event) {
 
   expenseForm.reset();
   if (mainAmountCalc) mainAmountCalc.reset();
+  if (mainCurrencyConverter) mainCurrencyConverter.reset();
+  if (mainExpenseTagPicker) mainExpenseTagPicker.reset();
+  if (typeof quickExpenseTagPicker !== "undefined" && quickExpenseTagPicker) {
+    quickExpenseTagPicker.refreshSuggestions();
+  }
   quantityInput.value = 1;
   quickSelect.value = "";
   deleteFrequentBtn.disabled = true;
   setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, "");
   descriptionInput.focus();
-  showToast("Spesa salvata nel registro.");
+  showToast(
+    fxPayload && fxPayload.originalCurrency !== "EUR"
+      ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
+      : "Spesa salvata nel registro."
+  );
 });
 
 window.deleteExpense = function (id) {
@@ -1099,10 +1722,36 @@ window.deleteHistoryExpense = function (id) {
 };
 
 // ==============================================================================
-// 8. GESTIONE PROMEMORIA E SCADENZE (SCHEDA 3)
+// 8. GESTIONE PROMEMORIA, SCADENZE & ARCHIVIO (SCHEDA 3)
 // ==============================================================================
 function saveReminders() {
   localStorage.setItem("reminders_list", JSON.stringify(remindersList));
+}
+
+function saveRemindersArchive() {
+  localStorage.setItem("reminders_archive", JSON.stringify(remindersArchive));
+}
+
+function switchRemindersViewMode(mode) {
+  remindersViewMode = mode === "archive" ? "archive" : "active";
+  if (btnRemindersModeActive && btnRemindersModeArchive) {
+    btnRemindersModeActive.classList.toggle("active", remindersViewMode === "active");
+    btnRemindersModeArchive.classList.toggle("active", remindersViewMode === "archive");
+  }
+  if (remindersActivePanel && remindersArchivePanel) {
+    remindersActivePanel.style.display = remindersViewMode === "active" ? "flex" : "none";
+    remindersArchivePanel.style.display = remindersViewMode === "archive" ? "flex" : "none";
+  }
+  if (remindersViewMode === "archive") {
+    renderRemindersArchive();
+  }
+}
+
+if (btnRemindersModeActive) {
+  btnRemindersModeActive.addEventListener("click", () => switchRemindersViewMode("active"));
+}
+if (btnRemindersModeArchive) {
+  btnRemindersModeArchive.addEventListener("click", () => switchRemindersViewMode("archive"));
 }
 
 function getReminderDueStatus(rem) {
@@ -1185,6 +1834,9 @@ function updateRemindersBadge() {
   const activeCount = remindersList.filter((r) => !r.completed).length;
   remindersBadge.textContent = activeCount;
   remindersBadge.style.display = activeCount > 0 ? "inline-block" : "none";
+  if (remindersArchiveBadge) {
+    remindersArchiveBadge.textContent = String(remindersArchive.length);
+  }
 }
 
 function resetReminderFormMode() {
@@ -1200,14 +1852,25 @@ function resetReminderFormMode() {
 
 reminderCancelEditBtn.addEventListener("click", resetReminderFormMode);
 
+function archiveReminderEntry(rem, archiveStatus) {
+  const now = Date.now();
+  const entry = {
+    ...rem,
+    completed: archiveStatus === "Completata",
+    archiveStatus: archiveStatus || "Archiviata",
+    archivedAt: now,
+    completedAt: archiveStatus === "Completata" ? now : rem.completedAt || null,
+  };
+  remindersArchive.unshift(entry);
+  saveRemindersArchive();
+}
+
 function renderReminders() {
   const activeItems = remindersList.filter((r) => !r.completed);
   const urgentItems = activeItems.filter((r) => getReminderDueStatus(r).isUrgent);
-  const completedCount = remindersList.filter((r) => r.completed).length;
 
   remindersActiveCountEl.textContent = activeItems.length;
   remindersUrgentCountEl.textContent = urgentItems.length;
-  clearCompletedRemindersBtn.style.display = completedCount > 0 ? "inline-block" : "none";
 
   let filtered = sortReminders(remindersList);
 
@@ -1219,8 +1882,6 @@ function renderReminders() {
       const st = getReminderDueStatus(r);
       return st.code === "overdue" || st.code === "today" || st.code === "soon";
     });
-  } else if (reminderStatusFilter === "COMPLETED") {
-    filtered = filtered.filter((r) => r.completed);
   }
 
   if (reminderTypeFilter !== "ALL") {
@@ -1232,7 +1893,7 @@ function renderReminders() {
   if (filtered.length === 0) {
     remindersEmptyState.style.display = "block";
     if (remindersList.length === 0) {
-      remindersEmptyText.textContent = "Nessun promemoria o scadenza registrata. Aggiungine una sopra!";
+      remindersEmptyText.textContent = "Nessun promemoria o scadenza attiva. Aggiungine una sopra!";
     } else {
       remindersEmptyText.textContent = "Nessun elemento corrisponde ai filtri selezionati.";
     }
@@ -1263,13 +1924,9 @@ function renderReminders() {
       if (prioStr) metaParts.push(prioStr);
       if (recurrenceStr) metaParts.push(recurrenceStr);
 
-      const convertBtnHtml = !rem.completed
-        ? `<button type="button" class="btn-convert-expense" title="Registra nelle spese" onclick="convertReminderToExpense(${rem.id})">💰 Registra</button>`
-        : "";
-
       li.innerHTML = `
         <div class="reminder-left">
-          <input type="checkbox" class="reminder-checkbox" ${rem.completed ? "checked" : ""} onchange="toggleReminder(${rem.id})" aria-label="Segna completato">
+          <input type="checkbox" class="reminder-checkbox" ${rem.completed ? "checked" : ""} onchange="toggleReminder(${rem.id})" aria-label="Segna completato e archivia">
           <div class="reminder-info">
             <span class="reminder-title-text">${escapeHtml(rem.title)}</span>
             <div class="reminder-meta-line">${metaParts.join(" · ")}</div>
@@ -1277,7 +1934,8 @@ function renderReminders() {
           </div>
         </div>
         <div class="reminder-right">
-          ${convertBtnHtml}
+          <button type="button" class="btn-convert-expense" title="Registra nelle spese" onclick="convertReminderToExpense(${rem.id})">💰 Registra</button>
+          <button type="button" class="btn-icon-action" title="Sposta in archivio" onclick="archiveReminder(${rem.id})">📦</button>
           <button type="button" class="btn-icon-action" title="Modifica" onclick="editReminder(${rem.id})">✏️</button>
           <button type="button" class="btn-delete" title="Elimina" onclick="deleteReminder(${rem.id})">✕</button>
         </div>
@@ -1287,8 +1945,122 @@ function renderReminders() {
     });
   }
 
+  renderRemindersArchive();
   updateRemindersBadge();
   renderIndexOverview();
+}
+
+function getArchiveItemYear(item) {
+  if (item.dueDate && /^\d{4}/.test(item.dueDate)) {
+    return item.dueDate.slice(0, 4);
+  }
+  const ts = item.archivedAt || item.completedAt || item.createdAt || item.id;
+  const dt = new Date(ts);
+  return isNaN(dt.getTime()) ? String(new Date().getFullYear()) : String(dt.getFullYear());
+}
+
+function getFilteredArchiveItems() {
+  const q = archiveSearchQuery.trim().toLowerCase();
+  return [...remindersArchive]
+    .sort((a, b) => (b.archivedAt || b.id) - (a.archivedAt || a.id))
+    .filter((item) => {
+      if (archiveCategoryFilter !== "ALL" && item.category !== archiveCategoryFilter) return false;
+      if (archiveYearFilter !== "ALL" && getArchiveItemYear(item) !== archiveYearFilter) return false;
+      if (q) {
+        const hay = `${item.title || ""} ${item.note || ""} ${item.category || ""} ${item.type || ""} ${item.recurrence || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+}
+
+function renderRemindersArchive() {
+  if (!remindersArchiveListEl) return;
+
+  // Popola anni disponibili nell'archivio
+  if (archiveFilterYearSelect) {
+    const yearsSet = new Set();
+    remindersArchive.forEach((item) => yearsSet.add(getArchiveItemYear(item)));
+    const years = Array.from(yearsSet).sort().reverse();
+    archiveFilterYearSelect.innerHTML = '<option value="ALL">Tutti gli anni</option>';
+    years.forEach((yr) => {
+      const opt = document.createElement("option");
+      opt.value = yr;
+      opt.textContent = yr;
+      archiveFilterYearSelect.appendChild(opt);
+    });
+    if (archiveYearFilter !== "ALL" && !yearsSet.has(archiveYearFilter)) {
+      archiveYearFilter = "ALL";
+    }
+    archiveFilterYearSelect.value = archiveYearFilter;
+  }
+
+  const filtered = getFilteredArchiveItems();
+  const totalAmount = filtered.reduce((acc, item) => acc + Number(item.amount || 0), 0);
+
+  if (archiveTotalCountEl) archiveTotalCountEl.textContent = String(filtered.length);
+  if (archiveTotalAmountEl) archiveTotalAmountEl.textContent = `€ ${totalAmount.toFixed(2)}`;
+  if (clearArchiveRemindersBtn) {
+    clearArchiveRemindersBtn.style.display = remindersArchive.length > 0 ? "inline-block" : "none";
+  }
+
+  remindersArchiveListEl.innerHTML = "";
+
+  if (filtered.length === 0) {
+    if (remindersArchiveEmpty) remindersArchiveEmpty.style.display = "block";
+    if (remindersArchiveEmptyText) {
+      remindersArchiveEmptyText.textContent =
+        remindersArchive.length === 0
+          ? "L'archivio scadenze è vuoto. Quando completi o archivi una scadenza, verrà salvata qui."
+          : "Nessuna scadenza archiviata corrisponde ai filtri selezionati.";
+    }
+    return;
+  }
+
+  if (remindersArchiveEmpty) remindersArchiveEmpty.style.display = "none";
+
+  filtered.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "reminder-item";
+
+    const archivedDateStr = new Date(item.archivedAt || item.id).toLocaleDateString("it-IT", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+    const dueStr = item.dueDate ? `Scadenza: ${formatItalianDate(item.dueDate)}` : "Senza data";
+    const amountStr = item.amount && item.amount > 0 ? `<strong>€ ${Number(item.amount).toFixed(2)}</strong>` : "";
+    const recurrenceStr =
+      item.recurrence && item.recurrence !== "Nessuna" ? `Ricorrenza: ${escapeHtml(item.recurrence)}` : "";
+    const isDone = item.archiveStatus === "Completata";
+
+    const metaParts = [
+      `<span class="reminder-archive-badge ${isDone ? "is-done" : ""}">${isDone ? "✅ Completata" : "📦 Archiviata"}</span>`,
+      escapeHtml(item.type || "Scadenza"),
+      escapeHtml(item.category || "Altro"),
+      escapeHtml(dueStr),
+      `Archiviata il ${escapeHtml(archivedDateStr)}`,
+    ];
+    if (amountStr) metaParts.push(amountStr);
+    if (recurrenceStr) metaParts.push(recurrenceStr);
+
+    li.innerHTML = `
+      <div class="reminder-left">
+        <div class="reminder-info">
+          <span class="reminder-title-text">${escapeHtml(item.title)}</span>
+          <div class="reminder-meta-line">${metaParts.join(" · ")}</div>
+          ${item.note ? `<div class="reminder-note-text">${escapeHtml(item.note)}</div>` : ""}
+        </div>
+      </div>
+      <div class="reminder-right">
+        <button type="button" class="btn-convert-expense" title="Registra nelle spese" onclick="convertArchivedReminderToExpense(${item.id})">💰 Registra</button>
+        <button type="button" class="btn-icon-action" title="Ripristina tra le scadenze attive" onclick="restoreArchivedReminder(${item.id})">↩️</button>
+        <button type="button" class="btn-delete" title="Elimina dall'archivio" onclick="deleteArchivedReminder(${item.id})">✕</button>
+      </div>
+    `;
+
+    remindersArchiveListEl.appendChild(li);
+  });
 }
 
 reminderForm.addEventListener("submit", function (e) {
@@ -1334,40 +2106,100 @@ reminderForm.addEventListener("submit", function (e) {
   saveReminders();
   resetReminderFormMode();
   renderReminders();
+  checkAndTriggerDueNotifications();
 });
 
 window.toggleReminder = function (id) {
+  const target = remindersList.find((r) => r.id === id);
+  if (!target) return;
+
   let spawnedNextDate = "";
-  remindersList = remindersList.map((r) => {
-    if (r.id !== id) return r;
-    const nextCompleted = !r.completed;
-
-    // Se si completa una scadenza ricorrente con data, genera automaticamente la successiva
-    if (nextCompleted && r.dueDate && r.recurrence && r.recurrence !== "Nessuna" && !r.nextSpawned) {
-      const nextDate = addRecurrenceToDate(r.dueDate, r.recurrence);
-      if (nextDate) {
-        spawnedNextDate = nextDate;
-        remindersList.push({
-          ...r,
-          id: Date.now() + Math.floor(Math.random() * 1000) + 1,
-          dueDate: nextDate,
-          completed: false,
-          nextSpawned: false,
-          createdAt: Date.now(),
-        });
-      }
-      return { ...r, completed: true, nextSpawned: true };
+  if (target.dueDate && target.recurrence && target.recurrence !== "Nessuna") {
+    const nextDate = addRecurrenceToDate(target.dueDate, target.recurrence);
+    if (nextDate) {
+      spawnedNextDate = nextDate;
+      remindersList.push({
+        ...target,
+        id: Date.now() + Math.floor(Math.random() * 1000) + 1,
+        dueDate: nextDate,
+        completed: false,
+        nextSpawned: false,
+        createdAt: Date.now(),
+      });
     }
+  }
 
-    return { ...r, completed: nextCompleted };
-  });
+  remindersList = remindersList.filter((r) => r.id !== id);
+  archiveReminderEntry(target, "Completata");
 
   saveReminders();
   renderReminders();
 
   if (spawnedNextDate) {
-    showToast(`Completato! Prossima ricorrenza fissata al ${formatItalianDate(spawnedNextDate)}.`);
+    showToast(`Completata e archiviata! Prossima ricorrenza: ${formatItalianDate(spawnedNextDate)}.`);
+  } else {
+    showToast("Scadenza completata e salvata in archivio.");
   }
+};
+
+window.archiveReminder = function (id) {
+  const target = remindersList.find((r) => r.id === id);
+  if (!target) return;
+
+  remindersList = remindersList.filter((r) => r.id !== id);
+  if (Number(reminderEditIdInput.value) === id) {
+    resetReminderFormMode();
+  }
+  archiveReminderEntry(target, "Archiviata");
+  saveReminders();
+  renderReminders();
+  showToast("Scadenza spostata in archivio.");
+};
+
+window.restoreArchivedReminder = function (id) {
+  const item = remindersArchive.find((a) => a.id === id);
+  if (!item) return;
+
+  remindersArchive = remindersArchive.filter((a) => a.id !== id);
+  const restored = {
+    ...item,
+    completed: false,
+    nextSpawned: false,
+  };
+  delete restored.archivedAt;
+  delete restored.completedAt;
+  delete restored.archiveStatus;
+
+  remindersList.unshift(restored);
+  saveRemindersArchive();
+  saveReminders();
+  renderReminders();
+  showToast("Scadenza ripristinata tra le attive.");
+};
+
+window.deleteArchivedReminder = function (id) {
+  showConfirm("Vuoi eliminare definitivamente questa scadenza dall'archivio?", () => {
+    remindersArchive = remindersArchive.filter((a) => a.id !== id);
+    saveRemindersArchive();
+    renderReminders();
+    showToast("Voce rimossa dall'archivio.");
+  });
+};
+
+window.convertArchivedReminderToExpense = function (id) {
+  const rem = remindersArchive.find((a) => a.id === id);
+  if (!rem) return;
+
+  switchTab("expenses");
+  descriptionInput.value = rem.title;
+  const validCategories = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
+  categorySelect.value = validCategories.includes(rem.category) ? rem.category : "Altro";
+  quantityInput.value = 1;
+  setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, "");
+  amountInput.value = rem.amount && rem.amount > 0 ? Number(rem.amount).toFixed(2) : "";
+  if (mainAmountCalc) mainAmountCalc.reset();
+  if (mainCurrencyConverter) mainCurrencyConverter.reset();
+  setTimeout(() => (amountInput.value ? descriptionInput.focus() : amountInput.focus()), 120);
 };
 
 window.editReminder = function (id) {
@@ -1390,6 +2222,7 @@ window.editReminder = function (id) {
   reminderCancelEditBtn.style.display = "inline-block";
 
   switchTab("reminders");
+  switchRemindersViewMode("active");
   setTimeout(() => reminderTitleInput.focus(), 120);
 };
 
@@ -1416,6 +2249,8 @@ window.convertReminderToExpense = function (id) {
   quantityInput.value = 1;
   setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, "");
   amountInput.value = rem.amount && rem.amount > 0 ? Number(rem.amount).toFixed(2) : "";
+  if (mainAmountCalc) mainAmountCalc.reset();
+  if (mainCurrencyConverter) mainCurrencyConverter.reset();
   setTimeout(() => (amountInput.value ? descriptionInput.focus() : amountInput.focus()), 120);
 
   if (!rem.completed) {
@@ -1433,21 +2268,860 @@ reminderFilterTypeSelect.addEventListener("change", (e) => {
   renderReminders();
 });
 
-clearCompletedRemindersBtn.addEventListener("click", () => {
-  showConfirm("Vuoi eliminare tutti i promemoria e le scadenze completati?", () => {
-    remindersList = remindersList.filter((r) => !r.completed);
-    saveReminders();
-    renderReminders();
-    showToast("Completati rimossi.");
+if (archiveSearchInput) {
+  archiveSearchInput.addEventListener("input", (e) => {
+    archiveSearchQuery = e.target.value;
+    renderRemindersArchive();
   });
-});
+}
+
+if (archiveFilterCategorySelect) {
+  archiveFilterCategorySelect.addEventListener("change", (e) => {
+    archiveCategoryFilter = e.target.value;
+    renderRemindersArchive();
+  });
+}
+
+if (archiveFilterYearSelect) {
+  archiveFilterYearSelect.addEventListener("change", (e) => {
+    archiveYearFilter = e.target.value;
+    renderRemindersArchive();
+  });
+}
+
+if (clearArchiveRemindersBtn) {
+  clearArchiveRemindersBtn.addEventListener("click", () => {
+    if (remindersArchive.length === 0) return;
+    showConfirm("Vuoi svuotare definitivamente tutto l'archivio scadenze?", () => {
+      remindersArchive = [];
+      saveRemindersArchive();
+      renderReminders();
+      showToast("Archivio scadenze svuotato.");
+    });
+  });
+}
+
+if (btnExportArchiveCsv) {
+  btnExportArchiveCsv.addEventListener("click", () => {
+    const items = getFilteredArchiveItems();
+    if (items.length === 0) {
+      showToast("Nessuna scadenza archiviata da esportare.");
+      return;
+    }
+    const headers = [
+      "Titolo",
+      "Tipo",
+      "Categoria",
+      "Data Scadenza",
+      "Ricorrenza",
+      "Importo (€)",
+      "Stato",
+      "Data Archiviazione",
+      "Note",
+    ];
+    const rows = items.map((it) => {
+      const archivedStr = new Date(it.archivedAt || it.id).toLocaleDateString("it-IT");
+      const dueStr = it.dueDate ? formatItalianDate(it.dueDate) : "";
+      const amtStr = it.amount ? Number(it.amount).toFixed(2).replace(".", ",") : "";
+      return [
+        escapeCsvCell(it.title || ""),
+        escapeCsvCell(it.type || "Scadenza"),
+        escapeCsvCell(it.category || "Altro"),
+        escapeCsvCell(dueStr),
+        escapeCsvCell(it.recurrence || "Nessuna"),
+        escapeCsvCell(amtStr),
+        escapeCsvCell(it.archiveStatus || "Archiviata"),
+        escapeCsvCell(archivedStr),
+        escapeCsvCell(it.note || ""),
+      ].join(";");
+    });
+    const csvContent = "\uFEFF" + [headers.map(escapeCsvCell).join(";"), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `archivio-scadenze-${getTodayDateString()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Esportate ${items.length} scadenze dall'archivio.`);
+  });
+}
 
 // ==============================================================================
-// 9. GESTIONE NOTE E APPUNTI (SCHEDA 4)
+// 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-function saveNotes() {
-  localStorage.setItem("notes_list", JSON.stringify(notesList));
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v16";
+const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
+const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
+
+function isHttpProtocol() {
+  return (
+    typeof window !== "undefined" &&
+    (window.location.protocol === "https:" || window.location.protocol === "http:")
+  );
 }
+
+async function requestPersistentStorageIfSupported() {
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === "function") {
+      const persisted = await navigator.storage.persisted();
+      if (!persisted) {
+        await navigator.storage.persist();
+      }
+    }
+  } catch {}
+}
+
+function getNoteMediaVirtualUrl(noteId, kind) {
+  return `${SW_NOTES_MEDIA_PREFIX}${encodeURIComponent(String(noteId))}-${kind}`;
+}
+
+function compactNotesForLocalStorage(notes) {
+  if (!Array.isArray(notes)) return [];
+  return notes.map((note) => {
+    if (!note || note.id === undefined || note.id === null) return note;
+    const copy = { ...note };
+    if (typeof copy.audioData === "string" && copy.audioData.startsWith("data:") && copy.audioData.length > 2048) {
+      copy.audioData = getNoteMediaVirtualUrl(copy.id, "audio");
+    }
+    if (typeof copy.drawingData === "string" && copy.drawingData.startsWith("data:") && copy.drawingData.length > 2048) {
+      copy.drawingData = getNoteMediaVirtualUrl(copy.id, "drawing");
+    }
+    if (typeof copy.imageData === "string" && copy.imageData.startsWith("data:") && copy.imageData.length > 2048) {
+      copy.imageData = getNoteMediaVirtualUrl(copy.id, "image");
+    }
+    return copy;
+  });
+}
+
+async function resolveCachedMediaDataUrl(src) {
+  if (!src || typeof src !== "string") return "";
+  if (!src.startsWith(SW_NOTES_MEDIA_PREFIX)) return src;
+  try {
+    let response = null;
+    if ("caches" in window && isHttpProtocol()) {
+      const cache = await caches.open(SW_NOTES_CACHE_NAME);
+      response = await cache.match(new URL(src, window.location.origin).href);
+    }
+    if (!response) {
+      response = await fetch(src);
+    }
+    if (!response || !response.ok) return src;
+    const blob = await response.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : src);
+      reader.onerror = () => resolve(src);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return src;
+  }
+}
+
+async function writeNotesSnapshotDirectlyToCache(notes, updatedAt = Date.now()) {
+  if (!isHttpProtocol() || !("caches" in window)) return;
+  try {
+    const cache = await caches.open(SW_NOTES_CACHE_NAME);
+    const snapshotUrl = new URL(SW_NOTES_SNAPSHOT_PATH, window.location.origin).href;
+    const payload = {
+      version: 1,
+      updatedAt,
+      count: Array.isArray(notes) ? notes.length : 0,
+      notes: Array.isArray(notes) ? notes : [],
+    };
+    await cache.put(
+      snapshotUrl,
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-cache",
+          "X-SW-Cached-At": String(Date.now()),
+        },
+      })
+    );
+  } catch {}
+}
+
+async function sendMessageToServiceWorker(message, timeoutMs = 2500) {
+  if (!isHttpProtocol() || !("serviceWorker" in navigator)) return null;
+  try {
+    let target = navigator.serviceWorker.controller;
+    if (!target) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      target = reg?.active || reg?.waiting || reg?.installing || null;
+    }
+    if (!target) return null;
+
+    return await new Promise((resolve) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(null), timeoutMs);
+      channel.port1.onmessage = (ev) => {
+        clearTimeout(timer);
+        resolve(ev.data || null);
+      };
+      target.postMessage(message, [channel.port2]);
+    });
+  } catch {
+    return null;
+  }
+}
+
+function syncNotesWithServiceWorker(mode = "sync", targetPayload = null) {
+  if (!isHttpProtocol()) return;
+  const now = Date.now();
+
+  if (mode === "upsert" && targetPayload) {
+    sendMessageToServiceWorker({
+      type: "UPSERT_NOTE_CACHE",
+      note: targetPayload,
+      snapshotMeta: { notes: notesList, updatedAt: now },
+    }).then((res) => {
+      if (!res || !res.ok) {
+        writeNotesSnapshotDirectlyToCache(notesList, now);
+      }
+    });
+    return;
+  }
+
+  if (mode === "delete" && targetPayload !== null && targetPayload !== undefined) {
+    sendMessageToServiceWorker({
+      type: "DELETE_NOTE_CACHE",
+      noteId: targetPayload,
+    }).then((res) => {
+      if (!res || !res.ok) {
+        writeNotesSnapshotDirectlyToCache(notesList, now);
+      }
+    });
+    return;
+  }
+
+  sendMessageToServiceWorker({
+    type: "SYNC_NOTES_SNAPSHOT",
+    notes: notesList,
+    updatedAt: now,
+  }).then((res) => {
+    if (!res || !res.ok) {
+      writeNotesSnapshotDirectlyToCache(notesList, now);
+    }
+  });
+}
+
+async function hydrateNotesFromServiceWorkerCache() {
+  if (!isHttpProtocol() || !("caches" in window)) return;
+  try {
+    const cache = await caches.open(SW_NOTES_CACHE_NAME);
+    const snapshotUrl = new URL(SW_NOTES_SNAPSHOT_PATH, window.location.origin).href;
+    const res = await cache.match(snapshotUrl);
+
+    if (!res || !res.ok) {
+      if (notesList.length > 0) {
+        syncNotesWithServiceWorker("sync");
+      }
+      return;
+    }
+
+    const snap = await res.json();
+    const cachedNotes = Array.isArray(snap?.notes) ? snap.notes : [];
+    const localMaxUpdated = notesList.reduce(
+      (max, n) => Math.max(max, Number(n.updatedAt || n.createdAt || n.id || 0)),
+      0
+    );
+    const snapUpdatedAt = Number(snap?.updatedAt || 0);
+
+    // Se localStorage è stato svuotato dal browser o la cache SW è più recente, ripristina le note
+    if ((notesList.length === 0 && cachedNotes.length > 0) || (snapUpdatedAt > localMaxUpdated && cachedNotes.length > 0)) {
+      notesList = cachedNotes;
+      try {
+        localStorage.setItem("notes_list", JSON.stringify(notesList));
+      } catch {
+        try {
+          localStorage.setItem("notes_list", JSON.stringify(compactNotesForLocalStorage(notesList)));
+        } catch {}
+      }
+      renderNotes();
+    } else if (notesList.length > 0 && localMaxUpdated >= snapUpdatedAt) {
+      syncNotesWithServiceWorker("sync");
+    }
+  } catch {}
+}
+
+function saveNotes(syncMode = "sync", targetPayload = null) {
+  syncNotesWithServiceWorker(syncMode, targetPayload);
+  try {
+    localStorage.setItem("notes_list", JSON.stringify(notesList));
+    return true;
+  } catch (err) {
+    if (isHttpProtocol() && ("serviceWorker" in navigator || "caches" in window)) {
+      try {
+        const compacted = compactNotesForLocalStorage(notesList);
+        localStorage.setItem("notes_list", JSON.stringify(compacted));
+        return true;
+      } catch {}
+    }
+    showToast("Spazio locale esaurito! Rimuovi file audio o immagini pesanti prima di salvare.");
+    return false;
+  }
+}
+
+function compressImageDataUrl(file, maxDim = 960, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => reject(new Error("Immagine non valida"));
+      img.src = String(reader.result || "");
+    };
+    reader.onerror = () => reject(new Error("Errore lettura file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function createNoteComposer({ mountEl, idPrefix }) {
+  if (!mountEl) return null;
+
+  let activeMode = "text";
+  let checklist = [];
+  let audioData = "";
+  let imageData = "";
+  let hasDrawing = false;
+  let drawingColor = "#111827";
+  let drawingSize = 3;
+  let isDrawingStroke = false;
+  let lastPoint = null;
+  let undoStack = [];
+
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let recordedChunks = [];
+  let isRecording = false;
+  let recTimerId = null;
+  let recSeconds = 0;
+
+  mountEl.innerHTML = `
+    <div class="note-composer">
+      <div class="note-composer-tabs" role="tablist" aria-label="Formato contenuto nota">
+        <button type="button" class="note-composer-tab active" data-nc-tab="text">📝 Testo <span class="tab-dot" style="display:none;"></span></button>
+        <button type="button" class="note-composer-tab" data-nc-tab="checklist">☑️ Elenco <span class="tab-dot" style="display:none;"></span></button>
+        <button type="button" class="note-composer-tab" data-nc-tab="audio">🎙️ Audio <span class="tab-dot" style="display:none;"></span></button>
+        <button type="button" class="note-composer-tab" data-nc-tab="drawing">🎨 Disegno <span class="tab-dot" style="display:none;"></span></button>
+        <button type="button" class="note-composer-tab" data-nc-tab="image">🖼️ Immagine <span class="tab-dot" style="display:none;"></span></button>
+      </div>
+
+      <div class="note-composer-panel active" data-nc-panel="text">
+        <textarea id="${idPrefix}-content" placeholder="Scrivi qui i tuoi appunti, dettagli o istruzioni..."></textarea>
+      </div>
+
+      <div class="note-composer-panel" data-nc-panel="checklist">
+        <div class="checklist-add-row">
+          <input type="text" id="${idPrefix}-check-input" placeholder="Aggiungi una voce all'elenco..." autocomplete="off">
+          <button type="button" class="btn-checklist-add" data-nc-action="add-check">+ Voce</button>
+        </div>
+        <ul class="checklist-editor-list" id="${idPrefix}-check-list"></ul>
+      </div>
+
+      <div class="note-composer-panel" data-nc-panel="audio">
+        <div class="audio-recorder-controls">
+          <button type="button" class="btn-rec" data-nc-action="toggle-rec">🎙️ Registra Audio</button>
+          <span class="audio-rec-timer" style="display:none;">00:00</span>
+          <label class="btn-outline" style="min-height: 38px; padding: 6px 12px; font-size: 0.84rem;">
+            📁 Carica audio
+            <input type="file" accept="audio/*" hidden data-nc-file="audio">
+          </label>
+        </div>
+        <div class="audio-preview-box" style="display:none;">
+          <audio controls></audio>
+          <div>
+            <button type="button" class="btn-secondary" data-nc-action="clear-audio">🗑️ Rimuovi audio</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="note-composer-panel" data-nc-panel="drawing">
+        <div class="drawing-pad-toolbar">
+          <div class="drawing-colors">
+            <button type="button" class="color-swatch active" data-nc-color="#111827" style="background:#111827;" title="Nero"></button>
+            <button type="button" class="color-swatch" data-nc-color="#2563eb" style="background:#2563eb;" title="Blu"></button>
+            <button type="button" class="color-swatch" data-nc-color="#dc2626" style="background:#dc2626;" title="Rosso"></button>
+            <button type="button" class="color-swatch" data-nc-color="#059669" style="background:#059669;" title="Verde"></button>
+            <button type="button" class="color-swatch" data-nc-color="#d97706" style="background:#d97706;" title="Arancione"></button>
+          </div>
+          <div class="drawing-tools-right">
+            <select class="drawing-size-select" data-nc-size title="Spessore tratto">
+              <option value="2">Fine</option>
+              <option value="4" selected>Medio</option>
+              <option value="8">Spesso</option>
+              <option value="14">Evidenz.</option>
+            </select>
+            <button type="button" class="btn-ghost" data-nc-action="undo-draw" title="Annulla ultimo tratto">↩️</button>
+            <button type="button" class="btn-secondary" data-nc-action="clear-draw">Pulisci</button>
+          </div>
+        </div>
+        <div class="drawing-canvas-wrap">
+          <canvas class="drawing-canvas" width="600" height="240"></canvas>
+        </div>
+      </div>
+
+      <div class="note-composer-panel" data-nc-panel="image">
+        <div class="image-picker-row">
+          <label class="btn-outline" style="min-height: 40px; padding: 8px 14px; font-size: 0.86rem;">
+            📷 Carica o scatta immagine
+            <input type="file" accept="image/*" hidden data-nc-file="image">
+          </label>
+        </div>
+        <div class="image-preview-box" style="display:none;">
+          <img src="" alt="Anteprima immagine nota">
+          <button type="button" class="btn-secondary" data-nc-action="clear-image">🗑️ Rimuovi immagine</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const tabBtns = mountEl.querySelectorAll(".note-composer-tab");
+  const panels = mountEl.querySelectorAll(".note-composer-panel");
+  const textareaEl = mountEl.querySelector(`#${idPrefix}-content`);
+  const checkInputEl = mountEl.querySelector(`#${idPrefix}-check-input`);
+  const checkListEl = mountEl.querySelector(`#${idPrefix}-check-list`);
+  const addCheckBtn = mountEl.querySelector('[data-nc-action="add-check"]');
+
+  const recBtn = mountEl.querySelector('[data-nc-action="toggle-rec"]');
+  const recTimerEl = mountEl.querySelector(".audio-rec-timer");
+  const audioFileInput = mountEl.querySelector('[data-nc-file="audio"]');
+  const audioPreviewBox = mountEl.querySelector(".audio-preview-box");
+  const audioEl = audioPreviewBox.querySelector("audio");
+  const clearAudioBtn = mountEl.querySelector('[data-nc-action="clear-audio"]');
+
+  const canvas = mountEl.querySelector(".drawing-canvas");
+  const ctx = canvas.getContext("2d");
+  const colorBtns = mountEl.querySelectorAll(".color-swatch");
+  const sizeSelect = mountEl.querySelector("[data-nc-size]");
+  const undoDrawBtn = mountEl.querySelector('[data-nc-action="undo-draw"]');
+  const clearDrawBtn = mountEl.querySelector('[data-nc-action="clear-draw"]');
+
+  const imageFileInput = mountEl.querySelector('[data-nc-file="image"]');
+  const imagePreviewBox = mountEl.querySelector(".image-preview-box");
+  const imagePreviewImg = imagePreviewBox.querySelector("img");
+  const clearImageBtn = mountEl.querySelector('[data-nc-action="clear-image"]');
+
+  function clearCanvasBlank() {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    hasDrawing = false;
+    undoStack = [];
+  }
+  clearCanvasBlank();
+
+  function updateTabDots() {
+    const statusMap = {
+      text: Boolean(textareaEl.value.trim()),
+      checklist: checklist.length > 0,
+      audio: Boolean(audioData),
+      drawing: hasDrawing,
+      image: Boolean(imageData),
+    };
+    tabBtns.forEach((btn) => {
+      const key = btn.getAttribute("data-nc-tab");
+      const dot = btn.querySelector(".tab-dot");
+      if (dot) dot.style.display = statusMap[key] ? "inline-block" : "none";
+    });
+  }
+
+  function setActiveTab(mode) {
+    activeMode = mode;
+    tabBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-nc-tab") === mode);
+    });
+    panels.forEach((panel) => {
+      panel.classList.toggle("active", panel.getAttribute("data-nc-panel") === mode);
+    });
+  }
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setActiveTab(btn.getAttribute("data-nc-tab"));
+    });
+  });
+
+  textareaEl.addEventListener("input", updateTabDots);
+
+  function renderChecklistEditor() {
+    checkListEl.innerHTML = "";
+    checklist.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = `checklist-editor-item ${item.done ? "is-done" : ""}`;
+      li.innerHTML = `
+        <input type="checkbox" ${item.done ? "checked" : ""} aria-label="Segna completato">
+        <span>${escapeHtml(item.text)}</span>
+        <button type="button" class="btn-delete" title="Rimuovi voce">✕</button>
+      `;
+      li.querySelector('input[type="checkbox"]').addEventListener("change", () => {
+        checklist[idx].done = !checklist[idx].done;
+        renderChecklistEditor();
+      });
+      li.querySelector(".btn-delete").addEventListener("click", () => {
+        checklist.splice(idx, 1);
+        renderChecklistEditor();
+        updateTabDots();
+      });
+      checkListEl.appendChild(li);
+    });
+    updateTabDots();
+  }
+
+  function addChecklistItemFromInput() {
+    const val = checkInputEl.value.trim();
+    if (!val) return;
+    checklist.push({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      text: val,
+      done: false,
+    });
+    checkInputEl.value = "";
+    renderChecklistEditor();
+    checkInputEl.focus();
+  }
+
+  addCheckBtn.addEventListener("click", addChecklistItemFromInput);
+  checkInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addChecklistItemFromInput();
+    }
+  });
+
+  // Audio recording & upload
+  function renderAudioPreview() {
+    if (audioData) {
+      audioEl.src = audioData;
+      audioPreviewBox.style.display = "flex";
+    } else {
+      audioEl.removeAttribute("src");
+      audioPreviewBox.style.display = "none";
+    }
+    updateTabDots();
+  }
+
+  function formatSeconds(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  }
+
+  function stopRecordingInternal() {
+    if (recTimerId) {
+      clearInterval(recTimerId);
+      recTimerId = null;
+    }
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      try {
+        mediaRecorder.stop();
+      } catch {}
+    }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = null;
+    }
+    isRecording = false;
+    recBtn.classList.remove("is-recording");
+    recBtn.textContent = "🎙️ Registra Audio";
+    recTimerEl.style.display = "none";
+  }
+
+  recBtn.addEventListener("click", async () => {
+    if (isRecording) {
+      stopRecordingInternal();
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      showToast("Registrazione vocale non supportata su questo browser. Puoi caricare un file audio.");
+      return;
+    }
+
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const supportedMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
+      mediaRecorder = supportedMime
+        ? new MediaRecorder(mediaStream, { mimeType: supportedMime })
+        : new MediaRecorder(mediaStream);
+
+      recordedChunks = [];
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+      mediaRecorder.onstop = () => {
+        if (recordedChunks.length > 0) {
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            audioData = String(reader.result || "");
+            renderAudioPreview();
+            showToast("Audio registrato.");
+          };
+          reader.readAsDataURL(blob);
+        }
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          mediaStream = null;
+        }
+      };
+
+      mediaRecorder.start();
+      isRecording = true;
+      recSeconds = 0;
+      recBtn.classList.add("is-recording");
+      recBtn.textContent = "⏹️ Ferma registrazione";
+      recTimerEl.textContent = "00:00";
+      recTimerEl.style.display = "inline-block";
+
+      recTimerId = setInterval(() => {
+        recSeconds += 1;
+        recTimerEl.textContent = formatSeconds(recSeconds);
+        if (recSeconds >= 90) {
+          stopRecordingInternal();
+          showToast("Durata massima di 90 secondi raggiunta.");
+        }
+      }, 1000);
+    } catch {
+      stopRecordingInternal();
+      showToast("Permesso microfono negato o non disponibile.");
+    }
+  });
+
+  audioFileInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2.5 * 1024 * 1024) {
+      showToast("File audio troppo grande (max 2.5 MB).");
+      audioFileInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      audioData = String(reader.result || "");
+      renderAudioPreview();
+      showToast("File audio allegato.");
+      audioFileInput.value = "";
+    };
+    reader.readAsDataURL(file);
+  });
+
+  clearAudioBtn.addEventListener("click", () => {
+    audioData = "";
+    renderAudioPreview();
+  });
+
+  // Drawing canvas
+  colorBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      colorBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      drawingColor = btn.getAttribute("data-nc-color") || "#111827";
+    });
+  });
+
+  sizeSelect.addEventListener("change", () => {
+    drawingSize = parseInt(sizeSelect.value, 10) || 4;
+  });
+
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / (rect.width || 1);
+    const scaleY = canvas.height / (rect.height || 1);
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  }
+
+  function pushUndoSnapshot() {
+    try {
+      if (undoStack.length >= 15) undoStack.shift();
+      undoStack.push({
+        img: ctx.getImageData(0, 0, canvas.width, canvas.height),
+        hadDrawing: hasDrawing,
+      });
+    } catch {}
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    pushUndoSnapshot();
+    isDrawingStroke = true;
+    const pt = getCanvasCoords(e);
+    lastPoint = pt;
+    ctx.fillStyle = drawingColor;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, drawingSize / 2, 0, Math.PI * 2);
+    ctx.fill();
+    hasDrawing = true;
+    updateTabDots();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!isDrawingStroke || !lastPoint) return;
+    e.preventDefault();
+    const pt = getCanvasCoords(e);
+    ctx.strokeStyle = drawingColor;
+    ctx.lineWidth = drawingSize;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(lastPoint.x, lastPoint.y);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+    lastPoint = pt;
+  });
+
+  function endStroke(e) {
+    if (!isDrawingStroke) return;
+    isDrawingStroke = false;
+    lastPoint = null;
+    try {
+      if (e && e.pointerId !== undefined) canvas.releasePointerCapture(e.pointerId);
+    } catch {}
+  }
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+
+  undoDrawBtn.addEventListener("click", () => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack.pop();
+    ctx.putImageData(prev.img, 0, 0);
+    hasDrawing = prev.hadDrawing;
+    updateTabDots();
+  });
+
+  clearDrawBtn.addEventListener("click", () => {
+    clearCanvasBlank();
+    updateTabDots();
+  });
+
+  // Image attachment
+  function renderImagePreview() {
+    if (imageData) {
+      imagePreviewImg.src = imageData;
+      imagePreviewBox.style.display = "flex";
+    } else {
+      imagePreviewImg.removeAttribute("src");
+      imagePreviewBox.style.display = "none";
+    }
+    updateTabDots();
+  }
+
+  imageFileInput.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      imageData = await compressImageDataUrl(file);
+      renderImagePreview();
+      showToast("Immagine aggiunta alla nota.");
+    } catch {
+      showToast("Impossibile elaborare l'immagine selezionata.");
+    } finally {
+      imageFileInput.value = "";
+    }
+  });
+
+  clearImageBtn.addEventListener("click", () => {
+    imageData = "";
+    renderImagePreview();
+  });
+
+  return {
+    getData() {
+      stopRecordingInternal();
+      return {
+        content: textareaEl.value.trim(),
+        checklist: checklist.map((it) => ({ ...it })),
+        audioData: audioData || "",
+        drawingData: hasDrawing ? canvas.toDataURL("image/jpeg", 0.85) : "",
+        imageData: imageData || "",
+      };
+    },
+    setData(note) {
+      stopRecordingInternal();
+      textareaEl.value = note?.content || "";
+      checklist = Array.isArray(note?.checklist) ? note.checklist.map((it) => ({ ...it })) : [];
+      renderChecklistEditor();
+
+      audioData = note?.audioData || "";
+      renderAudioPreview();
+
+      imageData = note?.imageData || "";
+      renderImagePreview();
+
+      clearCanvasBlank();
+      if (note?.drawingData) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          hasDrawing = true;
+          updateTabDots();
+        };
+        img.src = note.drawingData;
+      }
+
+      if (textareaEl.value.trim()) setActiveTab("text");
+      else if (checklist.length > 0) setActiveTab("checklist");
+      else if (audioData) setActiveTab("audio");
+      else if (note?.drawingData) setActiveTab("drawing");
+      else if (imageData) setActiveTab("image");
+      else setActiveTab("text");
+
+      updateTabDots();
+    },
+    reset() {
+      stopRecordingInternal();
+      textareaEl.value = "";
+      checklist = [];
+      renderChecklistEditor();
+      audioData = "";
+      renderAudioPreview();
+      imageData = "";
+      renderImagePreview();
+      clearCanvasBlank();
+      setActiveTab("text");
+      updateTabDots();
+    },
+    stopRecordingIfActive: stopRecordingInternal,
+    setTab: setActiveTab,
+    getContentInputEl: () => textareaEl,
+  };
+}
+
+const noteComposer = createNoteComposer({
+  mountEl: noteComposerMount,
+  idPrefix: "note",
+});
 
 function resetNoteFormMode() {
   noteEditIdInput.value = "";
@@ -1457,9 +3131,33 @@ function resetNoteFormMode() {
   noteForm.reset();
   noteCategorySelect.value = "Generale";
   notePinnedCheckbox.checked = false;
+  if (noteComposer) noteComposer.reset();
 }
 
 noteCancelEditBtn.addEventListener("click", resetNoteFormMode);
+
+function getNoteSearchableText(note) {
+  const checkStr = Array.isArray(note.checklist)
+    ? note.checklist.map((c) => c.text || "").join(" ")
+    : "";
+  return `${note.title || ""} ${note.content || ""} ${note.category || ""} ${checkStr}`.toLowerCase();
+}
+
+function getNoteSummarySnippet(note) {
+  if (note.content && note.content.trim()) {
+    const s = note.content.replace(/\s+/g, " ").trim();
+    return s.length > 58 ? `${s.slice(0, 58)}…` : s;
+  }
+  const parts = [];
+  if (Array.isArray(note.checklist) && note.checklist.length > 0) {
+    const doneCount = note.checklist.filter((c) => c.done).length;
+    parts.push(`Elenco (${doneCount}/${note.checklist.length})`);
+  }
+  if (note.audioData) parts.push("🎙️ Audio");
+  if (note.drawingData) parts.push("🎨 Disegno");
+  if (note.imageData) parts.push("🖼️ Immagine");
+  return parts.join(" · ") || "Nota";
+}
 
 function renderNotes() {
   notesTotalCountEl.textContent = notesList.length;
@@ -1475,11 +3173,7 @@ function renderNotes() {
   }
 
   if (q) {
-    filtered = filtered.filter(
-      (n) =>
-        n.title.toLowerCase().includes(q) ||
-        n.content.toLowerCase().includes(q)
-    );
+    filtered = filtered.filter((n) => getNoteSearchableText(n).includes(q));
   }
 
   notesListEl.innerHTML = "";
@@ -1505,6 +3199,55 @@ function renderNotes() {
 
       const pinLabel = note.pinned ? "📌 Fissata · " : "";
 
+      const badges = [];
+      if (Array.isArray(note.checklist) && note.checklist.length > 0) {
+        const doneCount = note.checklist.filter((c) => c.done).length;
+        badges.push(`<span class="badge-tag">☑️ Elenco ${doneCount}/${note.checklist.length}</span>`);
+      }
+      if (note.audioData) badges.push('<span class="badge-tag">🎙️ Audio</span>');
+      if (note.drawingData) badges.push('<span class="badge-tag">🎨 Disegno</span>');
+      if (note.imageData) badges.push('<span class="badge-tag">🖼️ Immagine</span>');
+
+      const checklistHtml =
+        Array.isArray(note.checklist) && note.checklist.length > 0
+          ? `<ul class="note-checklist-view">
+              ${note.checklist
+                .map(
+                  (item, idx) => `
+                  <li>
+                    <label class="note-checklist-row ${item.done ? "is-done" : ""}">
+                      <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleNoteChecklistItem(${note.id}, ${idx})">
+                      <span>${escapeHtml(item.text)}</span>
+                    </label>
+                  </li>`
+                )
+                .join("")}
+            </ul>`
+          : "";
+
+      const audioHtml = note.audioData
+        ? `<audio class="note-audio-player" controls src="${escapeHtml(note.audioData)}"></audio>`
+        : "";
+
+      const mediaItems = [];
+      if (note.drawingData) {
+        mediaItems.push(`
+          <button type="button" class="note-media-thumb-btn" onclick="openMediaLightbox(${note.id}, 'drawing')">
+            <img class="note-media-img" src="${escapeHtml(note.drawingData)}" alt="Disegno allegato">
+            <span class="note-media-caption">🎨 Disegno (tocca per ingrandire)</span>
+          </button>
+        `);
+      }
+      if (note.imageData) {
+        mediaItems.push(`
+          <button type="button" class="note-media-thumb-btn" onclick="openMediaLightbox(${note.id}, 'image')">
+            <img class="note-media-img" src="${escapeHtml(note.imageData)}" alt="Immagine allegata">
+            <span class="note-media-caption">🖼️ Immagine (tocca per ingrandire)</span>
+          </button>
+        `);
+      }
+      const mediaGridHtml = mediaItems.length > 0 ? `<div class="note-media-grid">${mediaItems.join("")}</div>` : "";
+
       li.innerHTML = `
         <div class="note-card-header">
           <div>
@@ -1517,7 +3260,11 @@ function renderNotes() {
             <button type="button" class="btn-delete" title="Elimina nota" onclick="deleteNote(${note.id})">✕</button>
           </div>
         </div>
-        <div class="note-body-text">${escapeHtml(note.content)}</div>
+        ${badges.length > 0 ? `<div class="note-card-badges">${badges.join("")}</div>` : ""}
+        ${note.content ? `<div class="note-body-text">${escapeHtml(note.content)}</div>` : ""}
+        ${checklistHtml}
+        ${audioHtml}
+        ${mediaGridHtml}
       `;
 
       notesListEl.appendChild(li);
@@ -1527,52 +3274,96 @@ function renderNotes() {
   renderIndexOverview();
 }
 
+window.toggleNoteChecklistItem = function (noteId, itemIdx) {
+  let updatedNote = null;
+  notesList = notesList.map((n) => {
+    if (n.id !== noteId || !Array.isArray(n.checklist) || !n.checklist[itemIdx]) return n;
+    const updatedChecklist = n.checklist.map((item, idx) =>
+      idx === itemIdx ? { ...item, done: !item.done } : item
+    );
+    updatedNote = { ...n, checklist: updatedChecklist, updatedAt: Date.now() };
+    return updatedNote;
+  });
+  saveNotes(updatedNote ? "upsert" : "sync", updatedNote);
+  renderNotes();
+};
+
 noteForm.addEventListener("submit", function (e) {
   e.preventDefault();
 
   const title = noteTitleInput.value.trim();
-  const content = noteContentInput.value.trim();
-  const category = noteCategorySelect.value || "Generale";
-  const pinned = notePinnedCheckbox.checked;
+  const compData = noteComposer ? noteComposer.getData() : { content: "", checklist: [], audioData: "", drawingData: "", imageData: "" };
+  const hasAnyBody =
+    Boolean(compData.content) ||
+    compData.checklist.length > 0 ||
+    Boolean(compData.audioData) ||
+    Boolean(compData.drawingData) ||
+    Boolean(compData.imageData);
 
-  if (!title || !content) {
-    showToast("Inserisci sia un titolo che il testo della nota.");
+  if (!title || !hasAnyBody) {
+    showToast("Inserisci un titolo e almeno un contenuto (testo, elenco, audio, disegno o immagine).");
     return;
   }
 
+  const category = noteCategorySelect.value || "Generale";
+  const pinned = notePinnedCheckbox.checked;
   const editId = noteEditIdInput.value ? Number(noteEditIdInput.value) : null;
   const now = Date.now();
+  const prevList = [...notesList];
 
+  let savedNoteObj = null;
   if (editId) {
-    notesList = notesList.map((n) =>
-      n.id === editId
-        ? { ...n, title, content, category, pinned, updatedAt: now }
-        : n
-    );
-    showToast("Nota aggiornata.");
+    notesList = notesList.map((n) => {
+      if (n.id !== editId) return n;
+      savedNoteObj = {
+        ...n,
+        title,
+        category,
+        pinned,
+        content: compData.content,
+        checklist: compData.checklist,
+        audioData: compData.audioData,
+        drawingData: compData.drawingData,
+        imageData: compData.imageData,
+        updatedAt: now,
+      };
+      return savedNoteObj;
+    });
   } else {
-    notesList.unshift({
+    savedNoteObj = {
       id: now + Math.floor(Math.random() * 1000),
       title,
       category,
-      content,
+      content: compData.content,
+      checklist: compData.checklist,
+      audioData: compData.audioData,
+      drawingData: compData.drawingData,
+      imageData: compData.imageData,
       pinned,
       createdAt: now,
       updatedAt: now,
-    });
-    showToast("Nota salvata.");
+    };
+    notesList.unshift(savedNoteObj);
   }
 
-  saveNotes();
+  if (!saveNotes(savedNoteObj ? "upsert" : "sync", savedNoteObj)) {
+    notesList = prevList;
+    return;
+  }
+
+  showToast(editId ? "Nota aggiornata." : "Nota salvata.");
   resetNoteFormMode();
   renderNotes();
 });
 
 window.togglePinNote = function (id) {
-  notesList = notesList.map((n) =>
-    n.id === id ? { ...n, pinned: !n.pinned } : n
-  );
-  saveNotes();
+  let updatedNote = null;
+  notesList = notesList.map((n) => {
+    if (n.id !== id) return n;
+    updatedNote = { ...n, pinned: !n.pinned, updatedAt: Date.now() };
+    return updatedNote;
+  });
+  saveNotes(updatedNote ? "upsert" : "sync", updatedNote);
   renderNotes();
 };
 
@@ -1583,8 +3374,8 @@ window.editNote = function (id) {
   noteEditIdInput.value = String(note.id);
   noteTitleInput.value = note.title;
   noteCategorySelect.value = note.category || "Generale";
-  noteContentInput.value = note.content;
   notePinnedCheckbox.checked = Boolean(note.pinned);
+  if (noteComposer) noteComposer.setData(note);
 
   noteFormTitle.textContent = "Modifica Nota";
   noteSubmitBtn.textContent = "Salva Modifiche";
@@ -1600,7 +3391,7 @@ window.deleteNote = function (id) {
     if (Number(noteEditIdInput.value) === id) {
       resetNoteFormMode();
     }
-    saveNotes();
+    saveNotes("delete", id);
     renderNotes();
     showToast("Nota eliminata.");
   });
@@ -1716,8 +3507,7 @@ function renderIndexOverview() {
     featuredNotes.forEach((note) => {
       const li = document.createElement("li");
       li.className = "compact-item";
-      const snippet = note.content.replace(/\s+/g, " ").trim();
-      const shortSnippet = snippet.length > 58 ? `${snippet.slice(0, 58)}…` : snippet;
+      const shortSnippet = getNoteSummarySnippet(note);
 
       li.innerHTML = `
         <div class="compact-item-main">
@@ -1743,6 +3533,34 @@ function renderIndexOverview() {
       ? "1 spesa registrata nello storico questo mese"
       : `${monthExpenses.length} spese registrate nello storico questo mese`;
   idxMonthTotal.textContent = `€ ${monthTotal.toFixed(2)}`;
+
+  // 8. Riepilogo Obiettivo Risparmi
+  if (idxSavingsTitle && idxSavingsDetail && idxSavingsMetric) {
+    const metrics = getSavingsCalculationMetrics();
+    if (metrics.targetAmount <= 0) {
+      idxSavingsTitle.textContent = "🎯 Obiettivo di Risparmio";
+      idxSavingsDetail.textContent = "Imposta un obiettivo nel Calcolatore Risparmi per vedere la proiezione.";
+      idxSavingsMetric.textContent = "Non impostato";
+    } else {
+      idxSavingsTitle.textContent = savingsPlan.goalName
+        ? `🎯 Risparmio: ${savingsPlan.goalName}`
+        : "🎯 Obiettivo di Risparmio";
+      idxSavingsMetric.textContent = `€ ${metrics.currentSaved.toFixed(0)} / € ${metrics.targetAmount.toFixed(0)} (${metrics.progressPct}%)`;
+
+      if (metrics.remaining <= 0) {
+        idxSavingsDetail.textContent = "Obiettivo raggiunto! Traguardo completato.";
+      } else if (!metrics.hasIncome) {
+        idxSavingsDetail.textContent = `Mancano € ${metrics.remaining.toFixed(2)} · Inserisci le entrate mensili per la proiezione.`;
+      } else if (metrics.monthlyMargin <= 0) {
+        idxSavingsDetail.textContent = `Mancano € ${metrics.remaining.toFixed(2)} · Margine attuale negativo o nullo sulle spese di € ${metrics.effectiveSpend.toFixed(2)}.`;
+      } else {
+        const targetDate = new Date(metrics.now.getFullYear(), metrics.now.getMonth() + metrics.monthsNeeded, 1);
+        const targetMonthLabel = `${MONTH_NAMES[targetDate.getMonth()]} ${targetDate.getFullYear()}`;
+        const monthWord = metrics.monthsNeeded === 1 ? "mese" : "mesi";
+        idxSavingsDetail.textContent = `Risparmio stimato € ${metrics.monthlyMargin.toFixed(2)}/mese · Traguardo in ${metrics.monthsNeeded} ${monthWord} (${targetMonthLabel}).`;
+      }
+    }
+  }
 }
 
 // Ricerca globale nell'Indice Generale
@@ -1783,15 +3601,26 @@ indexGlobalSearch.addEventListener("input", function () {
     }
   });
 
-  notesList.forEach((note) => {
+  remindersArchive.forEach((arch) => {
     if (
-      note.title.toLowerCase().includes(query) ||
-      note.content.toLowerCase().includes(query) ||
-      (note.category || "").toLowerCase().includes(query)
+      (arch.title || "").toLowerCase().includes(query) ||
+      (arch.note || "").toLowerCase().includes(query) ||
+      (arch.category || "").toLowerCase().includes(query)
     ) {
       results.push({
+        title: arch.title,
+        meta: `${arch.archiveStatus || "Archiviata"} · ${arch.dueDate ? formatItalianDate(arch.dueDate) : "Senza data"}`,
+        section: "🗄️ Archivio",
+        target: "reminders-archive",
+      });
+    }
+  });
+
+  notesList.forEach((note) => {
+    if (getNoteSearchableText(note).includes(query)) {
+      results.push({
         title: note.title,
-        meta: `${note.category} · ${note.content.slice(0, 45)}`,
+        meta: `${note.category} · ${getNoteSummarySnippet(note)}`,
         section: "📝 Note",
         target: "notes",
       });
@@ -1799,14 +3628,17 @@ indexGlobalSearch.addEventListener("input", function () {
   });
 
   expenseHistory.forEach((exp) => {
+    const expTags = normalizeExpenseTagsArray(exp.tags);
+    const tagsMatch = expTags.some((t) => t.toLowerCase().includes(query));
     if (
       exp.description.toLowerCase().includes(query) ||
       (exp.store || "").toLowerCase().includes(query) ||
-      (exp.category || "").toLowerCase().includes(query)
+      (exp.category || "").toLowerCase().includes(query) ||
+      tagsMatch
     ) {
       results.push({
         title: `${exp.description} (€ ${Number(exp.amount).toFixed(2)})`,
-        meta: `${exp.category}${exp.store ? ` · ${exp.store}` : ""} · ${exp.date}`,
+        meta: `${exp.category}${exp.store ? ` · ${exp.store}` : ""}${expTags.length ? ` · ${expTags.join(" ")}` : ""} · ${exp.date}`,
         section: "📊 Storico",
         target: "reports",
       });
@@ -1821,7 +3653,7 @@ indexGlobalSearch.addEventListener("input", function () {
     return;
   }
 
-  results.slice(0, 12).forEach((res) => {
+  results.slice(0, 14).forEach((res) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "search-result-item";
@@ -1832,7 +3664,15 @@ indexGlobalSearch.addEventListener("input", function () {
       </div>
       <span class="search-result-section">${escapeHtml(res.section)} →</span>
     `;
-    btn.addEventListener("click", () => switchTab(res.target));
+    btn.addEventListener("click", () => {
+      if (res.target === "reminders-archive") {
+        switchTab("reminders");
+        switchRemindersViewMode("archive");
+      } else {
+        if (res.target === "reminders") switchRemindersViewMode("active");
+        switchTab(res.target);
+      }
+    });
     indexSearchResults.appendChild(btn);
   });
 });
@@ -1928,21 +3768,111 @@ const reportsChartSubtitleEl = document.getElementById("reports-chart-subtitle")
 const reportsPieSectionEl = document.getElementById("reports-pie-section");
 const reportsPieTitleEl = document.getElementById("reports-pie-title");
 
+window.setReportTagFilter = function (tag) {
+  if (!tag || tag === "ALL") {
+    reportTagFilter = "ALL";
+  } else {
+    const norm = normalizeExpenseTag(tag);
+    reportTagFilter = reportTagFilter === norm ? "ALL" : norm;
+  }
+  renderReportsData();
+};
+
+if (reportFilterTagSelect) {
+  reportFilterTagSelect.addEventListener("change", function () {
+    reportTagFilter = this.value || "ALL";
+    renderReportsData();
+  });
+}
+
+if (btnClearReportTagFilter) {
+  btnClearReportTagFilter.addEventListener("click", () => {
+    reportTagFilter = "ALL";
+    renderReportsData();
+  });
+}
+
+function renderReportTagFilterControls(periodExpenses) {
+  const tagCounts = new Map();
+  periodExpenses.forEach((exp) => {
+    normalizeExpenseTagsArray(exp.tags).forEach((t) => {
+      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+    });
+  });
+
+  const allAvailableTags = Array.from(
+    new Set([...DEFAULT_EXPENSE_TAGS, ...savedExpenseTags, ...tagCounts.keys()])
+  );
+
+  if (reportTagFilter !== "ALL" && !allAvailableTags.includes(reportTagFilter)) {
+    allAvailableTags.push(reportTagFilter);
+  }
+
+  if (reportFilterTagSelect) {
+    reportFilterTagSelect.innerHTML = `<option value="ALL">Tutti i tag (${periodExpenses.length})</option>`;
+    allAvailableTags.forEach((tag) => {
+      const count = tagCounts.get(tag) || 0;
+      const opt = document.createElement("option");
+      opt.value = tag;
+      opt.textContent = `${tag} (${count})`;
+      reportFilterTagSelect.appendChild(opt);
+    });
+    reportFilterTagSelect.value = reportTagFilter;
+  }
+
+  if (btnClearReportTagFilter) {
+    btnClearReportTagFilter.style.display = reportTagFilter !== "ALL" ? "inline-block" : "none";
+  }
+
+  if (reportTagChipsEl) {
+    reportTagChipsEl.innerHTML = "";
+    const allChip = document.createElement("button");
+    allChip.type = "button";
+    allChip.className = `expense-tag-suggestion ${reportTagFilter === "ALL" ? "is-selected" : ""}`;
+    allChip.textContent = `Tutti (${periodExpenses.length})`;
+    allChip.addEventListener("click", () => window.setReportTagFilter("ALL"));
+    reportTagChipsEl.appendChild(allChip);
+
+    allAvailableTags.forEach((tag) => {
+      const count = tagCounts.get(tag) || 0;
+      if (count === 0 && !DEFAULT_EXPENSE_TAGS.includes(tag) && reportTagFilter !== tag) {
+        return;
+      }
+      const chipBtn = document.createElement("button");
+      chipBtn.type = "button";
+      chipBtn.className = `expense-tag-suggestion ${reportTagFilter === tag ? "is-selected" : ""}`;
+      chipBtn.textContent = count > 0 ? `${tag} (${count})` : tag;
+      chipBtn.addEventListener("click", () => window.setReportTagFilter(tag));
+      reportTagChipsEl.appendChild(chipBtn);
+    });
+  }
+}
+
 function renderReportsData() {
   reportExpenseList.innerHTML = "";
   const baseCategories = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
 
   if (reportMode === "monthly") {
-    reportSummaryLabel.textContent = "Totale Mese";
     if (reportsPieSectionEl) reportsPieSectionEl.style.display = "block";
 
-    const filtered = expenseHistory.filter((exp) => {
+    const periodExpenses = expenseHistory.filter((exp) => {
       const info = getExpenseDateInfo(exp);
       return info.monthKey === selectedReportMonth;
     });
 
+    renderReportTagFilterControls(periodExpenses);
+
+    const filtered =
+      reportTagFilter === "ALL"
+        ? periodExpenses
+        : periodExpenses.filter((exp) =>
+            normalizeExpenseTagsArray(exp.tags).includes(reportTagFilter)
+          );
+
     const monthLabel = reportMonthSelect.options[reportMonthSelect.selectedIndex]?.text || "Selezionato";
-    reportListTitle.textContent = `Spese di ${monthLabel}`;
+    const tagSuffix = reportTagFilter !== "ALL" ? ` · ${reportTagFilter}` : "";
+    reportSummaryLabel.textContent = `Totale Mese${tagSuffix}`;
+    reportListTitle.textContent = `Spese di ${monthLabel}${tagSuffix}`;
 
     const total = filtered.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
     reportTotalAmount.textContent = `€ ${total.toFixed(2)}`;
@@ -1960,9 +3890,9 @@ function renderReportsData() {
     });
     const monthlyChartData = Array.from(catTotals.values());
 
-    if (reportsChartTitleEl) reportsChartTitleEl.textContent = `Spese per Categoria — ${monthLabel}`;
+    if (reportsChartTitleEl) reportsChartTitleEl.textContent = `Spese per Categoria — ${monthLabel}${tagSuffix}`;
     if (reportsChartSubtitleEl) reportsChartSubtitleEl.textContent = "Ripartizione delle spese mensili per categoria";
-    if (reportsPieTitleEl) reportsPieTitleEl.textContent = `Peso Percentuale Categorie — ${monthLabel}`;
+    if (reportsPieTitleEl) reportsPieTitleEl.textContent = `Peso Percentuale Categorie — ${monthLabel}${tagSuffix}`;
 
     requestAnimationFrame(() => {
       if (typeof window.renderReportsChart === "function") {
@@ -1980,20 +3910,37 @@ function renderReportsData() {
 
     if (filtered.length === 0) {
       reportEmptyState.style.display = "block";
+      const emptyP = reportEmptyState.querySelector("p");
+      if (emptyP) {
+        emptyP.textContent =
+          reportTagFilter !== "ALL"
+            ? `Nessuna spesa trovata con il tag ${reportTagFilter} in questo mese.`
+            : "Nessuna spesa trovata per questo periodo.";
+      }
     } else {
       reportEmptyState.style.display = "none";
       filtered.forEach((exp) => renderReportItem(exp));
     }
   } else {
-    reportSummaryLabel.textContent = `Totale Anno ${selectedReportYear}`;
     if (reportsPieSectionEl) reportsPieSectionEl.style.display = "none";
 
-    const filtered = expenseHistory.filter((exp) => {
+    const periodExpenses = expenseHistory.filter((exp) => {
       const info = getExpenseDateInfo(exp);
       return info.year === selectedReportYear;
     });
 
-    reportListTitle.textContent = `Tutte le spese dell'Anno ${selectedReportYear}`;
+    renderReportTagFilterControls(periodExpenses);
+
+    const filtered =
+      reportTagFilter === "ALL"
+        ? periodExpenses
+        : periodExpenses.filter((exp) =>
+            normalizeExpenseTagsArray(exp.tags).includes(reportTagFilter)
+          );
+
+    const tagSuffix = reportTagFilter !== "ALL" ? ` · ${reportTagFilter}` : "";
+    reportSummaryLabel.textContent = `Totale Anno ${selectedReportYear}${tagSuffix}`;
+    reportListTitle.textContent = `Tutte le spese dell'Anno ${selectedReportYear}${tagSuffix}`;
 
     const total = filtered.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
     reportTotalAmount.textContent = `€ ${total.toFixed(2)}`;
@@ -2030,7 +3977,7 @@ function renderReportsData() {
       return row;
     });
 
-    if (reportsChartTitleEl) reportsChartTitleEl.textContent = `Spese Mensili per Categoria — Anno ${selectedReportYear}`;
+    if (reportsChartTitleEl) reportsChartTitleEl.textContent = `Spese Mensili per Categoria — Anno ${selectedReportYear}${tagSuffix}`;
     if (reportsChartSubtitleEl) reportsChartSubtitleEl.textContent = "Confronto mese per mese suddiviso per categoria";
     if (typeof window.renderReportsChart === "function") {
       requestAnimationFrame(() => {
@@ -2044,11 +3991,20 @@ function renderReportsData() {
 
     if (filtered.length === 0) {
       reportEmptyState.style.display = "block";
+      const emptyP = reportEmptyState.querySelector("p");
+      if (emptyP) {
+        emptyP.textContent =
+          reportTagFilter !== "ALL"
+            ? `Nessuna spesa trovata con il tag ${reportTagFilter} nell'anno ${selectedReportYear}.`
+            : "Nessuna spesa trovata per questo periodo.";
+      }
     } else {
       reportEmptyState.style.display = "none";
       filtered.forEach((exp) => renderReportItem(exp));
     }
   }
+
+  renderTrendAdvisor();
 }
 
 function renderReportItem(expense) {
@@ -2063,6 +4019,20 @@ function renderReportItem(expense) {
     ? `<span class="badge-store">🏬 ${escapeHtml(expense.store)}</span>`
     : "";
 
+  const tagsHtml = normalizeExpenseTagsArray(expense.tags)
+    .map((tag) => {
+      const activeCls = reportTagFilter === tag ? "is-active" : "";
+      return `<button type="button" class="badge-hashtag badge-hashtag-btn ${activeCls}" onclick="setReportTagFilter('${escapeHtml(tag)}')" title="Filtra storico per ${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+    })
+    .join("");
+
+  const currencyBadge =
+    expense.originalCurrency &&
+    expense.originalCurrency !== "EUR" &&
+    Number(expense.originalAmount) > 0
+      ? `<span class="badge-currency" title="Importo originale convertito in Euro">💱 ${Number(expense.originalAmount).toFixed(2)} ${escapeHtml(expense.originalCurrency)}</span>`
+      : "";
+
   li.innerHTML = `
     <div class="expense-info">
       <span class="expense-desc">${escapeHtml(expense.description)}</span>
@@ -2070,6 +4040,8 @@ function renderReportItem(expense) {
         <span class="badge-tag">${escapeHtml(expense.category)}</span>
         ${storeBadge}
         ${qtyBadge}
+        ${currencyBadge}
+        ${tagsHtml}
         <span>📅 ${escapeHtml(expense.date)}</span>
       </div>
     </div>
@@ -2083,6 +4055,983 @@ function renderReportItem(expense) {
 }
 
 // ==============================================================================
+// 11B. CALCOLATORE RISPARMI & PROIEZIONE MENSILE (SCHEDA 6)
+// ==============================================================================
+function getSavingsCalculationMetrics() {
+  const now = new Date();
+  const currYearStr = String(now.getFullYear());
+  const currMonthKey = `${currYearStr}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthLabel = `${MONTH_NAMES[now.getMonth()]} ${currYearStr}`;
+  const currentMonthExpenses = expenseHistory.filter(
+    (exp) => getExpenseDateInfo(exp).monthKey === currMonthKey
+  );
+  const currentMonthSpent = currentMonthExpenses.reduce(
+    (acc, c) => acc + Number(c.amount || 0),
+    0
+  );
+
+  const daysElapsed = Math.max(1, now.getDate());
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const projectedMonthEndSpend = (currentMonthSpent / daysElapsed) * daysInMonth;
+
+  const baseSpend = savingsPlan.basis === "pace" ? projectedMonthEndSpend : currentMonthSpent;
+  const simulatedCut = Math.max(0, Number(savingsPlan.simulatedCut) || 0);
+  const effectiveSpend = Math.max(0, baseSpend - simulatedCut);
+
+  const monthlyIncome = Math.max(0, Number(savingsPlan.monthlyIncome) || 0);
+  const targetAmount = Math.max(0, Number(savingsPlan.targetAmount) || 0);
+  const currentSaved = Math.max(0, Number(savingsPlan.currentSaved) || 0);
+  const hasIncome = monthlyIncome > 0;
+  const monthlyMargin = hasIncome ? monthlyIncome - effectiveSpend : 0;
+  const remaining = Math.max(0, targetAmount - currentSaved);
+  const progressPct =
+    targetAmount > 0 ? Math.min(100, Math.round((currentSaved / targetAmount) * 100)) : 0;
+  const monthsNeeded =
+    hasIncome && remaining > 0 && monthlyMargin > 0
+      ? Math.ceil(remaining / monthlyMargin)
+      : null;
+
+  return {
+    now,
+    monthLabel,
+    expenseCount: currentMonthExpenses.length,
+    currentMonthSpent,
+    projectedMonthEndSpend,
+    baseSpend,
+    simulatedCut,
+    effectiveSpend,
+    monthlyIncome,
+    targetAmount,
+    currentSaved,
+    hasIncome,
+    monthlyMargin,
+    remaining,
+    progressPct,
+    monthsNeeded,
+  };
+}
+
+function populateSavingsFormFromState() {
+  if (savingsGoalNameInput) {
+    savingsGoalNameInput.value = savingsPlan.goalName || "";
+  }
+  if (savingsTargetAmountInput) {
+    savingsTargetAmountInput.value =
+      savingsPlan.targetAmount > 0 ? String(savingsPlan.targetAmount) : "";
+  }
+  if (savingsCurrentSavedInput) {
+    savingsCurrentSavedInput.value =
+      savingsPlan.currentSaved > 0 ? String(savingsPlan.currentSaved) : "";
+  }
+  if (savingsMonthlyIncomeInput) {
+    savingsMonthlyIncomeInput.value =
+      savingsPlan.monthlyIncome > 0 ? String(savingsPlan.monthlyIncome) : "";
+  }
+  if (savingsExpenseCutInput) {
+    savingsExpenseCutInput.value =
+      savingsPlan.simulatedCut > 0 ? String(savingsPlan.simulatedCut) : "";
+  }
+  if (btnSavingsBasisActual && btnSavingsBasisPace) {
+    btnSavingsBasisActual.classList.toggle("active", savingsPlan.basis !== "pace");
+    btnSavingsBasisPace.classList.toggle("active", savingsPlan.basis === "pace");
+  }
+}
+
+function syncSavingsPlanFromInputs() {
+  savingsPlan = {
+    goalName: savingsGoalNameInput ? savingsGoalNameInput.value.trim() : "",
+    targetAmount: Math.max(0, Number(savingsTargetAmountInput?.value) || 0),
+    currentSaved: Math.max(0, Number(savingsCurrentSavedInput?.value) || 0),
+    monthlyIncome: Math.max(0, Number(savingsMonthlyIncomeInput?.value) || 0),
+    simulatedCut: Math.max(0, Number(savingsExpenseCutInput?.value) || 0),
+    basis: savingsPlan.basis === "pace" ? "pace" : "actual",
+  };
+  saveSavingsPlan();
+  renderSavingsCalculator();
+  renderIndexOverview();
+}
+
+function renderSavingsCalculator() {
+  if (!tabSavingsView) return;
+
+  const metrics = getSavingsCalculationMetrics();
+  const {
+    now,
+    monthLabel,
+    expenseCount,
+    currentMonthSpent,
+    projectedMonthEndSpend,
+    simulatedCut,
+    effectiveSpend,
+    monthlyIncome,
+    targetAmount,
+    currentSaved,
+    hasIncome,
+    monthlyMargin,
+    remaining,
+    progressPct,
+    monthsNeeded,
+  } = metrics;
+
+  if (btnSavingsBasisActual && btnSavingsBasisPace) {
+    btnSavingsBasisActual.classList.toggle("active", savingsPlan.basis !== "pace");
+    btnSavingsBasisPace.classList.toggle("active", savingsPlan.basis === "pace");
+  }
+
+  if (savingsCurrentMonthSpend) {
+    savingsCurrentMonthSpend.textContent = `€ ${currentMonthSpent.toFixed(2)}`;
+  }
+  if (savingsMonthPaceNote) {
+    const expWord = expenseCount === 1 ? "spesa" : "spese";
+    savingsMonthPaceNote.textContent = `Stima fine mese: € ${projectedMonthEndSpend.toFixed(2)} (${expenseCount} ${expWord})`;
+  }
+
+  if (savingsMonthlyMargin && savingsMarginNote) {
+    if (!hasIncome) {
+      savingsMonthlyMargin.textContent = "€ 0.00";
+      savingsMonthlyMargin.style.color = "";
+      savingsMarginNote.textContent = "Imposta budget/entrate sotto";
+    } else {
+      savingsMonthlyMargin.textContent = `${monthlyMargin < 0 ? "-" : ""}€ ${Math.abs(monthlyMargin).toFixed(2)}`;
+      savingsMonthlyMargin.style.color =
+        monthlyMargin > 0 ? "#059669" : monthlyMargin < 0 ? "#dc2626" : "#d97706";
+      savingsMarginNote.textContent = `Base: ${savingsPlan.basis === "pace" ? "ritmo fine mese" : "spese attuali"} (€ ${effectiveSpend.toFixed(2)})`;
+    }
+  }
+
+  if (savingsGoalHeading) {
+    savingsGoalHeading.textContent = savingsPlan.goalName
+      ? `Avanzamento: ${savingsPlan.goalName}`
+      : "Avanzamento & Proiezione";
+  }
+
+  if (savingsProjectionSubtitle) {
+    const basisDesc =
+      savingsPlan.basis === "pace"
+        ? `ritmo stimato fine mese (${monthLabel})`
+        : `spese attuali di ${monthLabel}`;
+    savingsProjectionSubtitle.textContent = `Proiezione basata su ${basisDesc}${simulatedCut > 0 ? ` (−€ ${simulatedCut.toFixed(2)} riduzione)` : ""}`;
+  }
+
+  if (savingsProgressPct) {
+    savingsProgressPct.textContent = `${progressPct}%`;
+  }
+  if (savingsProgressFill) {
+    savingsProgressFill.style.width = `${progressPct}%`;
+  }
+  if (savingsProgressDetail) {
+    if (targetAmount <= 0) {
+      savingsProgressDetail.textContent =
+        "Inserisci l'obiettivo e le entrate mensili per calcolare il percorso.";
+    } else {
+      savingsProgressDetail.textContent = `Risparmiati € ${currentSaved.toFixed(2)} su € ${targetAmount.toFixed(2)} · Mancano € ${remaining.toFixed(2)}`;
+    }
+  }
+
+  if (!savingsForecastBanner || !savingsProjectionList || !savingsEmptyState) return;
+
+  savingsProjectionList.innerHTML = "";
+  savingsForecastBanner.className = "savings-forecast-box";
+
+  if (targetAmount <= 0) {
+    savingsForecastBanner.style.display = "none";
+    savingsEmptyState.style.display = "block";
+    return;
+  }
+
+  if (remaining <= 0) {
+    savingsEmptyState.style.display = "none";
+    savingsForecastBanner.style.display = "block";
+    savingsForecastBanner.classList.add("is-success");
+    savingsForecastBanner.innerHTML = `🎉 <strong>Obiettivo già raggiunto!</strong> Hai accumulato € ${currentSaved.toFixed(2)} rispetto al traguardo di € ${targetAmount.toFixed(2)}.`;
+    return;
+  }
+
+  if (!hasIncome) {
+    savingsEmptyState.style.display = "block";
+    savingsForecastBanner.style.display = "block";
+    savingsForecastBanner.innerHTML = `ℹ️ Inserisci le <strong>entrate / budget mensile</strong> nel modulo sopra per calcolare il risparmio mensile stimato e la data prevista di raggiungimento.`;
+    return;
+  }
+
+  if (monthlyMargin <= 0) {
+    savingsEmptyState.style.display = "none";
+    savingsForecastBanner.style.display = "block";
+    savingsForecastBanner.classList.add("is-warning");
+    const minCut = effectiveSpend - monthlyIncome + 1;
+    savingsForecastBanner.innerHTML = `⚠️ Con spese effettive di <strong>€ ${effectiveSpend.toFixed(2)}</strong> ed entrate di <strong>€ ${monthlyIncome.toFixed(2)}</strong>, il margine mensile è <strong>${monthlyMargin < 0 ? "-" : ""}€ ${Math.abs(monthlyMargin).toFixed(2)}</strong>. Riduci le spese di almeno <strong>€ ${minCut.toFixed(2)}/mese</strong> per iniziare a risparmiare.`;
+    return;
+  }
+
+  savingsEmptyState.style.display = "none";
+  savingsForecastBanner.style.display = "block";
+  savingsForecastBanner.classList.add("is-success");
+
+  const targetDate = new Date(now.getFullYear(), now.getMonth() + monthsNeeded, 1);
+  const targetMonthLabel = `${MONTH_NAMES[targetDate.getMonth()]} ${targetDate.getFullYear()}`;
+  const monthWord = monthsNeeded === 1 ? "mese" : "mesi";
+  savingsForecastBanner.innerHTML = `🚀 Risparmiando <strong>€ ${monthlyMargin.toFixed(2)}/mese</strong>, raggiungerai <strong>€ ${targetAmount.toFixed(2)}</strong> in <strong>${monthsNeeded} ${monthWord}</strong> (stima: <strong>${escapeHtml(targetMonthLabel)}</strong>).`;
+
+  const maxPreviewMonths = Math.min(monthsNeeded, 12);
+  for (let m = 1; m <= maxPreviewMonths; m += 1) {
+    const stepDate = new Date(now.getFullYear(), now.getMonth() + m, 1);
+    const stepLabel = `${MONTH_NAMES[stepDate.getMonth()].slice(0, 3)} ${stepDate.getFullYear()}`;
+    const accumulated = Math.min(targetAmount, currentSaved + monthlyMargin * m);
+    const pct = Math.min(100, Math.round((accumulated / targetAmount) * 100));
+
+    const li = document.createElement("li");
+    li.className = "savings-timeline-row";
+    li.innerHTML = `
+      <span class="savings-timeline-month">${escapeHtml(stepLabel)}</span>
+      <div class="savings-timeline-bar-wrap" aria-hidden="true">
+        <div class="savings-timeline-bar" style="width: ${pct}%;"></div>
+      </div>
+      <span class="savings-timeline-amount">€ ${accumulated.toFixed(2)} (${pct}%)</span>
+    `;
+    savingsProjectionList.appendChild(li);
+  }
+
+  if (monthsNeeded > 12) {
+    const finalLi = document.createElement("li");
+    finalLi.className = "savings-timeline-row";
+    finalLi.innerHTML = `
+      <span class="savings-timeline-month">🏁 ${escapeHtml(targetMonthLabel)}</span>
+      <div class="savings-timeline-bar-wrap" aria-hidden="true">
+        <div class="savings-timeline-bar" style="width: 100%;"></div>
+      </div>
+      <span class="savings-timeline-amount">€ ${targetAmount.toFixed(2)} (100%)</span>
+    `;
+    savingsProjectionList.appendChild(finalLi);
+  }
+
+  renderSavingsAdvisorBridge();
+}
+
+// ==============================================================================
+// 11C. ANALISI TREND CATEGORIE & SUGGERIMENTI PERSONALIZZATI DI RISPARMIO
+// ==============================================================================
+let selectedTrendCategoryFilter = "ALL";
+
+const CATEGORY_SAVING_PLAYBOOK = {
+  Alimentari: {
+    icon: "🛒",
+    actionTip:
+      "Pianifica il menu settimanale, usa la Lista della Spesa prima di uscire per evitare acquisti d'impulso e confronta il prezzo al kg sui prodotti ricorrenti.",
+  },
+  Svago: {
+    icon: "🍿",
+    actionTip:
+      "Fissa un budget settimanale dedicato al tempo libero, controlla eventuali abbonamenti poco usati e raggruppa le uscite extra.",
+  },
+  Trasporti: {
+    icon: "🚗",
+    actionTip:
+      "Accorpa gli spostamenti nella stessa zona, confronta i prezzi del carburante e valuta abbonamenti o alternative per i tragitti abituali.",
+  },
+  Casa: {
+    icon: "🏠",
+    actionTip:
+      "Verifica consumi e fasce orarie delle utenze, programma la manutenzione preventiva ed evita ordini separati per prodotti domestici ricorrenti.",
+  },
+  Altro: {
+    icon: "✨",
+    actionTip:
+      "Etichetta le spese con tag specifici (#lavoro, #emergenza) e applica la regola delle 24 ore prima degli acquisti non essenziali.",
+  },
+};
+
+function getCategoryActionAdvice(category) {
+  return (
+    CATEGORY_SAVING_PLAYBOOK[category] || {
+      icon: "💡",
+      actionTip:
+        "Imposta un tetto mensile per questa categoria e monitora le voci ricorrenti nello Storico.",
+    }
+  );
+}
+
+function getLatestActiveMonthForYear(yearStr) {
+  const matching = new Set();
+  expenseHistory.forEach((exp) => {
+    const info = getExpenseDateInfo(exp);
+    if (info.year === yearStr) {
+      matching.add(info.monthKey);
+    }
+  });
+  const sorted = Array.from(matching).sort();
+  if (sorted.length > 0) return sorted[sorted.length - 1];
+  return getTodayDateString().slice(0, 7);
+}
+
+function analyzeExpenseTrendsAndSuggestions(explicitTargetMonthKey = "") {
+  if (!Array.isArray(expenseHistory) || expenseHistory.length === 0) {
+    return {
+      hasData: false,
+      targetMonthKey: "",
+      targetMonthLabel: "",
+      hasHistoricalComparison: false,
+      isPartialCurrentMonth: false,
+      overallDeltaPct: null,
+      potentialMonthlySaving: 0,
+      topFocusCategory: null,
+      categorySummaries: [],
+      suggestions: [],
+    };
+  }
+
+  const monthsMap = new Map();
+  expenseHistory.forEach((exp) => {
+    const info = getExpenseDateInfo(exp);
+    const amount = Number(exp.amount || 0);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+
+    if (!monthsMap.has(info.monthKey)) {
+      monthsMap.set(info.monthKey, {
+        monthKey: info.monthKey,
+        label: `${info.monthName} ${info.year}`,
+        total: 0,
+        count: 0,
+        expenses: [],
+        byCategory: new Map(),
+      });
+    }
+    const mEntry = monthsMap.get(info.monthKey);
+    mEntry.total += amount;
+    mEntry.count += 1;
+    mEntry.expenses.push(exp);
+
+    const cat = exp.category || "Altro";
+    if (!mEntry.byCategory.has(cat)) {
+      mEntry.byCategory.set(cat, { total: 0, count: 0, expenses: [] });
+    }
+    const cEntry = mEntry.byCategory.get(cat);
+    cEntry.total += amount;
+    cEntry.count += 1;
+    cEntry.expenses.push(exp);
+  });
+
+  const sortedAllMonths = Array.from(monthsMap.keys()).sort();
+  if (sortedAllMonths.length === 0) {
+    return {
+      hasData: false,
+      targetMonthKey: "",
+      targetMonthLabel: "",
+      hasHistoricalComparison: false,
+      isPartialCurrentMonth: false,
+      overallDeltaPct: null,
+      potentialMonthlySaving: 0,
+      topFocusCategory: null,
+      categorySummaries: [],
+      suggestions: [],
+    };
+  }
+
+  let targetMonthKey = explicitTargetMonthKey;
+  if (!targetMonthKey || !monthsMap.has(targetMonthKey)) {
+    targetMonthKey = sortedAllMonths[sortedAllMonths.length - 1];
+  }
+
+  const targetMonth = monthsMap.get(targetMonthKey);
+  const priorMonthKeys = sortedAllMonths.filter((k) => k < targetMonthKey).slice(-6);
+  const prevMonthKey = priorMonthKeys.length > 0 ? priorMonthKeys[priorMonthKeys.length - 1] : null;
+  const hasHistoricalComparison = priorMonthKeys.length > 0;
+
+  const now = new Date();
+  const currentCalMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysElapsed = Math.max(1, now.getDate());
+  const isPartialCurrentMonth = targetMonthKey === currentCalMonthKey && daysElapsed < daysInMonth;
+  const paceMultiplier = isPartialCurrentMonth ? daysInMonth / daysElapsed : 1;
+
+  const effectiveMonthTotal =
+    isPartialCurrentMonth && daysElapsed >= 4
+      ? targetMonth.total * paceMultiplier
+      : targetMonth.total;
+
+  let overallDeltaPct = null;
+  if (hasHistoricalComparison) {
+    const priorAvgTotal =
+      priorMonthKeys.reduce((acc, k) => acc + (monthsMap.get(k)?.total || 0), 0) /
+      priorMonthKeys.length;
+    if (priorAvgTotal > 0) {
+      overallDeltaPct = Math.round(((effectiveMonthTotal - priorAvgTotal) / priorAvgTotal) * 100);
+    }
+  }
+
+  const categoriesPresent = new Set(targetMonth.byCategory.keys());
+  const categorySummaries = [];
+  const suggestions = [];
+
+  categoriesPresent.forEach((cat) => {
+    const catData = targetMonth.byCategory.get(cat);
+    const actualSpend = Number(catData.total.toFixed(2));
+    const sharePct = targetMonth.total > 0 ? Math.round((actualSpend / targetMonth.total) * 100) : 0;
+    const paceSpend = isPartialCurrentMonth && daysElapsed >= 4 ? actualSpend * paceMultiplier : actualSpend;
+
+    const priorAmounts = priorMonthKeys.map((k) => monthsMap.get(k)?.byCategory.get(cat)?.total || 0);
+    const activePriorAmounts = priorAmounts.filter((v) => v > 0);
+    const historicalAvg =
+      activePriorAmounts.length > 0
+        ? priorAmounts.reduce((a, b) => a + b, 0) / priorMonthKeys.length
+        : 0;
+    const prevMonthSpend = prevMonthKey ? monthsMap.get(prevMonthKey)?.byCategory.get(cat)?.total || 0 : 0;
+
+    // Confronta spesa reale (se già supera la media) oppure proiezione di fine mese
+    const compareSpend = actualSpend >= historicalAvg ? actualSpend : paceSpend;
+    const isPaceProjection = actualSpend < historicalAvg && isPartialCurrentMonth && daysElapsed >= 4;
+
+    let deltaPct = null;
+    if (historicalAvg >= 5) {
+      deltaPct = Math.round(((compareSpend - historicalAvg) / historicalAvg) * 100);
+    }
+
+    // Trova il negozio e la voce principale nella categoria
+    const storeStats = new Map();
+    const itemStats = new Map();
+    catData.expenses.forEach((exp) => {
+      const amt = Number(exp.amount || 0);
+      if (exp.store) {
+        const sKey = exp.store.trim();
+        const prevS = storeStats.get(sKey) || { name: sKey, total: 0, count: 0 };
+        prevS.total += amt;
+        prevS.count += 1;
+        storeStats.set(sKey, prevS);
+      }
+      const descKey = String(exp.description || "").trim();
+      if (descKey) {
+        const normKey = descKey.toLowerCase();
+        const prevI = itemStats.get(normKey) || { name: descKey, total: 0, count: 0 };
+        prevI.total += amt;
+        prevI.count += 1;
+        itemStats.set(normKey, prevI);
+      }
+    });
+
+    const topStore = Array.from(storeStats.values()).sort((a, b) => b.total - a.total)[0] || null;
+    const topItem = Array.from(itemStats.values()).sort((a, b) => b.total - a.total)[0] || null;
+    const playbook = getCategoryActionAdvice(cat);
+
+    categorySummaries.push({
+      category: cat,
+      icon: playbook.icon,
+      actualSpend,
+      paceSpend: Number(paceSpend.toFixed(2)),
+      historicalAvg: Number(historicalAvg.toFixed(2)),
+      sharePct,
+      deltaPct,
+      count: catData.count,
+    });
+
+    const topDetailParts = [];
+    if (topItem) {
+      topDetailParts.push(
+        `Voce principale: "${topItem.name}" (€ ${topItem.total.toFixed(2)}${topItem.count > 1 ? ` in ${topItem.count} volte` : ""})`
+      );
+    }
+    if (topStore && topStore.total >= 20) {
+      topDetailParts.push(`Fornitore principale: ${topStore.name} (€ ${topStore.total.toFixed(2)})`);
+    }
+    const detailSuffix = topDetailParts.length > 0 ? ` ${topDetailParts.join(" · ")}.` : "";
+
+    // Regola 1: Picco significativo rispetto alla media storica
+    const excessVsAvg = compareSpend - historicalAvg;
+    if (hasHistoricalComparison && historicalAvg >= 10 && deltaPct !== null && deltaPct >= 15 && excessVsAvg >= 15) {
+      const suggestedCut = Math.max(5, Math.round(excessVsAvg * 0.75));
+      suggestions.push({
+        id: `surge-${cat}`,
+        category: cat,
+        severity: deltaPct >= 35 ? "high" : "medium",
+        severityLabel: deltaPct >= 35 ? "Aumento marcato" : "Sopra la media",
+        title: `${playbook.icon} ${cat}: +${deltaPct}% rispetto alla tua media`,
+        reason: isPaceProjection
+          ? `Finora hai speso € ${actualSpend.toFixed(2)} (${catData.count} voci): al ritmo attuale arriveresti a € ${paceSpend.toFixed(2)} contro una media storica di € ${historicalAvg.toFixed(2)}/mese.${detailSuffix}`
+          : `Nel periodo hai speso € ${actualSpend.toFixed(2)} (${catData.count} voci) rispetto alla media di € ${historicalAvg.toFixed(2)}/mese (+€ ${excessVsAvg.toFixed(2)}).${detailSuffix}`,
+        actionTip: playbook.actionTip,
+        potentialSaving: suggestedCut,
+        meta: `Media storica: € ${historicalAvg.toFixed(2)} · Peso: ${sharePct}%`,
+      });
+    }
+
+    // Regola 2: Crescita continua su 3+ mesi consecutivi
+    if (priorMonthKeys.length >= 2) {
+      const m2Amt = monthsMap.get(priorMonthKeys[priorMonthKeys.length - 2])?.byCategory.get(cat)?.total || 0;
+      const m1Amt = prevMonthSpend;
+      if (m2Amt >= 15 && m1Amt > m2Amt * 1.05 && compareSpend > m1Amt * 1.05) {
+        const risePct = Math.round(((compareSpend - m2Amt) / m2Amt) * 100);
+        if (risePct >= 20) {
+          const suggestedCut = Math.max(5, Math.round((compareSpend - m2Amt) * 0.5));
+          suggestions.push({
+            id: `uptrend-${cat}`,
+            category: cat,
+            severity: "high",
+            severityLabel: "Trend crescente",
+            title: `📈 ${cat} in crescita costante da 3 mesi (+${risePct}%)`,
+            reason: `La spesa è salita da € ${m2Amt.toFixed(2)} a € ${m1Amt.toFixed(2)} fino a € ${compareSpend.toFixed(2)}${isPaceProjection ? " (proiezione)" : ""}. Intervenire ora evita che diventi una spesa fissa più alta.`,
+            actionTip: `Riporta il budget di ${cat} vicino al livello precedente (€ ${m1Amt.toFixed(2)}/mese) tagliando gli extra meno prioritari.`,
+            potentialSaving: suggestedCut,
+            meta: `3 mesi: € ${m2Amt.toFixed(0)} → € ${m1Amt.toFixed(0)} → € ${compareSpend.toFixed(0)}`,
+          });
+        }
+      }
+    }
+
+    // Regola 3: Alta frequenza di micro-spese (<= €20 ripetute almeno 4 volte)
+    const microExpenses = catData.expenses.filter((e) => {
+      const a = Number(e.amount || 0);
+      return a > 0 && a <= 20;
+    });
+    const microTotal = microExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+    if (microExpenses.length >= 4 && microTotal >= 25) {
+      const suggestedCut = Math.max(5, Math.round(microTotal * 0.3));
+      const weeklyTarget = Math.max(5, Math.round((microTotal - suggestedCut) / 4));
+      suggestions.push({
+        id: `micro-${cat}`,
+        category: cat,
+        severity: "medium",
+        severityLabel: "Micro-spese frequenti",
+        title: `🪙 ${microExpenses.length} piccole spese in ${cat} (€ ${microTotal.toFixed(2)})`,
+        reason: `Hai registrato ${microExpenses.length} acquisti fino a € 20.00 nella categoria ${cat}, che sommati pesano per il ${targetMonth.total > 0 ? Math.round((microTotal / targetMonth.total) * 100) : 0}% del totale mensile.${detailSuffix}`,
+        actionTip: `Prova a ridurre di un terzo gli acquisti impulsivi fissando un limite di € ${weeklyTarget}/settimana per le piccole spese in ${cat}.`,
+        potentialSaving: suggestedCut,
+        meta: `Media per micro-spesa: € ${(microTotal / microExpenses.length).toFixed(2)}`,
+      });
+    }
+
+    // Regola 4: Concentrazione eccessiva su una singola categoria
+    if (categoriesPresent.size >= 2 && sharePct >= 38 && actualSpend >= 50) {
+      const alreadyHasCatAlert = suggestions.some(
+        (s) => s.category === cat && (s.id.startsWith("surge-") || s.id.startsWith("uptrend-"))
+      );
+      if (!alreadyHasCatAlert) {
+        const cutPct = cat === "Svago" || cat === "Altro" ? 0.18 : 0.12;
+        const suggestedCut = Math.max(5, Math.round(actualSpend * cutPct));
+        const weeklyCap = Math.max(10, Math.round((actualSpend - suggestedCut) / 4));
+        suggestions.push({
+          id: `dominance-${cat}`,
+          category: cat,
+          severity: cat === "Svago" || cat === "Altro" ? "high" : "medium",
+          severityLabel: "Peso elevato",
+          title: `⚖️ ${cat} assorbe il ${sharePct}% delle spese del mese`,
+          reason: `Con € ${actualSpend.toFixed(2)} su € ${targetMonth.total.toFixed(2)} totali, è la voce che incide maggiormente sul tuo bilancio mensile.${detailSuffix}`,
+          actionTip: `Impostando un limite indicativo di € ${weeklyCap}/settimana puoi risparmiare circa € ${suggestedCut}/mese.`,
+          potentialSaving: suggestedCut,
+          meta: `Quota sul totale: ${sharePct}% (${catData.count} spese)`,
+        });
+      }
+    }
+
+    // Regola 5: Trend virtuoso in calo (>= -15% rispetto alla media storica)
+    if (
+      hasHistoricalComparison &&
+      historicalAvg >= 25 &&
+      deltaPct !== null &&
+      deltaPct <= -15 &&
+      historicalAvg - compareSpend >= 15 &&
+      (!isPartialCurrentMonth || daysElapsed >= 10)
+    ) {
+      const savedAmount = Math.round(historicalAvg - compareSpend);
+      suggestions.push({
+        id: `positive-${cat}`,
+        category: cat,
+        severity: "positive",
+        severityLabel: "Ottimo trend",
+        title: `📉 ${cat} in calo del ${Math.abs(deltaPct)}% (−€ ${savedAmount}/mese)`,
+        reason: isPaceProjection
+          ? `Con € ${actualSpend.toFixed(2)} finora, il ritmo stimato (€ ${paceSpend.toFixed(2)}) è inferiore alla media di € ${historicalAvg.toFixed(2)}.`
+          : `Hai speso € ${actualSpend.toFixed(2)} rispetto alla tua media storica di € ${historicalAvg.toFixed(2)}/mese.`,
+        actionTip: `Mantieni questa abitudine e destina i € ${savedAmount} risparmiati direttamente al tuo obiettivo nel Calcolatore Risparmi.`,
+        potentialSaving: 0,
+        meta: `Risparmio già ottenuto vs media: € ${savedAmount}`,
+      });
+    }
+  });
+
+  // Regola 6: Concentrazione su singolo negozio/fornitore nel mese
+  const globalStoreMap = new Map();
+  targetMonth.expenses.forEach((exp) => {
+    if (!exp.store || !exp.store.trim()) return;
+    const sName = exp.store.trim();
+    const prev = globalStoreMap.get(sName) || {
+      name: sName,
+      total: 0,
+      count: 0,
+      categories: new Map(),
+    };
+    const amt = Number(exp.amount || 0);
+    prev.total += amt;
+    prev.count += 1;
+    const cat = exp.category || "Altro";
+    prev.categories.set(cat, (prev.categories.get(cat) || 0) + amt);
+    globalStoreMap.set(sName, prev);
+  });
+
+  const topGlobalStore = Array.from(globalStoreMap.values()).sort((a, b) => b.total - a.total)[0];
+  if (
+    topGlobalStore &&
+    topGlobalStore.count >= 2 &&
+    topGlobalStore.total >= 45 &&
+    targetMonth.total > 0 &&
+    topGlobalStore.total / targetMonth.total >= 0.25
+  ) {
+    const mainStoreCat = Array.from(topGlobalStore.categories.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || "Altro";
+    const storeShare = Math.round((topGlobalStore.total / targetMonth.total) * 100);
+    const suggestedCut = Math.max(5, Math.round(topGlobalStore.total * 0.15));
+    suggestions.push({
+      id: `store-${topGlobalStore.name}`,
+      category: mainStoreCat,
+      severity: "medium",
+      severityLabel: "Concentrazione negozio",
+      title: `🏬 ${storeShare}% delle spese concentrate da "${topGlobalStore.name}"`,
+      reason: `Hai effettuato ${topGlobalStore.count} acquisti presso "${topGlobalStore.name}" per € ${topGlobalStore.total.toFixed(2)} nel periodo.`,
+      actionTip: `Confronta prezzi alternativi o raggruppa gli ordini meno urgenti per ridurre l'importo mensile di circa € ${suggestedCut}.`,
+      potentialSaving: suggestedCut,
+      meta: `${topGlobalStore.count} acquisti · Categoria prevalente: ${mainStoreCat}`,
+    });
+  }
+
+  // Regola 7: Analisi tag ad alto impatto (es. #emergenza)
+  const tagTotalsMap = new Map();
+  targetMonth.expenses.forEach((exp) => {
+    const amt = Number(exp.amount || 0);
+    normalizeExpenseTagsArray(exp.tags).forEach((t) => {
+      const prev = tagTotalsMap.get(t) || { tag: t, total: 0, count: 0, cat: exp.category || "Altro" };
+      prev.total += amt;
+      prev.count += 1;
+      tagTotalsMap.set(t, prev);
+    });
+  });
+
+  const emergencyTag = tagTotalsMap.get("#emergenza");
+  if (emergencyTag && emergencyTag.total >= 30) {
+    const bufferAmt = Math.max(10, Math.round(emergencyTag.total * 0.25));
+    suggestions.push({
+      id: "tag-emergenza",
+      category: emergencyTag.cat,
+      severity: "medium",
+      severityLabel: "Spese impreviste",
+      title: `🛡️ Tag #emergenza a € ${emergencyTag.total.toFixed(2)} (${emergencyTag.count} voci)`,
+      reason: `Le spese impreviste etichettate con #emergenza incidono per il ${targetMonth.total > 0 ? Math.round((emergencyTag.total / targetMonth.total) * 100) : 0}% del mese.`,
+      actionTip: `Accantona un piccolo fondo cuscinetto di € ${bufferAmt}/mese nel Calcolatore Risparmi per assorbire gli imprevisti senza sbilanciare il budget.`,
+      potentialSaving: 0,
+      meta: `Analisi tag #emergenza`,
+    });
+  }
+
+  // Ordina: alta priorità prima, poi risparmio stimato decrescente, infine positivi
+  const severityRank = { high: 0, medium: 1, positive: 2 };
+  suggestions.sort((a, b) => {
+    const rankDiff = (severityRank[a.severity] ?? 1) - (severityRank[b.severity] ?? 1);
+    if (rankDiff !== 0) return rankDiff;
+    return (b.potentialSaving || 0) - (a.potentialSaving || 0);
+  });
+
+  // Calcola risparmio mensile potenziale evitando sovrapposizioni sulla stessa categoria
+  const maxCutByCategory = new Map();
+  let extraCut = 0;
+  suggestions.forEach((s) => {
+    if (!s.potentialSaving || s.potentialSaving <= 0) return;
+    if (s.id.startsWith("store-")) {
+      extraCut = Math.max(extraCut, Math.round(s.potentialSaving * 0.5));
+      return;
+    }
+    const prev = maxCutByCategory.get(s.category) || 0;
+    if (s.potentialSaving > prev) {
+      maxCutByCategory.set(s.category, s.potentialSaving);
+    }
+  });
+
+  let potentialMonthlySaving =
+    Array.from(maxCutByCategory.values()).reduce((a, b) => a + b, 0) + extraCut;
+  const maxRealisticCap = Math.round(Math.max(targetMonth.total, effectiveMonthTotal) * 0.4);
+  if (maxRealisticCap > 0 && potentialMonthlySaving > maxRealisticCap) {
+    potentialMonthlySaving = maxRealisticCap;
+  }
+
+  categorySummaries.sort((a, b) => b.actualSpend - a.actualSpend);
+  const topFocusCategory = categorySummaries[0] || null;
+
+  return {
+    hasData: true,
+    targetMonthKey,
+    targetMonthLabel: targetMonth.label,
+    hasHistoricalComparison,
+    isPartialCurrentMonth,
+    overallDeltaPct,
+    potentialMonthlySaving,
+    topFocusCategory,
+    categorySummaries,
+    suggestions,
+  };
+}
+
+window.setTrendCategoryFilter = function (category) {
+  selectedTrendCategoryFilter =
+    !category || category === "ALL" || selectedTrendCategoryFilter === category
+      ? "ALL"
+      : category;
+  renderTrendAdvisor();
+};
+
+window.applyRecommendedSavingsCut = function (cutAmount, navigateToSavings = true) {
+  const numericCut = Math.max(0, Number(cutAmount) || 0);
+  if (numericCut <= 0) return;
+  savingsPlan.simulatedCut = Number(numericCut.toFixed(2));
+  saveSavingsPlan();
+  populateSavingsFormFromState();
+  renderSavingsCalculator();
+  renderIndexOverview();
+  if (navigateToSavings) {
+    switchTab("savings");
+  }
+  showToast(`Riduzione simulata impostata a € ${numericCut.toFixed(2)}/mese nel Calcolatore Risparmi!`);
+};
+
+function createSuggestionCardElement(sug, compact = false) {
+  const li = document.createElement("li");
+  li.className = `trend-suggestion-card severity-${sug.severity}`;
+
+  const savingBadgeHtml =
+    sug.potentialSaving > 0
+      ? `<span class="trend-saving-badge">−€ ${sug.potentialSaving.toFixed(0)}/mese</span>`
+      : "";
+
+  const applyBtnHtml =
+    sug.potentialSaving > 0
+      ? `<button type="button" class="btn-outline-primary btn-sm-export" onclick="applyRecommendedSavingsCut(${sug.potentialSaving}, ${!compact})">🎯 Simula (−€ ${sug.potentialSaving})</button>`
+      : "";
+
+  li.innerHTML = `
+    <div class="trend-suggestion-top">
+      <div class="trend-suggestion-badges">
+        <span class="trend-severity-badge severity-${sug.severity}">${escapeHtml(sug.severityLabel)}</span>
+        <span class="badge-tag">${escapeHtml(sug.category)}</span>
+      </div>
+      ${savingBadgeHtml}
+    </div>
+    <div class="trend-suggestion-title">${escapeHtml(sug.title)}</div>
+    <p class="trend-suggestion-reason">${escapeHtml(sug.reason)}</p>
+    <div class="trend-suggestion-action-tip">💡 <strong>Azione consigliata:</strong> ${escapeHtml(sug.actionTip)}</div>
+    <div class="trend-suggestion-footer">
+      <span class="trend-suggestion-meta">${escapeHtml(sug.meta || "")}</span>
+      ${applyBtnHtml}
+    </div>
+  `;
+  return li;
+}
+
+function renderTrendAdvisor() {
+  if (!reportsTrendAdvisorSection || !trendSuggestionsListEl) return;
+
+  const targetMonth =
+    reportMode === "monthly"
+      ? selectedReportMonth
+      : getLatestActiveMonthForYear(selectedReportYear);
+
+  const analysis = analyzeExpenseTrendsAndSuggestions(targetMonth);
+  if (trendAdvisorTitleEl) {
+    trendAdvisorTitleEl.textContent = analysis.targetMonthLabel
+      ? `💡 Analisi Trend & Consigli — ${analysis.targetMonthLabel}`
+      : "💡 Analisi Trend & Consigli di Risparmio";
+  }
+
+  if (!analysis.hasData) {
+    if (trendAdvisorSummaryEl) trendAdvisorSummaryEl.style.display = "none";
+    if (btnApplyTotalSavingCut) btnApplyTotalSavingCut.style.display = "none";
+    if (trendCategoryPillsEl) trendCategoryPillsEl.innerHTML = "";
+    trendSuggestionsListEl.innerHTML = "";
+    if (trendAdvisorEmptyEl) {
+      trendAdvisorEmptyEl.style.display = "block";
+      if (trendAdvisorEmptyTextEl) {
+        trendAdvisorEmptyTextEl.textContent =
+          "Registra alcune spese nello storico per ottenere analisi sui trend e consigli personalizzati di risparmio.";
+      }
+    }
+    renderSavingsAdvisorBridge();
+    return;
+  }
+
+  if (trendAdvisorSubtitleEl) {
+    trendAdvisorSubtitleEl.textContent = analysis.hasHistoricalComparison
+      ? `Analisi di ${analysis.targetMonthLabel} confrontata con la tua media storica`
+      : `Analisi iniziale di ${analysis.targetMonthLabel} (i confronti mensili appariranno dal prossimo mese)`;
+  }
+
+  if (trendAdvisorSummaryEl) trendAdvisorSummaryEl.style.display = "grid";
+  if (trendPotentialSavingEl) {
+    trendPotentialSavingEl.textContent =
+      analysis.potentialMonthlySaving > 0
+        ? `€ ${analysis.potentialMonthlySaving.toFixed(0)}/mese`
+        : "€ 0/mese";
+  }
+
+  if (trendOverallDeltaEl) {
+    trendOverallDeltaEl.className = "trend-kpi-value";
+    if (!analysis.hasHistoricalComparison || analysis.overallDeltaPct === null) {
+      trendOverallDeltaEl.textContent = "1° mese";
+    } else if (analysis.overallDeltaPct > 5) {
+      trendOverallDeltaEl.textContent = `+${analysis.overallDeltaPct}% vs media`;
+      trendOverallDeltaEl.classList.add("is-alert");
+    } else if (analysis.overallDeltaPct < -5) {
+      trendOverallDeltaEl.textContent = `${analysis.overallDeltaPct}% vs media`;
+      trendOverallDeltaEl.classList.add("is-positive");
+    } else {
+      trendOverallDeltaEl.textContent = "In linea";
+    }
+  }
+
+  if (trendTopFocusEl) {
+    trendTopFocusEl.textContent = analysis.topFocusCategory
+      ? `${analysis.topFocusCategory.icon} ${analysis.topFocusCategory.category} (${analysis.topFocusCategory.sharePct}%)`
+      : "—";
+  }
+
+  if (btnApplyTotalSavingCut) {
+    if (analysis.potentialMonthlySaving > 0) {
+      btnApplyTotalSavingCut.style.display = "inline-flex";
+      btnApplyTotalSavingCut.textContent = `🎯 Simula −€ ${analysis.potentialMonthlySaving}/mese`;
+      btnApplyTotalSavingCut.onclick = () =>
+        window.applyRecommendedSavingsCut(analysis.potentialMonthlySaving, true);
+    } else {
+      btnApplyTotalSavingCut.style.display = "none";
+    }
+  }
+
+  if (
+    selectedTrendCategoryFilter !== "ALL" &&
+    !analysis.categorySummaries.some((c) => c.category === selectedTrendCategoryFilter)
+  ) {
+    selectedTrendCategoryFilter = "ALL";
+  }
+
+  if (trendCategoryPillsEl) {
+    trendCategoryPillsEl.innerHTML = "";
+    const allPill = document.createElement("button");
+    allPill.type = "button";
+    allPill.className = `trend-cat-pill ${selectedTrendCategoryFilter === "ALL" ? "is-active" : ""}`;
+    allPill.textContent = `Tutte (${analysis.suggestions.length})`;
+    allPill.addEventListener("click", () => window.setTrendCategoryFilter("ALL"));
+    trendCategoryPillsEl.appendChild(allPill);
+
+    analysis.categorySummaries.forEach((catSum) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `trend-cat-pill ${selectedTrendCategoryFilter === catSum.category ? "is-active" : ""}`;
+      let deltaBadge = "";
+      if (catSum.deltaPct !== null) {
+        const cls = catSum.deltaPct > 5 ? "is-up" : catSum.deltaPct < -5 ? "is-down" : "is-flat";
+        const arrow = catSum.deltaPct > 5 ? "▲" : catSum.deltaPct < -5 ? "▼" : "•";
+        const sign = catSum.deltaPct > 0 ? "+" : "";
+        deltaBadge = `<span class="trend-cat-delta ${cls}">${arrow} ${sign}${catSum.deltaPct}%</span>`;
+      }
+      btn.innerHTML = `<span>${escapeHtml(catSum.icon)} ${escapeHtml(catSum.category)} · € ${catSum.actualSpend.toFixed(0)}</span>${deltaBadge}`;
+      btn.addEventListener("click", () => window.setTrendCategoryFilter(catSum.category));
+      trendCategoryPillsEl.appendChild(btn);
+    });
+  }
+
+  const visibleSuggestions =
+    selectedTrendCategoryFilter === "ALL"
+      ? analysis.suggestions
+      : analysis.suggestions.filter((s) => s.category === selectedTrendCategoryFilter);
+
+  trendSuggestionsListEl.innerHTML = "";
+  if (visibleSuggestions.length === 0) {
+    if (trendAdvisorEmptyEl) {
+      trendAdvisorEmptyEl.style.display = "block";
+      if (trendAdvisorEmptyTextEl) {
+        trendAdvisorEmptyTextEl.textContent =
+          selectedTrendCategoryFilter !== "ALL"
+            ? `Nessuna criticità o anomalia rilevata per "${selectedTrendCategoryFilter}" in ${analysis.targetMonthLabel}.`
+            : `Nessun aumento critico rilevato in ${analysis.targetMonthLabel}: le tue spese risultano equilibrate!`;
+      }
+    }
+  } else {
+    if (trendAdvisorEmptyEl) trendAdvisorEmptyEl.style.display = "none";
+    visibleSuggestions.forEach((sug) => {
+      trendSuggestionsListEl.appendChild(createSuggestionCardElement(sug, false));
+    });
+  }
+
+  renderSavingsAdvisorBridge();
+}
+
+function renderSavingsAdvisorBridge() {
+  if (!savingsAdvisorBridgeSection || !savingsAdvisorBridgeList) return;
+  const currentMonthKey = getTodayDateString().slice(0, 7);
+  const analysis = analyzeExpenseTrendsAndSuggestions(currentMonthKey);
+  const actionable = analysis.suggestions.filter((s) => s.potentialSaving > 0).slice(0, 3);
+
+  if (!analysis.hasData || actionable.length === 0) {
+    savingsAdvisorBridgeSection.style.display = "none";
+    savingsAdvisorBridgeList.innerHTML = "";
+    return;
+  }
+
+  savingsAdvisorBridgeSection.style.display = "block";
+  if (savingsAdvisorBridgeSubtitle) {
+    savingsAdvisorBridgeSubtitle.textContent = `Potenziale rilevato su ${analysis.targetMonthLabel}: fino a € ${analysis.potentialMonthlySaving}/mese di risparmio`;
+  }
+  savingsAdvisorBridgeList.innerHTML = "";
+  actionable.forEach((sug) => {
+    savingsAdvisorBridgeList.appendChild(createSuggestionCardElement(sug, true));
+  });
+}
+
+[
+  savingsGoalNameInput,
+  savingsTargetAmountInput,
+  savingsCurrentSavedInput,
+  savingsMonthlyIncomeInput,
+  savingsExpenseCutInput,
+].forEach((inputEl) => {
+  if (inputEl) {
+    inputEl.addEventListener("input", syncSavingsPlanFromInputs);
+  }
+});
+
+if (btnSavingsBasisActual) {
+  btnSavingsBasisActual.addEventListener("click", () => {
+    savingsPlan.basis = "actual";
+    saveSavingsPlan();
+    renderSavingsCalculator();
+    renderIndexOverview();
+  });
+}
+
+if (btnSavingsBasisPace) {
+  btnSavingsBasisPace.addEventListener("click", () => {
+    savingsPlan.basis = "pace";
+    saveSavingsPlan();
+    renderSavingsCalculator();
+    renderIndexOverview();
+  });
+}
+
+if (savingsForm) {
+  savingsForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    syncSavingsPlanFromInputs();
+    showToast("Piano di risparmio salvato.");
+  });
+}
+
+if (btnResetSavings) {
+  btnResetSavings.addEventListener("click", () => {
+    showConfirm(
+      "Vuoi azzerare l'obiettivo e i parametri del Calcolatore Risparmi?",
+      () => {
+        savingsPlan = { ...DEFAULT_SAVINGS_PLAN };
+        saveSavingsPlan();
+        populateSavingsFormFromState();
+        renderSavingsCalculator();
+        renderIndexOverview();
+        showToast("Calcolatore Risparmi azzerato.");
+      }
+    );
+  });
+}
+
+// ==============================================================================
 // 12. BACKUP ESPORTAZIONE / IMPORTAZIONE DATI (.JSON)
 // ==============================================================================
 const btnExportBackup = document.getElementById("btn-export-backup");
@@ -2091,6 +5040,8 @@ const importBackupInput = document.getElementById("import-backup-input");
 const btnExportCsv = document.getElementById("btn-export-csv");
 const btnExportReportCsv = document.getElementById("btn-export-report-csv");
 const btnExportAllCsv = document.getElementById("btn-export-all-csv");
+const btnExportMonthlyPdf = document.getElementById("btn-export-monthly-pdf");
+const btnIndexMonthlyPdf = document.getElementById("btn-index-monthly-pdf");
 
 function escapeCsvCell(value) {
   let str = value === null || value === undefined ? "" : String(value);
@@ -2114,22 +5065,34 @@ function exportExpensesToCsv(expensesList, filename, emptyMessage) {
     "Data",
     "Descrizione",
     "Categoria",
+    "Tag",
     "Negozio / Fornitore",
     "Quantità",
     "Importo (€)",
+    "Valuta Originale",
+    "Importo Originale",
   ];
 
   const rows = expensesList.map((exp) => {
     const dateInfo = getExpenseDateInfo(exp);
     const qty = exp.quantity && Number(exp.quantity) > 0 ? Number(exp.quantity) : 1;
     const amountFormatted = Number(exp.amount || 0).toFixed(2).replace(".", ",");
+    const tagsJoined = normalizeExpenseTagsArray(exp.tags).join(" ");
+    const origCurrency = exp.originalCurrency || "EUR";
+    const origAmountFormatted =
+      origCurrency !== "EUR" && Number(exp.originalAmount) > 0
+        ? Number(exp.originalAmount).toFixed(2).replace(".", ",")
+        : amountFormatted;
     return [
       escapeCsvCell(dateInfo.dateFormatted),
       escapeCsvCell(exp.description || ""),
       escapeCsvCell(exp.category || "Altro"),
+      escapeCsvCell(tagsJoined),
       escapeCsvCell(exp.store || ""),
       escapeCsvCell(qty),
       escapeCsvCell(amountFormatted),
+      escapeCsvCell(origCurrency),
+      escapeCsvCell(origAmountFormatted),
     ].join(";");
   });
 
@@ -2168,34 +5131,213 @@ if (btnExportAllCsv) {
 
 if (btnExportReportCsv) {
   btnExportReportCsv.addEventListener("click", () => {
+    const applyTagFilter = (list) =>
+      reportTagFilter === "ALL"
+        ? list
+        : list.filter((exp) => normalizeExpenseTagsArray(exp.tags).includes(reportTagFilter));
+
     if (reportMode === "monthly") {
-      const filtered = expenseHistory.filter(
-        (exp) => getExpenseDateInfo(exp).monthKey === selectedReportMonth
+      const filtered = applyTagFilter(
+        expenseHistory.filter((exp) => getExpenseDateInfo(exp).monthKey === selectedReportMonth)
       );
       const safeMonth = selectedReportMonth || getTodayDateString().slice(0, 7);
+      const tagSlug = reportTagFilter !== "ALL" ? `-${reportTagFilter.slice(1)}` : "";
       exportExpensesToCsv(
         filtered,
-        `spese-${safeMonth}.csv`,
+        `spese-${safeMonth}${tagSlug}.csv`,
         "Nessuna spesa da esportare per il mese selezionato."
       );
     } else {
-      const filtered = expenseHistory.filter(
-        (exp) => getExpenseDateInfo(exp).year === selectedReportYear
+      const filtered = applyTagFilter(
+        expenseHistory.filter((exp) => getExpenseDateInfo(exp).year === selectedReportYear)
       );
       const safeYear = selectedReportYear || String(new Date().getFullYear());
+      const tagSlug = reportTagFilter !== "ALL" ? `-${reportTagFilter.slice(1)}` : "";
       exportExpensesToCsv(
         filtered,
-        `spese-anno-${safeYear}.csv`,
+        `spese-anno-${safeYear}${tagSlug}.csv`,
         "Nessuna spesa da esportare per l'anno selezionato."
       );
     }
   });
 }
 
+function getTimestampMonthKey(ts) {
+  if (!ts) return "";
+  const dt = new Date(ts);
+  if (isNaN(dt.getTime())) return "";
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatTimestampItalian(ts) {
+  if (!ts) return "";
+  const dt = new Date(ts);
+  if (isNaN(dt.getTime())) return "";
+  return dt.toLocaleDateString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function formatMonthKeyLabel(monthKey) {
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return "Mese Corrente";
+  const [yr, mo] = monthKey.split("-");
+  const idx = parseInt(mo, 10) - 1;
+  const monthName = MONTH_NAMES[idx] || mo;
+  return `${monthName} ${yr}`;
+}
+
+function exportMonthlyPdfReport(targetMonthKey) {
+  if (typeof window.generateMonthlyPdfReport !== "function") {
+    showToast("Generatore PDF non disponibile. Ricarica la pagina.");
+    return;
+  }
+
+  const monthKey = targetMonthKey || getTodayDateString().slice(0, 7);
+  const monthLabel = formatMonthKeyLabel(monthKey);
+  const baseCategories = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
+
+  // 1. Spese del mese
+  const monthExpenses = expenseHistory
+    .filter((exp) => getExpenseDateInfo(exp).monthKey === monthKey)
+    .map((exp) => ({
+      ...exp,
+      dateFormatted: getExpenseDateInfo(exp).dateFormatted,
+    }));
+
+  const catTotals = new Map();
+  baseCategories.forEach((c) => catTotals.set(c, { category: c, amount: 0, count: 0 }));
+  monthExpenses.forEach((exp) => {
+    const cat = exp.category || "Altro";
+    const prev = catTotals.get(cat) || { category: cat, amount: 0, count: 0 };
+    prev.amount = Number((prev.amount + Number(exp.amount || 0)).toFixed(2));
+    prev.count += 1;
+    catTotals.set(cat, prev);
+  });
+  const categoryBreakdown = Array.from(catTotals.values());
+
+  // 2. Scadenze completate nel mese (archivio + lista eventuale)
+  const completedMap = new Map();
+  const candidates = [
+    ...remindersArchive.filter((r) => r.archiveStatus === "Completata" || r.completed === true),
+    ...remindersList.filter((r) => r.completed === true),
+  ];
+
+  candidates.forEach((item) => {
+    const completedKey = getTimestampMonthKey(item.completedAt || item.archivedAt);
+    const dueKey = item.dueDate && /^\d{4}-\d{2}/.test(item.dueDate) ? item.dueDate.slice(0, 7) : "";
+    if (completedKey === monthKey || dueKey === monthKey) {
+      if (!completedMap.has(item.id)) {
+        const dateLabel = item.dueDate
+          ? formatItalianDate(item.dueDate)
+          : formatTimestampItalian(item.completedAt || item.archivedAt) || "-";
+        completedMap.set(item.id, {
+          ...item,
+          dateLabel,
+        });
+      }
+    }
+  });
+  const completedReminders = Array.from(completedMap.values());
+
+  // 3. Obiettivi di risparmio e traguardi raggiunti
+  const monthTotalSpent = monthExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+  const targetAmount = Math.max(0, Number(savingsPlan?.targetAmount) || 0);
+  const currentSaved = Math.max(0, Number(savingsPlan?.currentSaved) || 0);
+  const monthlyIncome = Math.max(0, Number(savingsPlan?.monthlyIncome) || 0);
+  const simulatedCut = Math.max(0, Number(savingsPlan?.simulatedCut) || 0);
+  const progressPct = targetAmount > 0 ? Math.min(100, Math.round((currentSaved / targetAmount) * 100)) : 0;
+  const isReached = targetAmount > 0 && currentSaved >= targetAmount;
+
+  let forecastText = "";
+  if (targetAmount > 0 && !isReached && monthlyIncome > 0) {
+    const effectiveSpend = Math.max(0, monthTotalSpent - simulatedCut);
+    const margin = monthlyIncome - effectiveSpend;
+    if (margin > 0) {
+      const remaining = targetAmount - currentSaved;
+      const monthsNeeded = Math.ceil(remaining / margin);
+      forecastText = `Margine del mese: € ${margin.toFixed(2)} (con questo ritmo: ${monthsNeeded} ${monthsNeeded === 1 ? "mese" : "mesi"} al traguardo).`;
+    } else {
+      forecastText = `Entrate € ${monthlyIncome.toFixed(2)} vs spese € ${effectiveSpend.toFixed(2)}: riduci le spese per aumentare il risparmio.`;
+    }
+  } else if (targetAmount > 0 && monthlyIncome <= 0 && !isReached) {
+    forecastText = "Imposta le entrate mensili nel Calcolatore Risparmi per stimare la data di raggiungimento.";
+  }
+
+  const savingsGoal = {
+    goalName: savingsPlan?.goalName || "",
+    targetAmount,
+    currentSaved,
+    monthlyIncome,
+    progressPct,
+    isReached,
+    forecastText,
+  };
+
+  // Elenchi/Checklist completati al 100% nel mese
+  const achievedNotes = notesList
+    .filter((note) => {
+      if (!Array.isArray(note.checklist) || note.checklist.length === 0) return false;
+      const allDone = note.checklist.every((item) => Boolean(item.done));
+      if (!allDone) return false;
+      const noteMonth = getTimestampMonthKey(note.updatedAt || note.createdAt);
+      return !noteMonth || noteMonth === monthKey;
+    })
+    .map((note) => note.title || "Elenco senza titolo");
+
+  const generatedAtLabel = new Date().toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  try {
+    const fileName = window.generateMonthlyPdfReport({
+      monthKey,
+      monthLabel,
+      generatedAtLabel,
+      expenses: monthExpenses,
+      categoryBreakdown,
+      completedReminders,
+      savingsGoal,
+      achievedNotes,
+    });
+    showToast(`Report PDF scaricato: ${fileName}`);
+  } catch (err) {
+    console.error("Errore generazione PDF:", err);
+    showToast("Impossibile generare il report PDF.");
+  }
+}
+
+if (btnExportMonthlyPdf) {
+  btnExportMonthlyPdf.addEventListener("click", () => {
+    const monthKey = selectedReportMonth || getTodayDateString().slice(0, 7);
+    exportMonthlyPdfReport(monthKey);
+  });
+}
+
+if (btnIndexMonthlyPdf) {
+  btnIndexMonthlyPdf.addEventListener("click", () => {
+    exportMonthlyPdfReport(getTodayDateString().slice(0, 7));
+  });
+}
+
 if (btnExportBackup) {
-  btnExportBackup.addEventListener("click", () => {
+  btnExportBackup.addEventListener("click", async () => {
+    const portableNotes = await Promise.all(
+      notesList.map(async (n) => ({
+        ...n,
+        audioData: await resolveCachedMediaDataUrl(n.audioData),
+        drawingData: await resolveCachedMediaDataUrl(n.drawingData),
+        imageData: await resolveCachedMediaDataUrl(n.imageData),
+      }))
+    );
+
     const backup = {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       current_expenses: expenses,
       expense_history: expenseHistory,
@@ -2203,7 +5345,10 @@ if (btnExportBackup) {
       frequent_stores: frequentStores,
       shopping_list: shoppingList,
       reminders_list: remindersList,
-      notes_list: notesList,
+      reminders_archive: remindersArchive,
+      notes_list: portableNotes,
+      savings_plan: savingsPlan,
+      expense_tags: savedExpenseTags,
     };
 
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -2262,9 +5407,35 @@ if (btnImportBackup && importBackupInput) {
               remindersList = parsed.reminders_list;
               saveReminders();
             }
+            if (Array.isArray(parsed.reminders_archive)) {
+              remindersArchive = parsed.reminders_archive;
+              saveRemindersArchive();
+            }
             if (Array.isArray(parsed.notes_list)) {
               notesList = parsed.notes_list;
               saveNotes();
+            }
+            if (parsed.savings_plan && typeof parsed.savings_plan === "object") {
+              savingsPlan = {
+                goalName: typeof parsed.savings_plan.goalName === "string" ? parsed.savings_plan.goalName : "",
+                targetAmount: Math.max(0, Number(parsed.savings_plan.targetAmount) || 0),
+                currentSaved: Math.max(0, Number(parsed.savings_plan.currentSaved) || 0),
+                monthlyIncome: Math.max(0, Number(parsed.savings_plan.monthlyIncome) || 0),
+                simulatedCut: Math.max(0, Number(parsed.savings_plan.simulatedCut) || 0),
+                basis: parsed.savings_plan.basis === "pace" ? "pace" : "actual",
+              };
+              saveSavingsPlan();
+              populateSavingsFormFromState();
+            }
+
+            if (Array.isArray(parsed.expense_tags)) {
+              registerExpenseTags(parsed.expense_tags);
+            }
+            savedExpenseTags = buildInitialExpenseTags();
+            saveExpenseTags();
+            if (mainExpenseTagPicker) mainExpenseTagPicker.refreshSuggestions();
+            if (typeof quickExpenseTagPicker !== "undefined" && quickExpenseTagPicker) {
+              quickExpenseTagPicker.refreshSuggestions();
             }
 
             renderFrequentDropdowns();
@@ -2274,6 +5445,7 @@ if (btnImportBackup && importBackupInput) {
             renderReminders();
             renderNotes();
             renderReports();
+            renderSavingsCalculator();
             renderIndexOverview();
             showToast("Backup ripristinato con successo!");
           }
@@ -2289,57 +5461,182 @@ if (btnImportBackup && importBackupInput) {
 }
 
 // ==============================================================================
-// 13. PULSANTE FLOTTANTE & OVERLAY SPESA RAPIDA DALL'INDICE
+// 13. PULSANTE FLOTTANTE "+" & OVERLAY INSERIMENTO RAPIDO UNIVERSALE
 // ==============================================================================
-const fabQuickExpense = document.getElementById("fab-quick-expense");
-const quickExpenseOverlay = document.getElementById("quick-expense-overlay");
+const fabQuickAdd = document.getElementById("fab-quick-add");
+const quickEntryOverlay = document.getElementById("quick-entry-overlay");
+const quickEntryCloseBtn = document.getElementById("quick-entry-close-btn");
+const qeTabBtns = document.querySelectorAll(".qe-tab-btn");
+
+const qeShoppingForm = document.getElementById("qe-shopping-form");
+const qeShoppingName = document.getElementById("qe-shopping-name");
+const qeShoppingQty = document.getElementById("qe-shopping-qty");
+const qeShoppingCat = document.getElementById("qe-shopping-cat");
+
 const quickExpenseForm = document.getElementById("quick-expense-form");
-const quickExpenseCloseBtn = document.getElementById("quick-expense-close-btn");
-const quickExpenseCancelBtn = document.getElementById("quick-expense-cancel-btn");
+const qeVoiceBtn = document.getElementById("qe-voice-btn");
+const qeVoiceBtnLabel = document.getElementById("qe-voice-btn-label");
+const qeVoiceStatus = document.getElementById("qe-voice-status");
 const quickExpenseFrequent = document.getElementById("quick-expense-frequent");
 const quickExpenseDesc = document.getElementById("quick-expense-desc");
 const quickExpenseAmount = document.getElementById("quick-expense-amount");
+const quickAmountLabel = document.getElementById("quick-amount-label");
+const quickExpenseCurrencySelect = document.getElementById("quick-expense-currency");
+const quickFxConversionBox = document.getElementById("quick-fx-conversion-box");
+const quickFxRatePrefix = document.getElementById("quick-fx-rate-prefix");
+const quickFxRateInput = document.getElementById("quick-fx-rate-input");
+const quickFxRefreshBtn = document.getElementById("quick-fx-refresh-btn");
+const quickFxConvertedPreview = document.getElementById("quick-fx-converted-preview");
+const quickFxRateMeta = document.getElementById("quick-fx-rate-meta");
 const quickExpenseCategory = document.getElementById("quick-expense-category");
 const quickExpenseQty = document.getElementById("quick-expense-qty");
 const quickExpenseStoreSelect = document.getElementById("quick-expense-store-select");
 const quickExpenseStore = document.getElementById("quick-expense-store");
+const quickExpenseTagsSelectedEl = document.getElementById("quick-expense-tags-selected");
+const quickExpenseTagsInput = document.getElementById("quick-expense-tags-input");
+const quickExpenseTagsAddBtn = document.getElementById("quick-expense-tags-add-btn");
+const quickExpenseTagsSuggestionsEl = document.getElementById("quick-expense-tags-suggestions");
 
-function openQuickExpenseOverlay() {
-  if (!quickExpenseOverlay) return;
-  quickExpenseForm.reset();
+const quickExpenseTagPicker = createExpenseTagPicker({
+  selectedEl: quickExpenseTagsSelectedEl,
+  inputEl: quickExpenseTagsInput,
+  addBtnEl: quickExpenseTagsAddBtn,
+  suggestionsEl: quickExpenseTagsSuggestionsEl,
+});
+
+const qeReminderForm = document.getElementById("qe-reminder-form");
+const qeReminderTitle = document.getElementById("qe-reminder-title");
+const qeReminderType = document.getElementById("qe-reminder-type");
+const qeReminderCategory = document.getElementById("qe-reminder-category");
+const qeReminderDate = document.getElementById("qe-reminder-date");
+const qeReminderTime = document.getElementById("qe-reminder-time");
+const qeReminderAmount = document.getElementById("qe-reminder-amount");
+const qeReminderRecurrence = document.getElementById("qe-reminder-recurrence");
+const qeReminderPriority = document.getElementById("qe-reminder-priority");
+const qeReminderNote = document.getElementById("qe-reminder-note");
+
+const qeNoteForm = document.getElementById("qe-note-form");
+const qeNoteTitle = document.getElementById("qe-note-title");
+const qeNoteCategory = document.getElementById("qe-note-category");
+const qeNoteComposerMount = document.getElementById("qe-note-composer-mount");
+const qeNotePinned = document.getElementById("qe-note-pinned");
+
+const qeNoteComposer = createNoteComposer({
+  mountEl: qeNoteComposerMount,
+  idPrefix: "qe-note",
+});
+
+function switchQuickEntryTab(tabKey) {
+  const validTab = ["shopping", "expense", "reminder", "note"].includes(tabKey) ? tabKey : "expense";
+  qeTabBtns.forEach((btn) => {
+    const isMatch = btn.getAttribute("data-qe-tab") === validTab;
+    btn.classList.toggle("active", isMatch);
+    btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+  });
+
+  if (qeShoppingForm) qeShoppingForm.style.display = validTab === "shopping" ? "block" : "none";
+  if (quickExpenseForm) quickExpenseForm.style.display = validTab === "expense" ? "block" : "none";
+  if (qeReminderForm) qeReminderForm.style.display = validTab === "reminder" ? "block" : "none";
+  if (qeNoteForm) qeNoteForm.style.display = validTab === "note" ? "block" : "none";
+
+  if (validTab !== "expense") {
+    stopQuickExpenseVoiceDictation();
+  }
+
+  setTimeout(() => {
+    if (validTab === "shopping" && qeShoppingName) qeShoppingName.focus();
+    else if (validTab === "expense" && quickExpenseDesc) quickExpenseDesc.focus();
+    else if (validTab === "reminder" && qeReminderTitle) qeReminderTitle.focus();
+    else if (validTab === "note" && qeNoteTitle) qeNoteTitle.focus();
+  }, 50);
+}
+
+qeTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    switchQuickEntryTab(btn.getAttribute("data-qe-tab"));
+  });
+});
+
+function getDefaultQuickEntryTabForCurrentView() {
+  if (tabShoppingView && tabShoppingView.classList.contains("active")) return "shopping";
+  if (tabRemindersView && tabRemindersView.classList.contains("active")) return "reminder";
+  if (tabNotesView && tabNotesView.classList.contains("active")) return "note";
+  return "expense";
+}
+
+function openQuickEntryOverlay(defaultTab) {
+  if (!quickEntryOverlay) return;
+
+  stopQuickExpenseVoiceDictation();
+  resetQuickExpenseVoiceUI();
+
+  if (qeShoppingForm) qeShoppingForm.reset();
+  if (quickExpenseForm) quickExpenseForm.reset();
   if (quickAmountCalc) quickAmountCalc.reset();
-  quickExpenseQty.value = 1;
-  quickExpenseFrequent.value = "";
+  if (quickCurrencyConverter) quickCurrencyConverter.reset();
+  if (quickExpenseTagPicker) {
+    quickExpenseTagPicker.refreshSuggestions();
+    quickExpenseTagPicker.reset();
+  }
+  if (quickExpenseQty) quickExpenseQty.value = 1;
+  if (quickExpenseFrequent) quickExpenseFrequent.value = "";
   setStoreFieldValue(quickExpenseStoreSelect, quickExpenseStore, null, "");
-  quickExpenseOverlay.style.display = "flex";
-  setTimeout(() => quickExpenseDesc.focus(), 60);
+
+  if (qeReminderForm) qeReminderForm.reset();
+  if (qeReminderType) qeReminderType.value = "Scadenza";
+  if (qeReminderPriority) qeReminderPriority.value = "Normale";
+  if (qeReminderRecurrence) qeReminderRecurrence.value = "Nessuna";
+
+  if (qeNoteForm) qeNoteForm.reset();
+  if (qeNoteCategory) qeNoteCategory.value = "Generale";
+  if (qeNotePinned) qeNotePinned.checked = false;
+  if (qeNoteComposer) qeNoteComposer.reset();
+
+  quickEntryOverlay.style.display = "flex";
+  switchQuickEntryTab(defaultTab || getDefaultQuickEntryTabForCurrentView());
 }
 
-function closeQuickExpenseOverlay() {
-  if (!quickExpenseOverlay) return;
+function closeQuickEntryOverlay() {
+  if (!quickEntryOverlay) return;
+  stopQuickExpenseVoiceDictation();
   if (quickAmountCalc) quickAmountCalc.close();
-  quickExpenseOverlay.style.display = "none";
+  if (qeNoteComposer) qeNoteComposer.stopRecordingIfActive();
+  quickEntryOverlay.style.display = "none";
 }
 
-if (fabQuickExpense) {
-  fabQuickExpense.addEventListener("click", openQuickExpenseOverlay);
+if (fabQuickAdd) {
+  fabQuickAdd.addEventListener("click", () => openQuickEntryOverlay());
 }
-if (quickExpenseCloseBtn) {
-  quickExpenseCloseBtn.addEventListener("click", closeQuickExpenseOverlay);
+if (quickEntryCloseBtn) {
+  quickEntryCloseBtn.addEventListener("click", closeQuickEntryOverlay);
 }
-if (quickExpenseCancelBtn) {
-  quickExpenseCancelBtn.addEventListener("click", closeQuickExpenseOverlay);
-}
-if (quickExpenseOverlay) {
-  quickExpenseOverlay.addEventListener("click", (e) => {
-    if (e.target === quickExpenseOverlay) closeQuickExpenseOverlay();
+document.querySelectorAll(".qe-cancel-btn").forEach((btn) => {
+  btn.addEventListener("click", closeQuickEntryOverlay);
+});
+if (quickEntryOverlay) {
+  quickEntryOverlay.addEventListener("click", (e) => {
+    if (e.target === quickEntryOverlay) closeQuickEntryOverlay();
   });
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && quickExpenseOverlay && quickExpenseOverlay.style.display === "flex") {
-    closeQuickExpenseOverlay();
+  if (e.key === "Escape" && quickEntryOverlay && quickEntryOverlay.style.display === "flex") {
+    closeQuickEntryOverlay();
   }
 });
+
+if (qeShoppingForm) {
+  qeShoppingForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = qeShoppingName.value.trim();
+    if (!name) {
+      showToast("Inserisci il nome dell'articolo.");
+      return;
+    }
+    addShoppingItem(name, qeShoppingQty.value, qeShoppingCat.value);
+    closeQuickEntryOverlay();
+    showToast("Articolo aggiunto alla lista.");
+  });
+}
 
 if (quickExpenseStoreSelect) {
   quickExpenseStoreSelect.addEventListener("change", function () {
@@ -2367,6 +5664,7 @@ if (quickExpenseFrequent) {
       quickExpenseQty.value = 1;
       quickExpenseAmount.value = "";
       if (quickAmountCalc) quickAmountCalc.reset();
+      if (quickCurrencyConverter) quickCurrencyConverter.reset();
       quickExpenseAmount.focus();
     }
   });
@@ -2375,14 +5673,24 @@ if (quickExpenseFrequent) {
 if (quickExpenseForm) {
   quickExpenseForm.addEventListener("submit", function (e) {
     e.preventDefault();
+    stopQuickExpenseVoiceDictation();
 
     const description = quickExpenseDesc.value.trim();
-    const amount = quickAmountCalc
-      ? quickAmountCalc.getEvaluatedAmount()
-      : evaluateMathExpression(quickExpenseAmount.value);
+    const fxPayload = quickCurrencyConverter
+      ? quickCurrencyConverter.getConversionPayload()
+      : {
+          amountEur: quickAmountCalc
+            ? quickAmountCalc.getEvaluatedAmount()
+            : evaluateMathExpression(quickExpenseAmount.value),
+          originalCurrency: "EUR",
+          originalAmount: null,
+          exchangeRate: 1,
+        };
+    const amount = fxPayload ? fxPayload.amountEur : null;
     const category = quickExpenseCategory.value || "Alimentari";
     const quantity = parseInt(quickExpenseQty.value, 10) || 1;
     const store = getStoreFieldValue(quickExpenseStoreSelect, quickExpenseStore);
+    const tags = registerExpenseTags(quickExpenseTagPicker ? quickExpenseTagPicker.getTags() : []);
 
     if (!description || amount === null || isNaN(amount) || amount <= 0) {
       showToast("Inserisci una descrizione e un importo valido!");
@@ -2407,8 +5715,14 @@ if (quickExpenseForm) {
       store,
       amount,
       category,
+      tags,
       date: new Date().toLocaleDateString("it-IT"),
     };
+    if (fxPayload && fxPayload.originalCurrency && fxPayload.originalCurrency !== "EUR") {
+      newExpense.originalCurrency = fxPayload.originalCurrency;
+      newExpense.originalAmount = fxPayload.originalAmount;
+      newExpense.exchangeRate = fxPayload.exchangeRate;
+    }
 
     expenses.unshift(newExpense);
     saveExpenses();
@@ -2416,15 +5730,1040 @@ if (quickExpenseForm) {
     expenseHistory.unshift(newExpense);
     saveExpenseHistory();
 
+    if (mainExpenseTagPicker) mainExpenseTagPicker.refreshSuggestions();
     renderExpenses();
     if (tabReportsView.classList.contains("active")) {
       renderReports();
     }
 
-    closeQuickExpenseOverlay();
-    showToast("Spesa salvata nel registro.");
+    closeQuickEntryOverlay();
+    showToast(
+      fxPayload && fxPayload.originalCurrency !== "EUR"
+        ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
+        : "Spesa salvata nel registro."
+    );
   });
 }
+
+// ==============================================================================
+// 13A. DETTATURA VOCALE SPESA RAPIDA (WEB SPEECH API)
+// ==============================================================================
+const SpeechRecognitionCtor =
+  typeof window !== "undefined"
+    ? window.SpeechRecognition || window.webkitSpeechRecognition || null
+    : null;
+
+let quickVoiceRecognition = null;
+let isQuickVoiceListening = false;
+let quickVoiceAbortSilent = false;
+
+const IT_UNITS = {
+  zero: 0,
+  un: 1,
+  uno: 1,
+  una: 1,
+  due: 2,
+  tre: 3,
+  quattro: 4,
+  cinque: 5,
+  sei: 6,
+  sette: 7,
+  otto: 8,
+  nove: 9,
+  dieci: 10,
+  undici: 11,
+  dodici: 12,
+  tredici: 13,
+  quattordici: 14,
+  quindici: 15,
+  sedici: 16,
+  diciassette: 17,
+  diciotto: 18,
+  diciannove: 19,
+};
+
+const IT_TENS = {
+  venti: 20,
+  vent: 20,
+  trenta: 30,
+  trent: 30,
+  quaranta: 40,
+  quarant: 40,
+  cinquanta: 50,
+  cinquant: 50,
+  sessanta: 60,
+  sessant: 60,
+  settanta: 70,
+  settant: 70,
+  ottanta: 80,
+  ottant: 80,
+  novanta: 90,
+  novant: 90,
+};
+
+function parseSingleItalianNumberToken(token) {
+  if (!token) return null;
+  const clean = token
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (Object.prototype.hasOwnProperty.call(IT_UNITS, clean)) {
+    return IT_UNITS[clean];
+  }
+  if (clean === "cento") return 100;
+  if (clean === "mille") return 1000;
+
+  let working = clean;
+  let total = 0;
+
+  if (working.endsWith("mila") && working.length > 4) {
+    const mult = parseSingleItalianNumberToken(working.slice(0, -4));
+    if (mult !== null) return mult * 1000;
+  }
+
+  const hundredIdx = working.indexOf("cento");
+  if (hundredIdx !== -1) {
+    const prefix = working.slice(0, hundredIdx);
+    const mult = prefix ? parseSingleItalianNumberToken(prefix) : 1;
+    if (mult === null) return null;
+    total += mult * 100;
+    working = working.slice(hundredIdx + 5);
+    if (!working) return total;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(IT_UNITS, working)) {
+    return total + IT_UNITS[working];
+  }
+  if (Object.prototype.hasOwnProperty.call(IT_TENS, working) && !working.endsWith("t") && !working.endsWith("n")) {
+    return total + IT_TENS[working];
+  }
+
+  for (const [tensKey, tensVal] of Object.entries(IT_TENS)) {
+    if (working.startsWith(tensKey)) {
+      const rest = working.slice(tensKey.length);
+      if (!rest && tensKey.length > 4) return total + tensVal;
+      if (Object.prototype.hasOwnProperty.call(IT_UNITS, rest) && IT_UNITS[rest] >= 1 && IT_UNITS[rest] <= 9) {
+        return total + tensVal + IT_UNITS[rest];
+      }
+    }
+  }
+
+  return null;
+}
+
+function normalizeSpokenItalianNumbers(text) {
+  const words = text.split(/\s+/);
+  const converted = [];
+  const currencyContextWords = new Set([
+    "euro", "eur", "€", "centesimi", "centesimo", "cent", "e",
+    "dollaro", "dollari", "usd", "$",
+    "sterlina", "sterline", "gbp", "£",
+    "franco", "franchi", "chf",
+    "yen", "jpy", "¥",
+    "corona", "corone", "sek", "nok", "dkk", "czk",
+    "zloty", "pln", "fiorini", "huf", "ron",
+    "try", "₺", "yuan", "cny", "rupia", "rupie", "inr", "₹",
+    "real", "reais", "brl", "peso", "pesos", "mxn", "dirham", "aed",
+  ]);
+
+  for (let i = 0; i < words.length; i += 1) {
+    const rawWord = words[i];
+    const cleanWord = rawWord.toLowerCase().replace(/^[^a-zàèéìòù]+|[^a-zàèéìòù]+$/gi, "");
+    const nextClean = (words[i + 1] || "").toLowerCase().replace(/[^a-zàèéìòù€$£¥₹₺]/gi, "");
+    const prevClean = (words[i - 1] || "").toLowerCase().replace(/[^a-zàèéìòù€$£¥₹₺]/gi, "");
+    const numVal = parseSingleItalianNumberToken(cleanWord);
+
+    if (numVal !== null) {
+      const isArticleOne = ["un", "uno", "una"].includes(cleanWord);
+      const hasCurrencyContext =
+        currencyContextWords.has(nextClean) || currencyContextWords.has(prevClean);
+
+      if (!isArticleOne || hasCurrencyContext) {
+        if (hasCurrencyContext || numVal >= 10 || i === words.length - 1) {
+          converted.push(String(numVal));
+          continue;
+        }
+      }
+    }
+    converted.push(rawWord);
+  }
+
+  return converted.join(" ");
+}
+
+const SPOKEN_CURRENCY_MATCHERS = [
+  { code: "CAD", regex: /\b(?:dollari?\s+canades[ie]|dollaro\s+canadese|cad)\b/i },
+  { code: "AUD", regex: /\b(?:dollari?\s+australian[ie]|dollaro\s+australiano|aud)\b/i },
+  { code: "CHF", regex: /\b(?:franch[ie]\s+svizzer[io]|franco\s+svizzero|franch[ie]|franco|chf)\b/i },
+  { code: "GBP", regex: /\b(?:sterlin[ae]|gbp|pounds?)\b|£/i },
+  { code: "JPY", regex: /\b(?:yen|jpy)\b|¥/i },
+  { code: "SEK", regex: /\b(?:coron[ae]\s+svedes[ie]|sek)\b/i },
+  { code: "NOK", regex: /\b(?:coron[ae]\s+norveges[ie]|nok)\b/i },
+  { code: "DKK", regex: /\b(?:coron[ae]\s+danes[ie]|dkk)\b/i },
+  { code: "CZK", regex: /\b(?:coron[ae]\s+cech[ae]|czk)\b/i },
+  { code: "PLN", regex: /\b(?:zloty|pln)\b/i },
+  { code: "HUF", regex: /\b(?:fiorin[io]|huf)\b/i },
+  { code: "RON", regex: /\b(?:lei\s+romen[io]|ron)\b/i },
+  { code: "TRY", regex: /\b(?:lir[ae]\s+turch[ae]|try)\b|₺/i },
+  { code: "BRL", regex: /\b(?:reais|real\s+brasilian[io]|brl)\b/i },
+  { code: "MXN", regex: /\b(?:pesos?\s+messican[io]|mxn)\b/i },
+  { code: "CNY", regex: /\b(?:yuan|renminbi|cny)\b/i },
+  { code: "INR", regex: /\b(?:rupi[ae]|inr)\b|₹/i },
+  { code: "AED", regex: /\b(?:dirham|aed)\b/i },
+  { code: "USD", regex: /\b(?:dollari?\s+american[io]|dollaro\s+americano|dollar[io]|usd)\b|\$/i },
+  { code: "EUR", regex: /\b(?:euro|eur)\b|€/i },
+];
+
+function detectSpokenCurrency(text) {
+  for (const matcher of SPOKEN_CURRENCY_MATCHERS) {
+    if (matcher.regex.test(text)) {
+      return matcher.code;
+    }
+  }
+  return "EUR";
+}
+
+function parseSpokenExpense(rawTranscript) {
+  const original = String(rawTranscript || "").replace(/\s+/g, " ").trim();
+  if (!original) {
+    return { amount: null, description: "", tags: [], currency: "EUR" };
+  }
+
+  // Estrai eventuali tag parlati ("#lavoro" oppure "hashtag lavoro")
+  const extractedTags = [];
+  let textWithoutTags = original
+    .replace(/(?:^|\s)(?:#|hashtag\s+)([a-z0-9àèéìòù_-]+)/gi, (_, tagWord) => {
+      const norm = normalizeExpenseTag(tagWord);
+      if (norm && !extractedTags.includes(norm)) {
+        extractedTags.push(norm);
+      }
+      return " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const normalized = normalizeSpokenItalianNumbers(textWithoutTags);
+  const currency = detectSpokenCurrency(normalized);
+  let amount = null;
+  let matchedSpan = null;
+
+  const spokenCurrencyToken =
+    "(?:€|\\$|£|¥|₹|₺|euro|eur|dollar[io](?:\\s+(?:american[io]|canades[ie]|australian[ie]))?|usd|cad|aud|sterlin[ae]|gbp|pounds?|franch[ie](?:\\s+svizzer[io])?|franco(?:\\s+svizzero)?|chf|yen|jpy|coron[ae](?:\\s+(?:svedes[ie]|norveges[ie]|danes[ie]|cech[ae]))?|sek|nok|dkk|czk|zloty|pln|fiorin[io]|huf|lei\\s+romen[io]|ron|lir[ae]\\s+turch[ae]|try|reais|real\\s+brasilian[io]|brl|pesos?\\s+messican[io]|mxn|yuan|renminbi|cny|rupi[ae]|inr|dirham|aed)";
+
+  // 1. Es: "12 euro e 50", "12 dollari e 50", "12 £ 50"
+  const currencyAndCentsRe = new RegExp(
+    `(\\d+(?:[.,]\\d{1,2})?)\\s*${spokenCurrencyToken}\\s*(?:e\\s*)?(\\d{1,2})\\s*(centesim[io]|cent)?\\b`,
+    "i"
+  );
+  let m = currencyAndCentsRe.exec(normalized);
+  if (m) {
+    const whole = parseFloat(m[1].replace(",", "."));
+    const centsRaw = m[2];
+    const hasCentWord = Boolean(m[3]);
+    const centsVal =
+      hasCentWord || centsRaw.length === 2
+        ? parseInt(centsRaw, 10) / 100
+        : parseInt(centsRaw, 10) / 10;
+    const candidate = whole + centsVal;
+    if (Number.isFinite(candidate) && candidate > 0) {
+      amount = Math.round(candidate * 100) / 100;
+      matchedSpan = { start: m.index, end: m.index + m[0].length };
+    }
+  }
+
+  // 2. Es: "3 e 20", "12 e 50 dollari"
+  if (amount === null) {
+    const shortCentsRe = new RegExp(
+      `\\b(\\d+)\\s+e\\s+(\\d{1,2})(?:\\s*(?:${spokenCurrencyToken}|centesim[io]|cent))?(?=\\s|$)`,
+      "i"
+    );
+    m = shortCentsRe.exec(normalized);
+    if (m) {
+      const whole = parseInt(m[1], 10);
+      const centsRaw = m[2];
+      const centsVal = centsRaw.length === 2 ? parseInt(centsRaw, 10) / 100 : parseInt(centsRaw, 10) / 10;
+      const candidate = whole + centsVal;
+      if (Number.isFinite(candidate) && candidate > 0) {
+        amount = Math.round(candidate * 100) / 100;
+        matchedSpan = { start: m.index, end: m.index + m[0].length };
+      }
+    }
+  }
+
+  // 3. Es: "50 centesimi", "90 cent"
+  if (amount === null) {
+    const centsOnlyRe = /\b(\d{1,3})\s*(?:centesim[io]|cent)\b/i;
+    m = centsOnlyRe.exec(normalized);
+    if (m) {
+      const candidate = parseInt(m[1], 10) / 100;
+      if (Number.isFinite(candidate) && candidate > 0) {
+        amount = Math.round(candidate * 100) / 100;
+        matchedSpan = { start: m.index, end: m.index + m[0].length };
+      }
+    }
+  }
+
+  // 4. Es: "$ 12,50", "12,50 dollari", "25 sterline"
+  if (amount === null) {
+    const currencyNumberRe = new RegExp(
+      `(?:(?:€|\\$|£|¥|₹|₺)\\s*(\\d+(?:[.,]\\d{1,2})?))|(?:(\\d+(?:[.,]\\d{1,2})?)\\s*${spokenCurrencyToken})`,
+      "i"
+    );
+    m = currencyNumberRe.exec(normalized);
+    if (m) {
+      const numStr = m[1] || m[2];
+      const candidate = parseFloat(numStr.replace(",", "."));
+      if (Number.isFinite(candidate) && candidate > 0) {
+        amount = Math.round(candidate * 100) / 100;
+        matchedSpan = { start: m.index, end: m.index + m[0].length };
+      }
+    }
+  }
+
+  // 5. Fallback senza parola valuta: preferisci decimali (es. "45,80") o ultimo numero
+  if (amount === null) {
+    const decimalMatches = [...normalized.matchAll(/\b(\d+[.,]\d{1,2})\b/g)];
+    if (decimalMatches.length > 0) {
+      const lastDec = decimalMatches[decimalMatches.length - 1];
+      const candidate = parseFloat(lastDec[1].replace(",", "."));
+      if (Number.isFinite(candidate) && candidate > 0) {
+        amount = Math.round(candidate * 100) / 100;
+        matchedSpan = { start: lastDec.index, end: lastDec.index + lastDec[0].length };
+      }
+    } else {
+      const intMatches = [...normalized.matchAll(/\b(\d+)\b/g)];
+      if (intMatches.length > 0) {
+        const lastInt = intMatches[intMatches.length - 1];
+        const candidate = parseInt(lastInt[1], 10);
+        if (Number.isFinite(candidate) && candidate > 0) {
+          amount = candidate;
+          matchedSpan = { start: lastInt.index, end: lastInt.index + lastInt[0].length };
+        }
+      }
+    }
+  }
+
+  let descPart = normalized;
+  if (matchedSpan) {
+    descPart = `${normalized.slice(0, matchedSpan.start)} ${normalized.slice(matchedSpan.end)}`;
+  }
+
+  SPOKEN_CURRENCY_MATCHERS.forEach((matcher) => {
+    descPart = descPart.replace(new RegExp(matcher.regex.source, "gi"), " ");
+  });
+
+  descPart = descPart
+    .replace(/\bcentesim[io]\b|\bcent\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[-–—,:;.]+|[-–—,:;.]+$/g, "")
+    .replace(/^(?:per|di|da|a|con)\s+/i, "")
+    .replace(/\s+(?:per|di|da|e|con)$/i, "")
+    .trim();
+
+  if (descPart) {
+    descPart = descPart.charAt(0).toUpperCase() + descPart.slice(1);
+  }
+
+  return { amount, description: descPart, tags: extractedTags, currency };
+}
+
+function setQuickExpenseVoiceStatus(type, htmlContent) {
+  if (!qeVoiceStatus) return;
+  qeVoiceStatus.className = "qe-voice-status";
+  if (!htmlContent) {
+    qeVoiceStatus.style.display = "none";
+    qeVoiceStatus.innerHTML = "";
+    return;
+  }
+  if (type) {
+    qeVoiceStatus.classList.add(type);
+  }
+  qeVoiceStatus.innerHTML = htmlContent;
+  qeVoiceStatus.style.display = "block";
+}
+
+function resetQuickExpenseVoiceUI() {
+  isQuickVoiceListening = false;
+  if (qeVoiceBtn) {
+    qeVoiceBtn.classList.remove("is-recording");
+    qeVoiceBtn.setAttribute("aria-pressed", "false");
+    if (!SpeechRecognitionCtor) {
+      qeVoiceBtn.classList.add("is-unsupported");
+    }
+  }
+  if (qeVoiceBtnLabel) {
+    qeVoiceBtnLabel.textContent = SpeechRecognitionCtor
+      ? 'Detta spesa (es. "Caffè 1 euro e 50")'
+      : "Dettatura vocale non supportata su questo browser";
+  }
+  setQuickExpenseVoiceStatus("", "");
+}
+
+function stopQuickExpenseVoiceDictation() {
+  if (quickVoiceRecognition && isQuickVoiceListening) {
+    quickVoiceAbortSilent = true;
+    try {
+      quickVoiceRecognition.stop();
+    } catch {
+      // ignore stop errors
+    }
+  }
+  isQuickVoiceListening = false;
+  if (qeVoiceBtn) {
+    qeVoiceBtn.classList.remove("is-recording");
+    qeVoiceBtn.setAttribute("aria-pressed", "false");
+  }
+  if (qeVoiceBtnLabel && SpeechRecognitionCtor) {
+    qeVoiceBtnLabel.textContent = 'Detta spesa (es. "Caffè 1 euro e 50")';
+  }
+}
+
+function applySpokenExpenseToForm(transcript) {
+  const { amount, description, tags, currency } = parseSpokenExpense(transcript);
+  const activeCurrency = currency || "EUR";
+
+  if (quickCurrencyConverter) {
+    quickCurrencyConverter.setCurrency(activeCurrency);
+  } else if (quickExpenseCurrencySelect) {
+    quickExpenseCurrencySelect.value = activeCurrency;
+  }
+
+  if (description && quickExpenseDesc) {
+    quickExpenseDesc.value = description;
+    const freqMatch = frequentItems.find(
+      (item) => item.desc.toLowerCase() === description.toLowerCase()
+    );
+    if (freqMatch) {
+      if (quickExpenseCategory && freqMatch.cat) {
+        quickExpenseCategory.value = freqMatch.cat;
+      }
+      if (freqMatch.store) {
+        setStoreFieldValue(quickExpenseStoreSelect, quickExpenseStore, null, freqMatch.store);
+      }
+    }
+  }
+
+  if (Array.isArray(tags) && tags.length > 0 && quickExpenseTagPicker) {
+    registerExpenseTags(tags);
+    quickExpenseTagPicker.setTags(tags);
+  }
+
+  if (amount !== null && amount > 0 && quickExpenseAmount) {
+    quickExpenseAmount.value = amount.toFixed(2);
+    quickExpenseAmount.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  const symbol = getCurrencySymbol(activeCurrency);
+  const eurEstimate =
+    amount !== null && activeCurrency !== "EUR"
+      ? ` (≈ € ${roundCurrency2(amount * getRateToEur(activeCurrency)).toFixed(2)})`
+      : "";
+  const formattedAmt =
+    amount !== null
+      ? `${escapeHtml(symbol)} ${amount.toFixed(2)}${activeCurrency !== "EUR" ? ` ${escapeHtml(activeCurrency)}` : ""}${eurEstimate}`
+      : "";
+
+  const tagsNote = tags && tags.length > 0 ? ` · ${escapeHtml(tags.join(" "))}` : "";
+  const safeRaw = escapeHtml(transcript);
+  if (description && amount !== null) {
+    setQuickExpenseVoiceStatus(
+      "is-success",
+      `🗣️ "<em>${safeRaw}</em>"<br>✓ Compilato: <strong>${escapeHtml(description)}</strong> · <strong>${formattedAmt}</strong>${tagsNote}`
+    );
+    showToast("Spesa compilata dalla dettatura!");
+  } else if (description) {
+    setQuickExpenseVoiceStatus(
+      "is-warning",
+      `🗣️ "<em>${safeRaw}</em>"<br>✓ Descrizione compilata: <strong>${escapeHtml(description)}</strong>${tagsNote}. Inserisci o detta l'importo.`
+    );
+    if (quickExpenseAmount) quickExpenseAmount.focus();
+  } else if (amount !== null) {
+    setQuickExpenseVoiceStatus(
+      "is-warning",
+      `🗣️ "<em>${safeRaw}</em>"<br>✓ Importo compilato: <strong>${formattedAmt}</strong>${tagsNote}. Inserisci la descrizione.`
+    );
+    if (quickExpenseDesc) quickExpenseDesc.focus();
+  } else {
+    setQuickExpenseVoiceStatus(
+      "is-warning",
+      `🗣️ "<em>${safeRaw}</em>"<br>Non ho riconosciuto descrizione o importo. Riprova dicendo es. "Pane 2 euro e 50".`
+    );
+  }
+}
+
+function startQuickExpenseVoiceDictation() {
+  if (!SpeechRecognitionCtor) {
+    setQuickExpenseVoiceStatus(
+      "is-warning",
+      "Il tuo browser non supporta la Web Speech API per il riconoscimento vocale (prova Chrome, Edge o Safari)."
+    );
+    showToast("Riconoscimento vocale non supportato su questo browser.");
+    return;
+  }
+
+  if (isQuickVoiceListening) {
+    stopQuickExpenseVoiceDictation();
+    setQuickExpenseVoiceStatus("", "");
+    return;
+  }
+
+  try {
+    const recognition = new SpeechRecognitionCtor();
+    quickVoiceRecognition = recognition;
+    quickVoiceAbortSilent = false;
+
+    recognition.lang = "it-IT";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    let finalTranscript = "";
+    let latestInterim = "";
+
+    recognition.onstart = () => {
+      isQuickVoiceListening = true;
+      if (qeVoiceBtn) {
+        qeVoiceBtn.classList.add("is-recording");
+        qeVoiceBtn.setAttribute("aria-pressed", "true");
+      }
+      if (qeVoiceBtnLabel) {
+        qeVoiceBtnLabel.textContent = "In ascolto... Tocca per fermare";
+      }
+      setQuickExpenseVoiceStatus(
+        "is-listening",
+        "🎙️ Sto ascoltando... Dì la spesa e l'importo (es. <em>Caffè 1 euro e 50</em>)."
+      );
+    };
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        const txt = res[0]?.transcript || "";
+        if (res.isFinal) {
+          finalTranscript += `${txt} `;
+        } else {
+          interim += txt;
+        }
+      }
+      latestInterim = interim.trim();
+      const previewText = (finalTranscript + interim).trim();
+      if (previewText) {
+        setQuickExpenseVoiceStatus(
+          "is-listening",
+          `🎙️ Sto ascoltando: "<em>${escapeHtml(previewText)}</em>"`
+        );
+      }
+    };
+
+    recognition.onerror = (event) => {
+      isQuickVoiceListening = false;
+      if (qeVoiceBtn) {
+        qeVoiceBtn.classList.remove("is-recording");
+        qeVoiceBtn.setAttribute("aria-pressed", "false");
+      }
+      if (qeVoiceBtnLabel) {
+        qeVoiceBtnLabel.textContent = 'Detta spesa (es. "Caffè 1 euro e 50")';
+      }
+
+      if (quickVoiceAbortSilent && event.error === "aborted") {
+        return;
+      }
+
+      let errorMsg = "Errore durante il riconoscimento vocale. Riprova.";
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        errorMsg = "Permesso microfono negato. Consenti l'uso del microfono nelle impostazioni del browser.";
+      } else if (event.error === "no-speech") {
+        errorMsg = "Nessuna voce rilevata. Riprova parlando vicino al microfono.";
+      } else if (event.error === "audio-capture") {
+        errorMsg = "Nessun microfono rilevato sul dispositivo.";
+      } else if (event.error === "network") {
+        errorMsg = "Connessione di rete necessaria per il riconoscimento vocale.";
+      }
+      setQuickExpenseVoiceStatus("is-warning", `⚠️ ${escapeHtml(errorMsg)}`);
+    };
+
+    recognition.onend = () => {
+      const wasSilentAbort = quickVoiceAbortSilent;
+      quickVoiceAbortSilent = false;
+      isQuickVoiceListening = false;
+      quickVoiceRecognition = null;
+
+      if (qeVoiceBtn) {
+        qeVoiceBtn.classList.remove("is-recording");
+        qeVoiceBtn.setAttribute("aria-pressed", "false");
+      }
+      if (qeVoiceBtnLabel && SpeechRecognitionCtor) {
+        qeVoiceBtnLabel.textContent = 'Detta spesa (es. "Caffè 1 euro e 50")';
+      }
+
+      if (wasSilentAbort) return;
+
+      const spoken = (finalTranscript || latestInterim).trim();
+      if (spoken) {
+        applySpokenExpenseToForm(spoken);
+      }
+    };
+
+    recognition.start();
+  } catch {
+    isQuickVoiceListening = false;
+    setQuickExpenseVoiceStatus(
+      "is-warning",
+      "⚠️ Impossibile avviare il riconoscimento vocale su questo dispositivo."
+    );
+  }
+}
+
+if (qeVoiceBtn) {
+  if (!SpeechRecognitionCtor) {
+    qeVoiceBtn.classList.add("is-unsupported");
+    if (qeVoiceBtnLabel) {
+      qeVoiceBtnLabel.textContent = "Dettatura vocale non supportata su questo browser";
+    }
+  }
+  qeVoiceBtn.addEventListener("click", startQuickExpenseVoiceDictation);
+}
+
+if (qeReminderForm) {
+  qeReminderForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = qeReminderTitle.value.trim();
+    if (!title) {
+      showToast("Inserisci un titolo per la scadenza.");
+      return;
+    }
+    const amountVal = parseFloat(qeReminderAmount.value);
+    const newRem = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      title,
+      type: qeReminderType.value || "Scadenza",
+      category: qeReminderCategory.value || "Altro",
+      dueDate: qeReminderDate.value || "",
+      dueTime: qeReminderTime.value || "",
+      priority: qeReminderPriority.value || "Normale",
+      amount: !isNaN(amountVal) && amountVal > 0 ? amountVal : null,
+      recurrence: qeReminderRecurrence.value || "Nessuna",
+      note: qeReminderNote.value.trim(),
+      completed: false,
+      createdAt: Date.now(),
+    };
+    remindersList.unshift(newRem);
+    saveReminders();
+    renderReminders();
+    checkAndTriggerDueNotifications();
+    closeQuickEntryOverlay();
+    showToast(`${newRem.type} salvata.`);
+  });
+}
+
+if (qeNoteForm) {
+  qeNoteForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = qeNoteTitle.value.trim();
+    const compData = qeNoteComposer
+      ? qeNoteComposer.getData()
+      : { content: "", checklist: [], audioData: "", drawingData: "", imageData: "" };
+
+    const hasAnyBody =
+      Boolean(compData.content) ||
+      compData.checklist.length > 0 ||
+      Boolean(compData.audioData) ||
+      Boolean(compData.drawingData) ||
+      Boolean(compData.imageData);
+
+    if (!title || !hasAnyBody) {
+      showToast("Inserisci un titolo e almeno un contenuto (testo, elenco, audio, disegno o immagine).");
+      return;
+    }
+
+    const now = Date.now();
+    const prevList = [...notesList];
+    const createdNote = {
+      id: now + Math.floor(Math.random() * 1000),
+      title,
+      category: qeNoteCategory.value || "Generale",
+      content: compData.content,
+      checklist: compData.checklist,
+      audioData: compData.audioData,
+      drawingData: compData.drawingData,
+      imageData: compData.imageData,
+      pinned: Boolean(qeNotePinned.checked),
+      createdAt: now,
+      updatedAt: now,
+    };
+    notesList.unshift(createdNote);
+
+    if (!saveNotes("upsert", createdNote)) {
+      notesList = prevList;
+      return;
+    }
+
+    renderNotes();
+    closeQuickEntryOverlay();
+    showToast("Nota salvata.");
+  });
+}
+
+// ==============================================================================
+// 13A. LIGHTBOX MEDIA NOTE & MODALE INSTALLAZIONE / DOWNLOAD APP (PWA)
+// ==============================================================================
+const mediaLightboxOverlay = document.getElementById("media-lightbox-overlay");
+const mediaLightboxTitle = document.getElementById("media-lightbox-title");
+const mediaLightboxImg = document.getElementById("media-lightbox-img");
+const mediaLightboxClose = document.getElementById("media-lightbox-close");
+
+window.openMediaLightbox = function (noteId, kind) {
+  const note = notesList.find((n) => n.id === noteId);
+  if (!note || !mediaLightboxOverlay || !mediaLightboxImg) return;
+  const src = kind === "drawing" ? note.drawingData : note.imageData;
+  if (!src) return;
+  mediaLightboxTitle.textContent = `${note.title} — ${kind === "drawing" ? "Disegno" : "Immagine"}`;
+  mediaLightboxImg.src = src;
+  mediaLightboxOverlay.style.display = "flex";
+};
+
+function closeMediaLightbox() {
+  if (!mediaLightboxOverlay) return;
+  mediaLightboxOverlay.style.display = "none";
+  if (mediaLightboxImg) mediaLightboxImg.removeAttribute("src");
+}
+
+if (mediaLightboxClose) mediaLightboxClose.addEventListener("click", closeMediaLightbox);
+if (mediaLightboxOverlay) {
+  mediaLightboxOverlay.addEventListener("click", (e) => {
+    if (e.target === mediaLightboxOverlay) closeMediaLightbox();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && mediaLightboxOverlay && mediaLightboxOverlay.style.display === "flex") {
+    closeMediaLightbox();
+  }
+});
+
+const btnInstallApp = document.getElementById("btn-install-app");
+const appDownloadOverlay = document.getElementById("app-download-overlay");
+const appDownloadCloseBtn = document.getElementById("app-download-close-btn");
+const appDownloadDoneBtn = document.getElementById("app-download-done-btn");
+const pwaNativeInstallBox = document.getElementById("pwa-native-install-box");
+const btnTriggerPwaInstall = document.getElementById("btn-trigger-pwa-install");
+
+let deferredInstallPrompt = null;
+
+function isStandaloneMode() {
+  return (
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true
+  );
+}
+
+if (btnInstallApp && isStandaloneMode()) {
+  btnInstallApp.style.display = "none";
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (pwaNativeInstallBox) pwaNativeInstallBox.style.display = "block";
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  if (pwaNativeInstallBox) pwaNativeInstallBox.style.display = "none";
+  if (btnInstallApp) btnInstallApp.style.display = "none";
+  closeAppDownloadOverlay();
+  showToast("App installata sul dispositivo!");
+});
+
+function openAppDownloadOverlay() {
+  if (!appDownloadOverlay) return;
+  if (pwaNativeInstallBox) {
+    pwaNativeInstallBox.style.display = deferredInstallPrompt ? "block" : "none";
+  }
+  appDownloadOverlay.style.display = "flex";
+  prepareSingleFileOfflinePayload().catch(() => {});
+}
+
+function closeAppDownloadOverlay() {
+  if (!appDownloadOverlay) return;
+  appDownloadOverlay.style.display = "none";
+}
+
+if (btnInstallApp) btnInstallApp.addEventListener("click", openAppDownloadOverlay);
+if (appDownloadCloseBtn) appDownloadCloseBtn.addEventListener("click", closeAppDownloadOverlay);
+if (appDownloadDoneBtn) appDownloadDoneBtn.addEventListener("click", closeAppDownloadOverlay);
+if (appDownloadOverlay) {
+  appDownloadOverlay.addEventListener("click", (e) => {
+    if (e.target === appDownloadOverlay) closeAppDownloadOverlay();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && appDownloadOverlay && appDownloadOverlay.style.display === "flex") {
+    closeAppDownloadOverlay();
+  }
+});
+
+const btnDownloadSingleFile = document.getElementById("btn-download-singlefile");
+const btnModalDownloadSingleFile = document.getElementById("btn-modal-download-singlefile");
+const btnModalCopySingleFile = document.getElementById("btn-modal-copy-singlefile");
+
+let preparedSingleFileHtml = "";
+let preparedSingleFileBlobUrl = "";
+let preparedSingleFilePromise = null;
+
+async function buildSingleFileHtmlFromPage() {
+  if (!isHttpProtocol()) {
+    return "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  }
+
+  const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
+    fetch("index.html", { cache: "no-store" }),
+    fetch("style.css?v=16.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=16.0", { cache: "no-store" }),
+    fetch("app.js?v=16.0", { cache: "no-store" }),
+  ]);
+
+  if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
+    throw new Error("Risorse locali non disponibili per generare spese.html.");
+  }
+
+  let htmlText = await htmlRes.text();
+  const cssText = await cssRes.text();
+  const bundleText = await bundleRes.text();
+  const jsText = await jsRes.text();
+  const closeScriptTag = "</" + "script>";
+
+  htmlText = htmlText.replace(
+    /<link rel="stylesheet" href="style\.css[^"]*">/,
+    () => `<style>\n${cssText}\n</style>`
+  );
+  htmlText = htmlText.replace(
+    new RegExp(`<script src="reports-chart\\.bundle\\.js[^"]*">${closeScriptTag}`),
+    () => `<script>${bundleText}${closeScriptTag}`
+  );
+  htmlText = htmlText.replace(
+    new RegExp(`<script src="app\\.js[^"]*">${closeScriptTag}`),
+    () => `<script>\n${jsText}\n${closeScriptTag}`
+  );
+  return htmlText;
+}
+
+function prepareSingleFileOfflinePayload() {
+  if (preparedSingleFileHtml && preparedSingleFileBlobUrl) {
+    return Promise.resolve({
+      htmlContent: preparedSingleFileHtml,
+      blobUrl: preparedSingleFileBlobUrl,
+    });
+  }
+  if (preparedSingleFilePromise) return preparedSingleFilePromise;
+
+  preparedSingleFilePromise = (async () => {
+    let htmlContent = "";
+    if (isHttpProtocol()) {
+      try {
+        const res = await fetch("spese.html", { cache: "no-store" });
+        if (res.ok) {
+          const text = await res.text();
+          if (text.includes("Gestore Spese") && text.includes("</html>")) {
+            htmlContent = text;
+          }
+        }
+      } catch {
+        // fallback alla generazione lato browser sotto
+      }
+    }
+
+    if (!htmlContent) {
+      htmlContent = await buildSingleFileHtmlFromPage();
+    }
+
+    if (preparedSingleFileBlobUrl) {
+      try {
+        URL.revokeObjectURL(preparedSingleFileBlobUrl);
+      } catch {}
+    }
+    const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+    preparedSingleFileHtml = htmlContent;
+    preparedSingleFileBlobUrl = URL.createObjectURL(blob);
+    return {
+      htmlContent: preparedSingleFileHtml,
+      blobUrl: preparedSingleFileBlobUrl,
+    };
+  })().finally(() => {
+    preparedSingleFilePromise = null;
+  });
+
+  return preparedSingleFilePromise;
+}
+
+function triggerSyncBlobAnchorDownload(blobUrl) {
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = "spese.html";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function triggerSingleFileOfflineDownload(triggerBtn) {
+  // Se il Blob è già pronto, eseguiamo il click in modo 100% sincrono dentro il gesto utente
+  if (preparedSingleFileBlobUrl) {
+    triggerSyncBlobAnchorDownload(preparedSingleFileBlobUrl);
+    if (window.self !== window.top) {
+      showToast('Download avviato! Se non parte nell\'anteprima, usa "Scarica in nuova scheda".');
+    } else {
+      showToast("File spese.html scaricato! Aprilo nel browser su PC o telefono.");
+    }
+    return;
+  }
+
+  const originalText = triggerBtn ? triggerBtn.textContent : "";
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "⏳ Preparazione spese.html...";
+  }
+
+  prepareSingleFileOfflinePayload()
+    .then(({ blobUrl }) => {
+      triggerSyncBlobAnchorDownload(blobUrl);
+      if (window.self !== window.top) {
+        showToast('Se il download non parte nell\'anteprima, usa "Scarica in nuova scheda".');
+      } else {
+        showToast("File spese.html scaricato! Aprilo nel browser su PC o telefono.");
+      }
+    })
+    .catch(() => {
+      showToast('Impossibile scaricare qui. Prova "Scarica in nuova scheda".');
+    })
+    .finally(() => {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = originalText;
+      }
+    });
+}
+
+if (btnDownloadSingleFile) {
+  btnDownloadSingleFile.addEventListener("mouseenter", () => {
+    prepareSingleFileOfflinePayload().catch(() => {});
+  });
+  btnDownloadSingleFile.addEventListener("click", () => {
+    triggerSingleFileOfflineDownload(btnDownloadSingleFile);
+    if (window.self !== window.top) {
+      openAppDownloadOverlay();
+    }
+  });
+}
+if (btnModalDownloadSingleFile) {
+  btnModalDownloadSingleFile.addEventListener("click", () =>
+    triggerSingleFileOfflineDownload(btnModalDownloadSingleFile)
+  );
+}
+if (btnModalCopySingleFile) {
+  btnModalCopySingleFile.addEventListener("click", async () => {
+    const originalText = btnModalCopySingleFile.textContent;
+    btnModalCopySingleFile.disabled = true;
+    btnModalCopySingleFile.textContent = "⏳ Copia in corso...";
+    try {
+      const { htmlContent } = await prepareSingleFileOfflinePayload();
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(htmlContent);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = htmlContent;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      showToast("Codice di spese.html copiato! Incollalo in un file e salvalo come spese.html.");
+    } catch {
+      showToast("Impossibile copiare automaticamente. Usa 'Scarica in nuova scheda'.");
+    } finally {
+      btnModalCopySingleFile.disabled = false;
+      btnModalCopySingleFile.textContent = originalText;
+    }
+  });
+}
+
+if (typeof window !== "undefined") {
+  setTimeout(() => {
+    prepareSingleFileOfflinePayload().catch(() => {});
+  }, 1500);
+}
+
+if (btnTriggerPwaInstall) {
+  btnTriggerPwaInstall.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === "accepted") {
+        showToast("Installazione avviata!");
+      }
+    } catch {}
+    deferredInstallPrompt = null;
+    if (pwaNativeInstallBox) pwaNativeInstallBox.style.display = "none";
+  });
+}
+
+if ("serviceWorker" in navigator && isHttpProtocol()) {
+  window.addEventListener("load", async () => {
+    try {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let swReloadTriggered = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (hadController && !swReloadTriggered) {
+          swReloadTriggered = true;
+          window.location.reload();
+        }
+      });
+
+      const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      await requestPersistentStorageIfSupported();
+      await hydrateNotesFromServiceWorkerCache();
+
+      if (reg && reg.waiting) {
+        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+
+      reg.addEventListener("updatefound", () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener("statechange", () => {
+          if (installing.state === "installed" && navigator.serviceWorker.controller) {
+            installing.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+      });
+
+      await navigator.serviceWorker.ready;
+      syncNotesWithServiceWorker("sync");
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          reg.update().catch(() => {});
+        }
+      });
+    } catch {}
+  });
+}
+
+window.addEventListener("offline", () => {
+  syncNotesWithServiceWorker("sync");
+  showToast("Sei offline — App e note dinamiche attive dalla cache.");
+});
+
+window.addEventListener("online", () => {
+  syncNotesWithServiceWorker("sync");
+  sendMessageToServiceWorker({ type: "PREWARM_CACHES" });
+  showToast("Connessione ripristinata — Cache offline sincronizzata.");
+});
 
 // ==============================================================================
 // 13B. WIDGET CALCOLATRICE RAPIDA PER CAMPO IMPORTO
@@ -2567,7 +6906,14 @@ function formatExprDisplay(expr) {
     .trim();
 }
 
-function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
+function attachAmountCalculator({
+  inputEl,
+  previewEl,
+  toggleBtn,
+  widgetEl,
+  getSymbol = () => "€",
+  onValueChange = null,
+}) {
   if (!inputEl || !toggleBtn || !widgetEl) return null;
 
   const wrapEl = inputEl.closest(".amount-input-wrap");
@@ -2611,13 +6957,20 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
   const exprDisplayEl = widgetEl.querySelector(".calc-expr");
   const resultDisplayEl = widgetEl.querySelector(".calc-result");
 
+  function notifyChange() {
+    if (typeof onValueChange === "function") {
+      onValueChange();
+    }
+  }
+
   function updateInputPreview() {
     if (!previewEl) return;
     const raw = inputEl.value.trim();
+    const sym = getSymbol() || "€";
     if (raw && hasMathOperators(raw)) {
       const val = evaluateMathPreview(raw);
       if (val !== null && val > 0) {
-        previewEl.textContent = `= € ${val.toFixed(2)}`;
+        previewEl.textContent = `= ${sym} ${val.toFixed(2)}`;
         previewEl.style.display = "inline-block";
         if (wrapEl) wrapEl.classList.add("has-preview");
         return;
@@ -2629,16 +6982,17 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
   }
 
   function updateDisplay() {
+    const sym = getSymbol() || "€";
     exprDisplayEl.textContent = formatExprDisplay(expr);
     const val = evaluateMathPreview(expr);
     resultDisplayEl.classList.remove("is-error");
     if (!expr) {
-      resultDisplayEl.textContent = "€ 0.00";
+      resultDisplayEl.textContent = `${sym} 0.00`;
     } else if (val === null) {
       resultDisplayEl.textContent = "Espressione non valida";
       resultDisplayEl.classList.add("is-error");
     } else {
-      resultDisplayEl.textContent = `€ ${val.toFixed(2)}`;
+      resultDisplayEl.textContent = `${sym} ${val.toFixed(2)}`;
     }
   }
 
@@ -2650,6 +7004,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
       inputEl.value = "";
     }
     updateInputPreview();
+    notifyChange();
   }
 
   function appendToken(val) {
@@ -2714,6 +7069,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
     inputEl.value = val > 0 ? val.toFixed(2) : "";
     updateDisplay();
     updateInputPreview();
+    notifyChange();
     return val;
   }
 
@@ -2769,6 +7125,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
       inputEl.value = "";
       updateDisplay();
       updateInputPreview();
+      notifyChange();
     } else if (action === "backspace") {
       justEvaluated = false;
       expr = expr.slice(0, -1);
@@ -2791,6 +7148,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
       expr = String(computed);
       justEvaluated = true;
       updateInputPreview();
+      notifyChange();
       close();
       inputEl.focus();
     }
@@ -2803,6 +7161,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
       justEvaluated = false;
       updateDisplay();
     }
+    notifyChange();
   });
 
   inputEl.addEventListener("keydown", (e) => {
@@ -2815,6 +7174,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
         justEvaluated = true;
         updateInputPreview();
         if (isOpen) updateDisplay();
+        notifyChange();
       } else if (e.key === "=") {
         e.preventDefault();
       }
@@ -2829,6 +7189,7 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
         expr = String(val);
         updateInputPreview();
         if (isOpen) updateDisplay();
+        notifyChange();
       }
     }
   });
@@ -2837,6 +7198,10 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
     open,
     close,
     reset,
+    refreshLabels() {
+      updateDisplay();
+      updateInputPreview();
+    },
     getEvaluatedAmount() {
       const val = evaluateMathExpression(inputEl.value);
       if (val !== null && val > 0) {
@@ -2848,11 +7213,227 @@ function attachAmountCalculator({ inputEl, previewEl, toggleBtn, widgetEl }) {
   };
 }
 
+function attachCurrencyConverter({
+  currencySelectEl,
+  amountInputEl,
+  amountLabelEl,
+  defaultLabelPrefix,
+  fxBoxEl,
+  ratePrefixEl,
+  rateInputEl,
+  refreshBtnEl,
+  convertedPreviewEl,
+  rateMetaEl,
+  getCalcInstance,
+}) {
+  if (!currencySelectEl || !amountInputEl) return null;
+
+  let customRateEdited = false;
+
+  function populateOptions() {
+    const current = currencySelectEl.value || "EUR";
+    currencySelectEl.innerHTML = "";
+    SUPPORTED_CURRENCIES.forEach((cur) => {
+      const opt = document.createElement("option");
+      opt.value = cur.code;
+      opt.textContent = cur.symbol !== cur.code ? `${cur.code} (${cur.symbol})` : cur.code;
+      currencySelectEl.appendChild(opt);
+    });
+    currencySelectEl.value = SUPPORTED_CURRENCIES.some((c) => c.code === current) ? current : "EUR";
+  }
+  populateOptions();
+
+  function getActiveCurrency() {
+    return (currencySelectEl.value || "EUR").toUpperCase();
+  }
+
+  function getEffectiveRateToEur() {
+    const cur = getActiveCurrency();
+    if (cur === "EUR") return 1;
+    if (rateInputEl) {
+      const parsed = parseFloat(String(rateInputEl.value || "").replace(",", "."));
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return parsed;
+      }
+    }
+    return getRateToEur(cur);
+  }
+
+  function syncRateInputFromState() {
+    if (!rateInputEl) return;
+    const cur = getActiveCurrency();
+    if (cur === "EUR") {
+      rateInputEl.value = "1.0000";
+      return;
+    }
+    const rate = getRateToEur(cur);
+    rateInputEl.value = rate >= 0.01 ? rate.toFixed(4) : rate.toFixed(6);
+  }
+
+  function updateMetaText() {
+    if (!rateMetaEl) return;
+    const cur = getActiveCurrency();
+    if (cur === "EUR") {
+      rateMetaEl.textContent = "";
+      return;
+    }
+    const meta = getCurrencyMeta(cur);
+    if (customRateEdited) {
+      rateMetaEl.textContent = `${meta.label}: tasso personalizzato. Verrà salvato l'importo convertito in EUR.`;
+    } else if (fxState.source === "live" && fxState.date) {
+      rateMetaEl.textContent = `${meta.label} · Tasso ufficiale al ${fxState.date} (salvato in EUR)`;
+    } else if (fxState.date) {
+      rateMetaEl.textContent = `${meta.label} · Ultimo tasso salvato (${fxState.date})`;
+    } else {
+      rateMetaEl.textContent = `${meta.label} · Tasso indicativo offline (puoi modificarlo manualmente)`;
+    }
+  }
+
+  function updateConvertedPreview() {
+    const cur = getActiveCurrency();
+    const sym = getCurrencySymbol(cur);
+    if (amountLabelEl) {
+      amountLabelEl.textContent = `${defaultLabelPrefix} (${sym})`;
+    }
+    amountInputEl.placeholder =
+      cur === "EUR"
+        ? "0.00 (es. 12.50+3.20)"
+        : `0.00 in ${cur} (es. 25.00)`;
+
+    if (!fxBoxEl) return;
+    if (cur === "EUR") {
+      fxBoxEl.style.display = "none";
+      return;
+    }
+
+    fxBoxEl.style.display = "flex";
+    if (ratePrefixEl) {
+      ratePrefixEl.textContent = `1 ${cur} =`;
+    }
+
+    const rawPreviewVal = evaluateMathPreview(amountInputEl.value);
+    const rate = getEffectiveRateToEur();
+    if (convertedPreviewEl) {
+      if (rawPreviewVal !== null && rawPreviewVal > 0 && rate > 0) {
+        const eurVal = roundCurrency2(rawPreviewVal * rate);
+        convertedPreviewEl.textContent = `= € ${eurVal.toFixed(2)}`;
+      } else {
+        convertedPreviewEl.textContent = "= € 0.00";
+      }
+    }
+    updateMetaText();
+  }
+
+  currencySelectEl.addEventListener("change", () => {
+    customRateEdited = false;
+    syncRateInputFromState();
+    updateConvertedPreview();
+    const calc = typeof getCalcInstance === "function" ? getCalcInstance() : null;
+    if (calc && typeof calc.refreshLabels === "function") {
+      calc.refreshLabels();
+    }
+    if (getActiveCurrency() !== "EUR" && fxState.source !== "live") {
+      fetchLiveFxRates(false);
+    }
+  });
+
+  if (rateInputEl) {
+    rateInputEl.addEventListener("input", () => {
+      customRateEdited = true;
+      updateConvertedPreview();
+    });
+  }
+
+  if (refreshBtnEl) {
+    refreshBtnEl.addEventListener("click", async () => {
+      customRateEdited = false;
+      refreshBtnEl.classList.add("is-loading");
+      await fetchLiveFxRates(true);
+      refreshBtnEl.classList.remove("is-loading");
+      syncRateInputFromState();
+      updateConvertedPreview();
+    });
+  }
+
+  amountInputEl.addEventListener("input", updateConvertedPreview);
+  syncRateInputFromState();
+  updateConvertedPreview();
+
+  return {
+    getCurrency: getActiveCurrency,
+    getSymbol() {
+      return getCurrencySymbol(getActiveCurrency());
+    },
+    setCurrency(code) {
+      const upper = String(code || "EUR").toUpperCase();
+      const valid = SUPPORTED_CURRENCIES.some((c) => c.code === upper) ? upper : "EUR";
+      currencySelectEl.value = valid;
+      customRateEdited = false;
+      syncRateInputFromState();
+      updateConvertedPreview();
+      const calc = typeof getCalcInstance === "function" ? getCalcInstance() : null;
+      if (calc && typeof calc.refreshLabels === "function") {
+        calc.refreshLabels();
+      }
+    },
+    refreshFromState() {
+      if (!customRateEdited) {
+        syncRateInputFromState();
+      }
+      updateConvertedPreview();
+    },
+    updatePreview: updateConvertedPreview,
+    reset() {
+      currencySelectEl.value = "EUR";
+      customRateEdited = false;
+      syncRateInputFromState();
+      updateConvertedPreview();
+      const calc = typeof getCalcInstance === "function" ? getCalcInstance() : null;
+      if (calc && typeof calc.refreshLabels === "function") {
+        calc.refreshLabels();
+      }
+    },
+    getConversionPayload() {
+      const calc = typeof getCalcInstance === "function" ? getCalcInstance() : null;
+      const rawAmount = calc
+        ? calc.getEvaluatedAmount()
+        : evaluateMathExpression(amountInputEl.value);
+
+      if (rawAmount === null || isNaN(rawAmount) || rawAmount <= 0) {
+        return null;
+      }
+
+      const cur = getActiveCurrency();
+      if (cur === "EUR") {
+        return {
+          amountEur: roundCurrency2(rawAmount),
+          originalCurrency: "EUR",
+          originalAmount: roundCurrency2(rawAmount),
+          exchangeRate: 1,
+        };
+      }
+
+      const rate = getEffectiveRateToEur();
+      const convertedEur = roundCurrency2(rawAmount * rate);
+      return {
+        amountEur: convertedEur > 0 ? convertedEur : 0.01,
+        originalCurrency: cur,
+        originalAmount: roundCurrency2(rawAmount),
+        exchangeRate: Number(rate.toFixed(6)),
+      };
+    },
+  };
+}
+
 const mainAmountCalc = attachAmountCalculator({
   inputEl: amountInput,
   previewEl: document.getElementById("amount-eval-preview"),
   toggleBtn: document.getElementById("toggle-amount-calc-btn"),
   widgetEl: document.getElementById("amount-calc-widget"),
+  getSymbol: () => (mainCurrencyConverter ? mainCurrencyConverter.getSymbol() : "€"),
+  onValueChange: () => {
+    if (mainCurrencyConverter) mainCurrencyConverter.updatePreview();
+  },
 });
 
 const quickAmountCalc = attachAmountCalculator({
@@ -2860,7 +7441,358 @@ const quickAmountCalc = attachAmountCalculator({
   previewEl: document.getElementById("quick-amount-eval-preview"),
   toggleBtn: document.getElementById("toggle-quick-amount-calc-btn"),
   widgetEl: document.getElementById("quick-amount-calc-widget"),
+  getSymbol: () => (quickCurrencyConverter ? quickCurrencyConverter.getSymbol() : "€"),
+  onValueChange: () => {
+    if (quickCurrencyConverter) quickCurrencyConverter.updatePreview();
+  },
 });
+
+mainCurrencyConverter = attachCurrencyConverter({
+  currencySelectEl: expenseCurrencySelect,
+  amountInputEl: amountInput,
+  amountLabelEl: expenseAmountLabel,
+  defaultLabelPrefix: "Importo pagato",
+  fxBoxEl: fxConversionBox,
+  ratePrefixEl: fxRatePrefix,
+  rateInputEl: fxRateInput,
+  refreshBtnEl: fxRefreshBtn,
+  convertedPreviewEl: fxConvertedPreview,
+  rateMetaEl: fxRateMeta,
+  getCalcInstance: () => mainAmountCalc,
+});
+
+quickCurrencyConverter = attachCurrencyConverter({
+  currencySelectEl: quickExpenseCurrencySelect,
+  amountInputEl: quickExpenseAmount,
+  amountLabelEl: quickAmountLabel,
+  defaultLabelPrefix: "Importo",
+  fxBoxEl: quickFxConversionBox,
+  ratePrefixEl: quickFxRatePrefix,
+  rateInputEl: quickFxRateInput,
+  refreshBtnEl: quickFxRefreshBtn,
+  convertedPreviewEl: quickFxConvertedPreview,
+  rateMetaEl: quickFxRateMeta,
+  getCalcInstance: () => quickAmountCalc,
+});
+
+// ==============================================================================
+// 13C. NOTIFICHE SUL DISPOSITIVO (WEB NOTIFICATIONS API)
+// ==============================================================================
+const NOTIF_PREF_KEY = "notifications_enabled";
+const NOTIF_LOG_KEY = "notified_reminders_log";
+
+const notificationsPanel = document.getElementById("notifications-panel");
+const notificationsStatusText = document.getElementById("notifications-status-text");
+const btnEnableNotifications = document.getElementById("btn-enable-notifications");
+const btnToggleNotifications = document.getElementById("btn-toggle-notifications");
+const btnTestNotification = document.getElementById("btn-test-notification");
+
+function isWebNotificationsSupported() {
+  return typeof window !== "undefined" && "Notification" in window;
+}
+
+function getNotificationsEnabledPref() {
+  return localStorage.getItem(NOTIF_PREF_KEY) !== "false";
+}
+
+function setNotificationsEnabledPref(enabled) {
+  localStorage.setItem(NOTIF_PREF_KEY, enabled ? "true" : "false");
+}
+
+function loadNotifiedLog() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(NOTIF_LOG_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveNotifiedLog(logObj) {
+  try {
+    const now = Date.now();
+    const maxAge = 14 * 24 * 60 * 60 * 1000;
+    const pruned = {};
+    Object.keys(logObj).forEach((k) => {
+      if (now - Number(logObj[k] || 0) < maxAge) {
+        pruned[k] = logObj[k];
+      }
+    });
+    localStorage.setItem(NOTIF_LOG_KEY, JSON.stringify(pruned));
+  } catch {}
+}
+
+function getCurrentLocalTimeHHMM() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+async function dispatchDeviceNotification(title, body, tag) {
+  if (!isWebNotificationsSupported() || Notification.permission !== "granted") {
+    return false;
+  }
+
+  const options = {
+    body,
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    tag: tag || "gestore-spese-reminder",
+    renotify: true,
+    data: { tab: "reminders" },
+  };
+
+  try {
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "https:" || window.location.protocol === "http:")
+    ) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && typeof reg.showNotification === "function") {
+        await reg.showNotification(title, options);
+        return true;
+      }
+    }
+  } catch {}
+
+  try {
+    const notif = new Notification(title, options);
+    notif.onclick = () => {
+      try {
+        window.focus();
+        switchTab("reminders");
+        switchRemindersViewMode("active");
+        notif.close();
+      } catch {}
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildReminderNotificationPayload(rem) {
+  const isDeadline = rem.type === "Scadenza";
+  const title = isDeadline
+    ? `📅 Scadenza oggi: ${rem.title}`
+    : `⏰ Promemoria: ${rem.title}`;
+
+  const parts = [];
+  if (rem.amount && Number(rem.amount) > 0) {
+    parts.push(`Importo previsto: € ${Number(rem.amount).toFixed(2)}`);
+  }
+  if (rem.dueTime) {
+    parts.push(`Ora programmata: ${rem.dueTime}`);
+  }
+  if (rem.category) {
+    parts.push(`Categoria: ${rem.category}`);
+  }
+  if (rem.note) {
+    parts.push(rem.note);
+  }
+
+  const body =
+    parts.length > 0
+      ? parts.join(" · ")
+      : "Tocca per aprire e gestire la scadenza nell'app.";
+
+  return { title, body };
+}
+
+async function checkAndTriggerDueNotifications() {
+  if (!isWebNotificationsSupported()) return;
+  if (Notification.permission !== "granted") return;
+  if (!getNotificationsEnabledPref()) return;
+
+  const todayStr = getTodayDateString();
+  const nowHHMM = getCurrentLocalTimeHHMM();
+  const log = loadNotifiedLog();
+  let logChanged = false;
+
+  const dueToday = remindersList.filter((rem) => {
+    if (rem.completed) return false;
+    if (!rem.dueDate || rem.dueDate !== todayStr) return false;
+    if (rem.dueTime && nowHHMM < rem.dueTime) return false;
+    return true;
+  });
+
+  for (const rem of dueToday) {
+    const logKey = `${rem.id}_${rem.dueDate}_${rem.dueTime || "day"}`;
+    if (log[logKey]) continue;
+
+    const { title, body } = buildReminderNotificationPayload(rem);
+    const sent = await dispatchDeviceNotification(title, body, `reminder-${rem.id}-${rem.dueDate}`);
+    if (sent) {
+      log[logKey] = Date.now();
+      logChanged = true;
+    }
+  }
+
+  if (logChanged) {
+    saveNotifiedLog(log);
+  }
+}
+
+function renderNotificationControls() {
+  if (!notificationsPanel || !notificationsStatusText) return;
+
+  if (!isWebNotificationsSupported()) {
+    notificationsStatusText.textContent =
+      "Questo browser non supporta le Web Notifications sul dispositivo.";
+    if (btnEnableNotifications) {
+      btnEnableNotifications.style.display = "inline-flex";
+      btnEnableNotifications.disabled = true;
+      btnEnableNotifications.textContent = "Non supportate";
+    }
+    if (btnToggleNotifications) btnToggleNotifications.style.display = "none";
+    if (btnTestNotification) btnTestNotification.style.display = "none";
+    return;
+  }
+
+  const perm = Notification.permission;
+
+  if (perm === "granted") {
+    const enabled = getNotificationsEnabledPref();
+    if (btnEnableNotifications) btnEnableNotifications.style.display = "none";
+    if (btnToggleNotifications) {
+      btnToggleNotifications.style.display = "inline-flex";
+      btnToggleNotifications.classList.toggle("is-paused", !enabled);
+      btnToggleNotifications.textContent = enabled ? "✅ Attive" : "⏸️ Sospese";
+      btnToggleNotifications.title = enabled
+        ? "Clicca per sospendere temporaneamente le notifiche"
+        : "Clicca per riattivare le notifiche";
+    }
+    if (btnTestNotification) {
+      btnTestNotification.style.display = enabled ? "inline-flex" : "none";
+    }
+    notificationsStatusText.textContent = enabled
+      ? "Riceverai una notifica sul dispositivo il giorno della scadenza o all'ora programmata."
+      : "Permesso concesso, ma le notifiche sono momentaneamente sospese.";
+  } else if (perm === "denied") {
+    if (btnEnableNotifications) {
+      btnEnableNotifications.style.display = "inline-flex";
+      btnEnableNotifications.disabled = true;
+      btnEnableNotifications.textContent = "Bloccate";
+    }
+    if (btnToggleNotifications) btnToggleNotifications.style.display = "none";
+    if (btnTestNotification) btnTestNotification.style.display = "none";
+    notificationsStatusText.textContent =
+      "Notifiche bloccate dal browser. Per riceverle, consenti le notifiche nelle impostazioni del sito.";
+  } else {
+    if (btnEnableNotifications) {
+      btnEnableNotifications.style.display = "inline-flex";
+      btnEnableNotifications.disabled = false;
+      btnEnableNotifications.textContent = "Attiva Notifiche";
+    }
+    if (btnToggleNotifications) btnToggleNotifications.style.display = "none";
+    if (btnTestNotification) btnTestNotification.style.display = "none";
+    notificationsStatusText.textContent =
+      "Attiva le notifiche per ricevere un promemoria sul dispositivo il giorno della scadenza.";
+  }
+}
+
+async function requestDeviceNotificationPermission() {
+  if (!isWebNotificationsSupported()) {
+    showToast("Le notifiche Web non sono supportate su questo browser.");
+    return;
+  }
+
+  try {
+    let permission = Notification.permission;
+    if (permission === "default") {
+      permission = await new Promise((resolve) => {
+        const res = Notification.requestPermission(resolve);
+        if (res && typeof res.then === "function") {
+          res.then(resolve).catch(() => resolve("denied"));
+        }
+      });
+    }
+
+    if (permission === "granted") {
+      setNotificationsEnabledPref(true);
+      renderNotificationControls();
+      showToast("Notifiche attivate!");
+      await checkAndTriggerDueNotifications();
+    } else if (permission === "denied") {
+      renderNotificationControls();
+      showToast("Permesso notifiche negato dal browser.");
+    } else {
+      renderNotificationControls();
+    }
+  } catch {
+    renderNotificationControls();
+    showToast("Impossibile richiedere il permesso notifiche in questo contesto.");
+  }
+}
+
+if (btnEnableNotifications) {
+  btnEnableNotifications.addEventListener("click", requestDeviceNotificationPermission);
+}
+
+if (btnToggleNotifications) {
+  btnToggleNotifications.addEventListener("click", () => {
+    const nextState = !getNotificationsEnabledPref();
+    setNotificationsEnabledPref(nextState);
+    renderNotificationControls();
+    if (nextState) {
+      showToast("Notifiche riattivate.");
+      checkAndTriggerDueNotifications();
+    } else {
+      showToast("Notifiche sospese.");
+    }
+  });
+}
+
+if (btnTestNotification) {
+  btnTestNotification.addEventListener("click", async () => {
+    const ok = await dispatchDeviceNotification(
+      "🔔 Notifica di prova — Gestore Spese",
+      "Le notifiche funzionano! Riceverai un avviso il giorno delle tue scadenze.",
+      "gestore-spese-test"
+    );
+    if (ok) {
+      showToast("Notifica di prova inviata al dispositivo.");
+    } else {
+      showToast("Impossibile mostrare la notifica su questo dispositivo.");
+    }
+  });
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data && event.data.type === "OPEN_REMINDERS") {
+      switchTab("reminders");
+      switchRemindersViewMode("active");
+    }
+  });
+}
+
+let notificationIntervalId = null;
+
+function initDeviceNotifications() {
+  renderNotificationControls();
+  setTimeout(() => {
+    checkAndTriggerDueNotifications();
+  }, 800);
+
+  if (notificationIntervalId) clearInterval(notificationIntervalId);
+  notificationIntervalId = setInterval(() => {
+    checkAndTriggerDueNotifications();
+  }, 30000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      renderNotificationControls();
+      checkAndTriggerDueNotifications();
+    }
+  });
+
+  window.addEventListener("focus", () => {
+    renderNotificationControls();
+    checkAndTriggerDueNotifications();
+  });
+}
 
 // ==============================================================================
 // 14. AVVIO INIZIALE
@@ -2871,6 +7803,20 @@ renderShoppingList();
 renderExpenses();
 renderReminders();
 renderNotes();
+populateSavingsFormFromState();
+renderSavingsCalculator();
 renderIndexOverview();
+initDeviceNotifications();
+fetchLiveFxRates(false);
+
+(function handleInitialTabFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get("tab");
+    if (tabParam && ["index", "shopping", "expenses", "reminders", "notes", "reports", "savings"].includes(tabParam)) {
+      switchTab(tabParam);
+    }
+  } catch {}
+})();
 
 

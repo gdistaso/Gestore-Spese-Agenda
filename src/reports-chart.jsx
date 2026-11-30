@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as d3 from "d3";
+import { generateMonthlyPdfReport } from "./pdf-report";
 import {
   ResponsiveContainer,
   BarChart,
@@ -416,4 +417,7 @@ window.renderReportsPieChart = function (payload) {
     <D3MonthlyPieChart monthlyData={payload?.monthlyData || []} />
   );
 };
+
+window.generateMonthlyPdfReport = generateMonthlyPdfReport;
+
 

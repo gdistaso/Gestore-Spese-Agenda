@@ -12,15 +12,21 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=5.0">
+  <link rel="stylesheet" href="style.css?v=16.0">
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>Gestore Spese &amp; Agenda</h1>
-      <p class="subtitle">Indice generale, lista della spesa, spese, promemoria, scadenze e note</p>
+    <header class="app-header">
+      <div class="header-main">
+        <h1>Gestore Spese &amp; Agenda</h1>
+        <p class="subtitle">Indice generale, lista della spesa, spese, promemoria, scadenze e note</p>
+      </div>
+      <button type="button" id="btn-install-app" class="btn-install-app" title="Scarica o installa l'app sul dispositivo">
+        📲 Scarica App
+      </button>
     </header>
 
     <!-- Navigazione principale -->
@@ -42,6 +48,9 @@
       </button>
       <button type="button" class="tab-btn" id="tab-reports-btn">
         📊 Storico
+      </button>
+      <button type="button" class="tab-btn" id="tab-savings-btn">
+        🎯 Risparmi
       </button>
     </nav>
 
@@ -162,7 +171,22 @@
           </div>
           <div class="index-month-right">
             <span class="index-month-amount" id="idx-month-total">€ 0.00</span>
+            <button type="button" class="btn-outline-primary btn-sm-export" id="btn-index-monthly-pdf" title="Scarica il report PDF del mese corrente">📄 Report PDF</button>
             <button type="button" class="btn-link" data-nav-target="reports">Apri Storico →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Riepilogo Obiettivo Risparmi -->
+      <section class="list-section index-month-banner">
+        <div class="list-header" style="margin-bottom: 0;">
+          <div>
+            <h2 id="idx-savings-title">🎯 Obiettivo di Risparmio</h2>
+            <p class="section-hint" id="idx-savings-detail">Imposta un obiettivo nel Calcolatore Risparmi per vedere la proiezione.</p>
+          </div>
+          <div class="index-month-right">
+            <span class="index-month-amount" id="idx-savings-metric">—</span>
+            <button type="button" class="btn-link" data-nav-target="savings">Calcolatore →</button>
           </div>
         </div>
       </section>
@@ -179,21 +203,10 @@
           <button type="button" class="btn-outline" id="btn-export-backup">📤 Esporta Backup (.json)</button>
           <button type="button" class="btn-outline" id="btn-import-backup">📥 Importa Backup (.json)</button>
           <button type="button" class="btn-outline" id="btn-export-csv">📊 Esporta Storico (.csv)</button>
-          <a href="spese.html" download="spese.html" class="btn-outline-primary" id="btn-download-singlefile">📱 Scarica spese.html</a>
+          <button type="button" class="btn-outline-primary" id="btn-download-singlefile">📱 Scarica App Offline (spese.html)</button>
           <input type="file" id="import-backup-input" accept=".json,application/json" style="display: none;">
         </div>
       </section>
-
-      <!-- Pulsante flottante per inserimento rapido spesa -->
-      <button
-        type="button"
-        id="fab-quick-expense"
-        class="fab-quick-expense"
-        title="Aggiungi una spesa subito"
-        aria-label="Aggiungi spesa rapida"
-      >
-        + Spesa
-      </button>
     </main>
 
     <!-- ===================================================================== -->
@@ -321,12 +334,34 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label for="amount">Importo pagato (€)</label>
+              <label for="amount" id="expense-amount-label">Importo pagato (€)</label>
               <div class="amount-input-row">
                 <div class="amount-input-wrap">
                   <input type="text" id="amount" inputmode="decimal" placeholder="0.00 (es. 12.50+3.20)" required autocomplete="off">
                   <span id="amount-eval-preview" class="amount-eval-preview" aria-live="polite" style="display: none;"></span>
                 </div>
+                <select id="expense-currency" class="currency-select" aria-label="Valuta importo">
+                  <option value="EUR" selected>EUR (€)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="CHF">CHF</option>
+                  <option value="JPY">JPY (¥)</option>
+                  <option value="CAD">CAD ($)</option>
+                  <option value="AUD">AUD ($)</option>
+                  <option value="SEK">SEK</option>
+                  <option value="NOK">NOK</option>
+                  <option value="DKK">DKK</option>
+                  <option value="PLN">PLN</option>
+                  <option value="CZK">CZK</option>
+                  <option value="HUF">HUF</option>
+                  <option value="RON">RON</option>
+                  <option value="TRY">TRY (₺)</option>
+                  <option value="BRL">BRL (R$)</option>
+                  <option value="MXN">MXN ($)</option>
+                  <option value="CNY">CNY (¥)</option>
+                  <option value="INR">INR (₹)</option>
+                  <option value="AED">AED</option>
+                </select>
                 <button type="button" id="toggle-amount-calc-btn" class="btn-calc-toggle" aria-expanded="false" aria-controls="amount-calc-widget" title="Apri calcolatrice rapida" aria-label="Apri calcolatrice rapida">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="4" y="2" width="16" height="20" rx="2"></rect>
@@ -342,6 +377,18 @@
                   </svg>
                 </button>
               </div>
+              <div id="fx-conversion-box" class="fx-conversion-box" style="display: none;" aria-live="polite">
+                <div class="fx-conversion-top">
+                  <div class="fx-rate-row">
+                    <span id="fx-rate-prefix" class="fx-rate-prefix">1 USD =</span>
+                    <input type="number" id="fx-rate-input" class="fx-rate-input" step="0.0001" min="0.0001" inputmode="decimal" aria-label="Tasso di cambio verso Euro">
+                    <span class="fx-rate-suffix">EUR</span>
+                    <button type="button" id="fx-refresh-btn" class="fx-refresh-btn" title="Aggiorna tassi di cambio" aria-label="Aggiorna tassi di cambio">↻</button>
+                  </div>
+                  <div id="fx-converted-preview" class="fx-converted-badge">= € 0.00</div>
+                </div>
+                <div id="fx-rate-meta" class="fx-rate-meta"></div>
+              </div>
               <div id="amount-calc-widget" class="calc-widget" style="display: none;" role="region" aria-label="Calcolatrice rapida importo"></div>
             </div>
 
@@ -354,6 +401,18 @@
                 <option value="Casa">🏠 Casa</option>
                 <option value="Altro">✨ Altro</option>
               </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="expense-tags-input">🏷️ Tag personalizzati (opzionale)</label>
+            <div class="expense-tags-picker">
+              <div id="expense-tags-selected" class="expense-tags-selected" style="display: none;"></div>
+              <div class="expense-tags-input-row">
+                <input type="text" id="expense-tags-input" placeholder="Es. #lavoro, #casa, #emergenza..." autocomplete="off">
+                <button type="button" id="expense-tags-add-btn" class="btn-outline btn-sm-export">+ Tag</button>
+              </div>
+              <div id="expense-tags-suggestions" class="expense-tags-suggestions" aria-label="Tag rapidi suggeriti"></div>
             </div>
           </div>
 
@@ -386,142 +445,227 @@
     </main>
 
     <!-- ===================================================================== -->
-    <!-- SCHEDA 3: PROMEMORIA E SCADENZE                                       -->
+    <!-- SCHEDA 3: PROMEMORIA, SCADENZE & ARCHIVIO                             -->
     <!-- ===================================================================== -->
     <main id="tab-reminders-view" class="tab-view">
-      <section class="summary-cards">
-        <div class="card card-total">
-          <span class="label">Attivi da completare</span>
-          <span class="amount" id="reminders-active-count">0</span>
-        </div>
-        <div class="card card-urgent">
-          <span class="label">Scaduti o Oggi</span>
-          <span class="amount" id="reminders-urgent-count">0</span>
+      <!-- Selettore vista: Attive vs Archivio -->
+      <section class="form-section" style="padding: 12px;">
+        <div class="report-mode-toggle">
+          <button type="button" class="btn-mode active" id="btn-reminders-mode-active">⏰ Scadenze Attive</button>
+          <button type="button" class="btn-mode" id="btn-reminders-mode-archive">🗄️ Archivio Scadenze (<span id="reminders-archive-badge">0</span>)</button>
         </div>
       </section>
 
-      <section class="form-section">
-        <div class="form-header-row">
-          <h2 id="reminder-form-title">Nuovo Promemoria / Scadenza</h2>
-          <button type="button" id="reminder-cancel-edit-btn" class="btn-ghost" style="display: none;">Annulla modifica</button>
-        </div>
+      <div id="reminders-active-panel" class="tab-subpanel">
+        <section class="summary-cards">
+          <div class="card card-total">
+            <span class="label">Attivi da completare</span>
+            <span class="amount" id="reminders-active-count">0</span>
+          </div>
+          <div class="card card-urgent">
+            <span class="label">Scaduti o Oggi</span>
+            <span class="amount" id="reminders-urgent-count">0</span>
+          </div>
+        </section>
 
-        <form id="reminder-form">
-          <input type="hidden" id="reminder-edit-id" value="">
+        <!-- Notifiche Web sul dispositivo -->
+        <section id="notifications-panel" class="form-section notifications-card" aria-label="Notifiche scadenze sul dispositivo">
+          <div class="notifications-card-row">
+            <div class="notifications-info">
+              <strong class="notifications-title">🔔 Notifiche Scadenze sul Dispositivo</strong>
+              <p id="notifications-status-text" class="section-hint">Attiva le notifiche per ricevere un avviso il giorno della scadenza o all'ora programmata.</p>
+            </div>
+            <div class="notifications-actions">
+              <button type="button" id="btn-enable-notifications" class="btn-notif-enable">Attiva Notifiche</button>
+              <button type="button" id="btn-toggle-notifications" class="btn-notif-toggle" style="display: none;">Attive</button>
+              <button type="button" id="btn-test-notification" class="btn-outline btn-sm-export" style="display: none;">📣 Test</button>
+            </div>
+          </div>
+        </section>
 
-          <div class="form-group">
-            <label for="reminder-title">Titolo promemoria o scadenza</label>
+        <section class="form-section">
+          <div class="form-header-row">
+            <h2 id="reminder-form-title">Nuovo Promemoria / Scadenza</h2>
+            <button type="button" id="reminder-cancel-edit-btn" class="btn-ghost" style="display: none;">Annulla modifica</button>
+          </div>
+
+          <form id="reminder-form">
+            <input type="hidden" id="reminder-edit-id" value="">
+
+            <div class="form-group">
+              <label for="reminder-title">Titolo promemoria o scadenza</label>
+              <input
+                type="text"
+                id="reminder-title"
+                placeholder="Es. Bolletta luce, Assicurazione auto, Controllo caldaia..."
+                required
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reminder-type">Tipo</label>
+                <select id="reminder-type">
+                  <option value="Scadenza">📅 Scadenza</option>
+                  <option value="Promemoria">⏰ Promemoria</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="reminder-category">Categoria</label>
+                <select id="reminder-category">
+                  <option value="Casa">🏠 Casa / Utenze</option>
+                  <option value="Trasporti">🚗 Trasporti / Auto</option>
+                  <option value="Alimentari">🛒 Alimentari</option>
+                  <option value="Svago">🍿 Svago</option>
+                  <option value="Altro">✨ Altro / Personale</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reminder-date">Data scadenza (opzionale)</label>
+                <input type="date" id="reminder-date">
+              </div>
+
+              <div class="form-group">
+                <label for="reminder-time">Ora (opzionale)</label>
+                <input type="time" id="reminder-time">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reminder-priority">Priorità</label>
+                <select id="reminder-priority">
+                  <option value="Normale">Normale</option>
+                  <option value="Alta">Alta</option>
+                  <option value="Bassa">Bassa</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="reminder-amount">Importo previsto € (opzionale)</label>
+                <input type="number" id="reminder-amount" step="0.01" min="0" placeholder="0.00">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reminder-recurrence">Ricorrenza</label>
+                <select id="reminder-recurrence">
+                  <option value="Nessuna">Nessuna (una tantum)</option>
+                  <option value="Mensile">Mensile (ogni mese)</option>
+                  <option value="Bimensile">Bimensile (ogni 2 mesi)</option>
+                  <option value="Trimestrale">Trimestrale (ogni 3 mesi)</option>
+                  <option value="Quadrimestrale">Quadrimestrale (ogni 4 mesi)</option>
+                  <option value="Semestrale">Semestrale (ogni 6 mesi)</option>
+                  <option value="Annuale">Annuale (ogni anno)</option>
+                  <option value="Biennale">Biennale (ogni 2 anni)</option>
+                  <option value="Triennale">Triennale (ogni 3 anni)</option>
+                  <option value="Quadriennale">Quadriennale (ogni 4 anni)</option>
+                  <option value="Quinquennale">Quinquennale (ogni 5 anni)</option>
+                  <option value="Sessennale">Sessennale (ogni 6 anni)</option>
+                  <option value="Decennale">Decennale (ogni 10 anni)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="reminder-note">Dettaglio breve (opzionale)</label>
+                <input type="text" id="reminder-note" placeholder="Es. Addebito SEPA, sportello...">
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="reminder-submit-btn">
+              Salva Promemoria / Scadenza
+            </button>
+          </form>
+        </section>
+
+        <section class="list-section">
+          <div class="list-header">
+            <h2>Elenco Scadenze &amp; Promemoria</h2>
+            <div class="list-controls">
+              <select id="reminder-filter-status" class="filter-select" title="Filtra per stato">
+                <option value="PENDING">Da completare</option>
+                <option value="URGENT">Scaduti / Imminenti</option>
+                <option value="ALL">Tutti</option>
+              </select>
+              <select id="reminder-filter-type" class="filter-select" title="Filtra per tipo">
+                <option value="ALL">Tutti i tipi</option>
+                <option value="Scadenza">Solo Scadenze</option>
+                <option value="Promemoria">Solo Promemoria</option>
+              </select>
+            </div>
+          </div>
+
+          <ul id="reminders-list" class="reminders-list"></ul>
+
+          <div id="reminders-empty-state" class="empty-state">
+            <p id="reminders-empty-text">Nessun promemoria o scadenza attiva. Aggiungine una sopra!</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sotto-pannello: ARCHIVIO SCADENZE -->
+      <div id="reminders-archive-panel" class="tab-subpanel" style="display: none;">
+        <section class="summary-cards">
+          <div class="card card-total">
+            <span class="label">Scadenze in Archivio</span>
+            <span class="amount" id="archive-total-count">0</span>
+          </div>
+          <div class="card card-count">
+            <span class="label">Totale Importi Archiviati</span>
+            <span class="amount" id="archive-total-amount">€ 0.00</span>
+          </div>
+        </section>
+
+        <section class="list-section">
+          <div class="list-header">
+            <div>
+              <h2>Archivio Storico Scadenze</h2>
+              <p class="section-hint">Le scadenze completate o archiviate vengono conservate qui.</p>
+            </div>
+            <div class="list-controls">
+              <button type="button" class="btn-outline btn-sm-export" id="btn-export-archive-csv" title="Esporta archivio scadenze in CSV">📥 Esporta (.csv)</button>
+              <button type="button" class="btn-secondary" id="clear-archive-reminders-btn" style="display: none;">Svuota archivio</button>
+            </div>
+          </div>
+
+          <div class="archive-filters-row">
             <input
-              type="text"
-              id="reminder-title"
-              placeholder="Es. Bolletta luce, Assicurazione auto, Controllo caldaia..."
-              required
+              type="search"
+              id="archive-search-input"
+              class="filter-input"
+              placeholder="Cerca nell'archivio scadenze..."
               autocomplete="off"
             >
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="reminder-type">Tipo</label>
-              <select id="reminder-type">
-                <option value="Scadenza">📅 Scadenza</option>
-                <option value="Promemoria">⏰ Promemoria</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="reminder-category">Categoria</label>
-              <select id="reminder-category">
-                <option value="Casa">🏠 Casa / Utenze</option>
-                <option value="Trasporti">🚗 Trasporti / Auto</option>
-                <option value="Alimentari">🛒 Alimentari</option>
-                <option value="Svago">🍿 Svago</option>
-                <option value="Altro">✨ Altro / Personale</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="reminder-date">Data scadenza (opzionale)</label>
-              <input type="date" id="reminder-date">
-            </div>
-
-            <div class="form-group">
-              <label for="reminder-time">Ora (opzionale)</label>
-              <input type="time" id="reminder-time">
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="reminder-priority">Priorità</label>
-              <select id="reminder-priority">
-                <option value="Normale">Normale</option>
-                <option value="Alta">Alta</option>
-                <option value="Bassa">Bassa</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="reminder-amount">Importo previsto € (opzionale)</label>
-              <input type="number" id="reminder-amount" step="0.01" min="0" placeholder="0.00">
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="reminder-recurrence">Ricorrenza</label>
-              <select id="reminder-recurrence">
-                <option value="Nessuna">Nessuna (una tantum)</option>
-                <option value="Mensile">Mensile</option>
-                <option value="Annuale">Annuale</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="reminder-note">Dettaglio breve (opzionale)</label>
-              <input type="text" id="reminder-note" placeholder="Es. Addebito SEPA, sportello...">
-            </div>
-          </div>
-
-          <button type="submit" class="btn-primary" id="reminder-submit-btn">
-            Salva Promemoria / Scadenza
-          </button>
-        </form>
-      </section>
-
-      <section class="list-section">
-        <div class="list-header">
-          <h2>Elenco Scadenze &amp; Promemoria</h2>
-          <div class="list-controls">
-            <select id="reminder-filter-status" class="filter-select" title="Filtra per stato">
-              <option value="PENDING">Da completare</option>
-              <option value="URGENT">Scaduti / Imminenti</option>
-              <option value="ALL">Tutti</option>
-              <option value="COMPLETED">Completati</option>
+            <select id="archive-filter-category" class="filter-select" title="Filtra archivio per categoria">
+              <option value="ALL">Tutte le categorie</option>
+              <option value="Casa">🏠 Casa / Utenze</option>
+              <option value="Trasporti">🚗 Trasporti / Auto</option>
+              <option value="Alimentari">🛒 Alimentari</option>
+              <option value="Svago">🍿 Svago</option>
+              <option value="Altro">✨ Altro / Personale</option>
             </select>
-            <select id="reminder-filter-type" class="filter-select" title="Filtra per tipo">
-              <option value="ALL">Tutti i tipi</option>
-              <option value="Scadenza">Solo Scadenze</option>
-              <option value="Promemoria">Solo Promemoria</option>
+            <select id="archive-filter-year" class="filter-select" title="Filtra archivio per anno">
+              <option value="ALL">Tutti gli anni</option>
             </select>
-            <button id="clear-completed-reminders-btn" class="btn-secondary" type="button" style="display: none;">
-              Elimina completati
-            </button>
           </div>
-        </div>
 
-        <ul id="reminders-list" class="reminders-list"></ul>
+          <ul id="reminders-archive-list" class="reminders-list"></ul>
 
-        <div id="reminders-empty-state" class="empty-state">
-          <p id="reminders-empty-text">Nessun promemoria o scadenza registrata. Aggiungine una sopra!</p>
-        </div>
-      </section>
+          <div id="reminders-archive-empty" class="empty-state">
+            <p id="reminders-archive-empty-text">L'archivio scadenze è vuoto. Quando completi o archivi una scadenza, verrà salvata qui.</p>
+          </div>
+        </section>
+      </div>
     </main>
 
     <!-- ===================================================================== -->
-    <!-- SCHEDA 4: NOTE E APPUNTI                                              -->
+    <!-- SCHEDA 4: NOTE E APPUNTI (TESTO, ELENCHI, AUDIO, DISEGNO, IMMAGINE)   -->
     <!-- ===================================================================== -->
     <main id="tab-notes-view" class="tab-view">
       <section class="form-section">
@@ -539,7 +683,7 @@
               <input
                 type="text"
                 id="note-title"
-                placeholder="Es. Lista documenti, Budget vacanze, Numeri utili..."
+                placeholder="Es. Lista documenti, Budget vacanze, Appunto vocale..."
                 required
                 autocomplete="off"
               >
@@ -558,15 +702,8 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="note-content">Testo della nota</label>
-            <textarea
-              id="note-content"
-              rows="4"
-              placeholder="Scrivi qui i tuoi appunti, dettagli o elenchi..."
-              required
-            ></textarea>
-          </div>
+          <!-- Compositore Multimediale Nota -->
+          <div id="note-composer-mount"></div>
 
           <label class="checkbox-inline" for="note-pinned">
             <input type="checkbox" id="note-pinned">
@@ -624,9 +761,14 @@
         <!-- Selettore del Mese -->
         <div id="section-select-month" class="form-group" style="margin-top: 14px; margin-bottom: 0;">
           <label for="report-month-select">Seleziona il Mese da consultare:</label>
-          <select id="report-month-select">
-            <!-- Popolato dinamicamente da JavaScript -->
-          </select>
+          <div class="report-month-action-row">
+            <select id="report-month-select">
+              <!-- Popolato dinamicamente da JavaScript -->
+            </select>
+            <button type="button" class="btn-outline-primary" id="btn-export-monthly-pdf" title="Genera e scarica il report PDF mensile con spese, scadenze completate e obiettivi">
+              📄 Scarica Report PDF Mensile
+            </button>
+          </div>
         </div>
 
         <!-- Selettore dell'Anno -->
@@ -635,6 +777,18 @@
           <select id="report-year-select">
             <!-- Popolato dinamicamente da JavaScript -->
           </select>
+        </div>
+
+        <!-- Filtro per Tag nello Storico -->
+        <div class="form-group report-tag-filter-group" style="margin-top: 14px; margin-bottom: 0;">
+          <label for="report-filter-tag">🏷️ Filtra Storico per Tag:</label>
+          <div class="report-tag-filter-row">
+            <select id="report-filter-tag">
+              <option value="ALL">Tutti i tag</option>
+            </select>
+            <button type="button" id="btn-clear-report-tag-filter" class="btn-ghost" style="display: none;">Mostra tutti</button>
+          </div>
+          <div id="report-tag-chips" class="expense-tags-suggestions" aria-label="Filtra rapidamente per tag"></div>
         </div>
       </section>
 
@@ -680,6 +834,42 @@
         </div>
       </section>
 
+      <!-- Analisi Trend & Suggerimenti Personalizzati di Risparmio -->
+      <section class="list-section trend-advisor-section" id="reports-trend-advisor-section">
+        <div class="list-header">
+          <div>
+            <h2 id="trend-advisor-title">💡 Analisi Trend &amp; Consigli di Risparmio</h2>
+            <p class="section-hint" id="trend-advisor-subtitle">Suggerimenti personalizzati per ridurre i costi mensili in base ai trend osservati</p>
+          </div>
+          <button type="button" class="btn-outline-primary btn-sm-export" id="btn-apply-total-saving-cut" style="display: none;">
+            🎯 Simula taglio totale
+          </button>
+        </div>
+
+        <div id="trend-advisor-summary" class="trend-advisor-summary" style="display: none;">
+          <div class="trend-kpi-box">
+            <span class="trend-kpi-label">Risparmio Potenziale</span>
+            <strong class="trend-kpi-value is-positive" id="trend-potential-saving">€ 0.00/mese</strong>
+          </div>
+          <div class="trend-kpi-box">
+            <span class="trend-kpi-label">Andamento vs Storico</span>
+            <strong class="trend-kpi-value" id="trend-overall-delta">Stabile</strong>
+          </div>
+          <div class="trend-kpi-box">
+            <span class="trend-kpi-label">Focus Principale</span>
+            <strong class="trend-kpi-value" id="trend-top-focus">—</strong>
+          </div>
+        </div>
+
+        <div id="trend-category-pills" class="trend-category-pills" aria-label="Trend per categoria"></div>
+
+        <ul id="trend-suggestions-list" class="trend-suggestions-list"></ul>
+
+        <div id="trend-advisor-empty" class="empty-state">
+          <p id="trend-advisor-empty-text">Registra qualche spesa nello storico per ricevere analisi sui trend e consigli personalizzati di risparmio.</p>
+        </div>
+      </section>
+
       <!-- Elenco Dettagliato Spese del Periodo -->
       <section class="list-section">
         <div class="list-header">
@@ -697,17 +887,183 @@
         </div>
       </section>
     </main>
+
+    <!-- ===================================================================== -->
+    <!-- SCHEDA 6: CALCOLATORE RISPARMI & PROIEZIONE                           -->
+    <!-- ===================================================================== -->
+    <main id="tab-savings-view" class="tab-view">
+      <section class="summary-cards">
+        <div class="card card-total">
+          <span class="label">Spese Mese Corrente</span>
+          <span class="amount" id="savings-current-month-spend">€ 0.00</span>
+          <span class="section-hint" id="savings-month-pace-note">Stima fine mese: € 0.00</span>
+        </div>
+        <div class="card card-count">
+          <span class="label">Risparmio Mensile Stimato</span>
+          <span class="amount" id="savings-monthly-margin">€ 0.00</span>
+          <span class="section-hint" id="savings-margin-note">Imposta budget/entrate sotto</span>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-header-row">
+          <div>
+            <h2>🎯 Calcolatore Risparmi</h2>
+            <p class="section-hint">Definisci il tuo obiettivo e calcola la proiezione in base alle spese del mese corrente.</p>
+          </div>
+        </div>
+
+        <form id="savings-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="savings-goal-name">Nome obiettivo (opzionale)</label>
+              <input type="text" id="savings-goal-name" placeholder="Es. Fondo emergenze, Vacanza, Auto..." autocomplete="off">
+            </div>
+
+            <div class="form-group">
+              <label for="savings-target-amount">Obiettivo di risparmio (€)</label>
+              <input type="number" id="savings-target-amount" step="0.01" min="0" placeholder="Es. 3000.00" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="savings-current-saved">Già risparmiato (€)</label>
+              <input type="number" id="savings-current-saved" step="0.01" min="0" placeholder="0.00">
+            </div>
+
+            <div class="form-group">
+              <label for="savings-monthly-income">Entrate / Budget mensile (€)</label>
+              <input type="number" id="savings-monthly-income" step="0.01" min="0" placeholder="Es. 1800.00" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="savings-expense-cut">Riduzione spese simulata (€/mese)</label>
+              <input type="number" id="savings-expense-cut" step="0.01" min="0" placeholder="0.00 (opzionale)">
+            </div>
+
+            <div class="form-group">
+              <label>Base calcolo spese mensili</label>
+              <div class="report-mode-toggle">
+                <button type="button" class="btn-mode active" id="btn-savings-basis-actual">📌 Spese attuali</button>
+                <button type="button" class="btn-mode" id="btn-savings-basis-pace">📈 Ritmo fine mese</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="savings-actions-row">
+            <button type="submit" class="btn-primary" id="btn-save-savings" style="margin-top: 0;">Salva Piano di Risparmio</button>
+            <button type="button" class="btn-secondary" id="btn-reset-savings">Azzera</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="list-section">
+        <div class="list-header">
+          <div>
+            <h2 id="savings-goal-heading">Avanzamento &amp; Proiezione</h2>
+            <p class="section-hint" id="savings-projection-subtitle">Proiezione basata sulle spese del mese corrente</p>
+          </div>
+          <span class="savings-pct-badge" id="savings-progress-pct">0%</span>
+        </div>
+
+        <div class="savings-progress-track" aria-label="Avanzamento obiettivo di risparmio">
+          <div class="savings-progress-fill" id="savings-progress-fill" style="width: 0%;"></div>
+        </div>
+        <div class="savings-progress-detail" id="savings-progress-detail">
+          Inserisci l'obiettivo e le entrate mensili per calcolare il percorso.
+        </div>
+
+        <div id="savings-forecast-banner" class="savings-forecast-box" style="display: none;"></div>
+
+        <ul id="savings-projection-list" class="savings-timeline-list"></ul>
+
+        <div id="savings-empty-state" class="empty-state">
+          <p>Compila il modulo sopra per visualizzare la proiezione mese per mese.</p>
+        </div>
+      </section>
+
+      <!-- Suggerimenti di riduzione costi dai trend dello storico -->
+      <section class="list-section" id="savings-advisor-bridge-section" style="display: none;">
+        <div class="list-header">
+          <div>
+            <h2>💡 Opportunità di Riduzione Costi</h2>
+            <p class="section-hint" id="savings-advisor-bridge-subtitle">Basate sull'analisi delle tue categorie di spesa</p>
+          </div>
+          <button type="button" class="btn-link" data-nav-target="reports">Analisi completa →</button>
+        </div>
+        <ul id="savings-advisor-bridge-list" class="trend-suggestions-list"></ul>
+      </section>
+    </main>
   </div>
 
-  <!-- Overlay inserimento spesa rapida dall'Indice -->
-  <div id="quick-expense-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quick-expense-modal-title" style="display: none;">
+  <!-- Pulsante flottante "+" sul lato destro per inserimento rapido universale -->
+  <button
+    type="button"
+    id="fab-quick-add"
+    class="fab-quick-add"
+    title="Inserimento rapido (Lista, Spese, Scadenze, Note)"
+    aria-label="Inserimento rapido"
+  >
+    <span aria-hidden="true">+</span>
+  </button>
+
+  <!-- Overlay Inserimento Rapido Universale (Lista, Spese, Scadenze, Note) -->
+  <div id="quick-entry-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quick-entry-modal-title" style="display: none;">
     <div class="modal-box modal-box-wide">
       <div class="modal-header-row">
-        <h2 id="quick-expense-modal-title">Nuova Spesa Rapida</h2>
-        <button type="button" id="quick-expense-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+        <h2 id="quick-entry-modal-title">Inserimento Rapido</h2>
+        <button type="button" id="quick-entry-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
       </div>
 
-      <form id="quick-expense-form">
+      <!-- Selettore tipo elemento -->
+      <div class="qe-tabs" role="tablist" aria-label="Tipo di inserimento rapido">
+        <button type="button" class="qe-tab-btn" role="tab" data-qe-tab="shopping" aria-selected="false">🛒 Lista</button>
+        <button type="button" class="qe-tab-btn active" role="tab" data-qe-tab="expense" aria-selected="true">💰 Spesa</button>
+        <button type="button" class="qe-tab-btn" role="tab" data-qe-tab="reminder" aria-selected="false">⏰ Scadenza</button>
+        <button type="button" class="qe-tab-btn" role="tab" data-qe-tab="note" aria-selected="false">📝 Nota</button>
+      </div>
+
+      <!-- Pannello 1: Lista della Spesa Rapida -->
+      <form id="qe-shopping-form" class="qe-panel" style="display: none;">
+        <div class="form-group">
+          <label for="qe-shopping-name">Articolo da comprare</label>
+          <input type="text" id="qe-shopping-name" placeholder="Es. Pane, Latte, Detersivo..." required autocomplete="off">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qe-shopping-qty">Quantità (opzionale)</label>
+            <input type="text" id="qe-shopping-qty" placeholder="Es. 1kg, 2 pezzi...">
+          </div>
+          <div class="form-group">
+            <label for="qe-shopping-cat">Categoria</label>
+            <select id="qe-shopping-cat">
+              <option value="Alimentari">🛒 Alimentari</option>
+              <option value="Casa">🏠 Casa</option>
+              <option value="Svago">🍿 Svago</option>
+              <option value="Trasporti">🚗 Trasporti</option>
+              <option value="Altro">✨ Altro</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top: 8px;">
+          <button type="button" class="btn-modal-cancel qe-cancel-btn">Annulla</button>
+          <button type="submit" class="btn-modal-save">Aggiungi alla Lista</button>
+        </div>
+      </form>
+
+      <!-- Pannello 2: Spesa Rapida -->
+      <form id="quick-expense-form" class="qe-panel">
+        <div class="qe-voice-bar" id="qe-voice-bar">
+          <button type="button" id="qe-voice-btn" class="btn-voice-dictate" aria-pressed="false">
+            <span class="voice-mic-icon" aria-hidden="true">🎤</span>
+            <span id="qe-voice-btn-label">Detta spesa (es. "Caffè 1 euro e 50")</span>
+          </button>
+          <div id="qe-voice-status" class="qe-voice-status" style="display: none;" aria-live="polite"></div>
+        </div>
+
         <div class="form-group">
           <label for="quick-expense-frequent">⚡ Acquisto frequente (opzionale)</label>
           <select id="quick-expense-frequent">
@@ -722,12 +1078,34 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="quick-expense-amount">Importo (€)</label>
+            <label for="quick-expense-amount" id="quick-amount-label">Importo (€)</label>
             <div class="amount-input-row">
               <div class="amount-input-wrap">
                 <input type="text" id="quick-expense-amount" inputmode="decimal" placeholder="0.00 (es. 12.50+3.20)" required autocomplete="off">
                 <span id="quick-amount-eval-preview" class="amount-eval-preview" aria-live="polite" style="display: none;"></span>
               </div>
+              <select id="quick-expense-currency" class="currency-select" aria-label="Valuta importo">
+                <option value="EUR" selected>EUR (€)</option>
+                <option value="USD">USD ($)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="CHF">CHF</option>
+                <option value="JPY">JPY (¥)</option>
+                <option value="CAD">CAD ($)</option>
+                <option value="AUD">AUD ($)</option>
+                <option value="SEK">SEK</option>
+                <option value="NOK">NOK</option>
+                <option value="DKK">DKK</option>
+                <option value="PLN">PLN</option>
+                <option value="CZK">CZK</option>
+                <option value="HUF">HUF</option>
+                <option value="RON">RON</option>
+                <option value="TRY">TRY (₺)</option>
+                <option value="BRL">BRL (R$)</option>
+                <option value="MXN">MXN ($)</option>
+                <option value="CNY">CNY (¥)</option>
+                <option value="INR">INR (₹)</option>
+                <option value="AED">AED</option>
+              </select>
               <button type="button" id="toggle-quick-amount-calc-btn" class="btn-calc-toggle" aria-expanded="false" aria-controls="quick-amount-calc-widget" title="Apri calcolatrice rapida" aria-label="Apri calcolatrice rapida">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="4" y="2" width="16" height="20" rx="2"></rect>
@@ -742,6 +1120,18 @@
                   <line x1="12" y1="18" x2="16" y2="18"></line>
                 </svg>
               </button>
+            </div>
+            <div id="quick-fx-conversion-box" class="fx-conversion-box" style="display: none;" aria-live="polite">
+              <div class="fx-conversion-top">
+                <div class="fx-rate-row">
+                  <span id="quick-fx-rate-prefix" class="fx-rate-prefix">1 USD =</span>
+                  <input type="number" id="quick-fx-rate-input" class="fx-rate-input" step="0.0001" min="0.0001" inputmode="decimal" aria-label="Tasso di cambio verso Euro">
+                  <span class="fx-rate-suffix">EUR</span>
+                  <button type="button" id="quick-fx-refresh-btn" class="fx-refresh-btn" title="Aggiorna tassi di cambio" aria-label="Aggiorna tassi di cambio">↻</button>
+                </div>
+                <div id="quick-fx-converted-preview" class="fx-converted-badge">= € 0.00</div>
+              </div>
+              <div id="quick-fx-rate-meta" class="fx-rate-meta"></div>
             </div>
             <div id="quick-amount-calc-widget" class="calc-widget" style="display: none;" role="region" aria-label="Calcolatrice rapida importo"></div>
           </div>
@@ -773,11 +1163,202 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label for="quick-expense-tags-input">🏷️ Tag personalizzati (opzionale)</label>
+          <div class="expense-tags-picker">
+            <div id="quick-expense-tags-selected" class="expense-tags-selected" style="display: none;"></div>
+            <div class="expense-tags-input-row">
+              <input type="text" id="quick-expense-tags-input" placeholder="Es. #lavoro, #casa, #emergenza..." autocomplete="off">
+              <button type="button" id="quick-expense-tags-add-btn" class="btn-outline btn-sm-export">+ Tag</button>
+            </div>
+            <div id="quick-expense-tags-suggestions" class="expense-tags-suggestions" aria-label="Tag rapidi suggeriti"></div>
+          </div>
+        </div>
+
         <div class="modal-actions" style="margin-top: 8px;">
-          <button type="button" id="quick-expense-cancel-btn" class="btn-modal-cancel">Annulla</button>
+          <button type="button" class="btn-modal-cancel qe-cancel-btn">Annulla</button>
           <button type="submit" class="btn-modal-save">Salva Spesa</button>
         </div>
       </form>
+
+      <!-- Pannello 3: Scadenza / Promemoria Rapido -->
+      <form id="qe-reminder-form" class="qe-panel" style="display: none;">
+        <div class="form-group">
+          <label for="qe-reminder-title">Titolo scadenza o promemoria</label>
+          <input type="text" id="qe-reminder-title" placeholder="Es. Bolletta luce, Assicurazione, Visita..." required autocomplete="off">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qe-reminder-type">Tipo</label>
+            <select id="qe-reminder-type">
+              <option value="Scadenza">📅 Scadenza</option>
+              <option value="Promemoria">⏰ Promemoria</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="qe-reminder-category">Categoria</label>
+            <select id="qe-reminder-category">
+              <option value="Casa">🏠 Casa / Utenze</option>
+              <option value="Trasporti">🚗 Trasporti / Auto</option>
+              <option value="Alimentari">🛒 Alimentari</option>
+              <option value="Svago">🍿 Svago</option>
+              <option value="Altro">✨ Altro / Personale</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qe-reminder-date">Data scadenza</label>
+            <input type="date" id="qe-reminder-date">
+          </div>
+          <div class="form-group">
+            <label for="qe-reminder-time">Ora (opzionale)</label>
+            <input type="time" id="qe-reminder-time">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qe-reminder-amount">Importo previsto €</label>
+            <input type="number" id="qe-reminder-amount" step="0.01" min="0" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label for="qe-reminder-recurrence">Ricorrenza</label>
+            <select id="qe-reminder-recurrence">
+              <option value="Nessuna">Nessuna (una tantum)</option>
+              <option value="Mensile">Mensile (ogni mese)</option>
+              <option value="Bimensile">Bimensile (ogni 2 mesi)</option>
+              <option value="Trimestrale">Trimestrale (ogni 3 mesi)</option>
+              <option value="Quadrimestrale">Quadrimestrale (ogni 4 mesi)</option>
+              <option value="Semestrale">Semestrale (ogni 6 mesi)</option>
+              <option value="Annuale">Annuale (ogni anno)</option>
+              <option value="Biennale">Biennale (ogni 2 anni)</option>
+              <option value="Triennale">Triennale (ogni 3 anni)</option>
+              <option value="Quadriennale">Quadriennale (ogni 4 anni)</option>
+              <option value="Quinquennale">Quinquennale (ogni 5 anni)</option>
+              <option value="Sessennale">Sessennale (ogni 6 anni)</option>
+              <option value="Decennale">Decennale (ogni 10 anni)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qe-reminder-priority">Priorità</label>
+            <select id="qe-reminder-priority">
+              <option value="Normale">Normale</option>
+              <option value="Alta">Alta</option>
+              <option value="Bassa">Bassa</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="qe-reminder-note">Dettaglio breve (opzionale)</label>
+            <input type="text" id="qe-reminder-note" placeholder="Es. Addebito SEPA...">
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top: 8px;">
+          <button type="button" class="btn-modal-cancel qe-cancel-btn">Annulla</button>
+          <button type="submit" class="btn-modal-save">Salva Scadenza</button>
+        </div>
+      </form>
+
+      <!-- Pannello 4: Nota Rapida (Testo, Elenco, Audio, Disegno, Immagine) -->
+      <form id="qe-note-form" class="qe-panel" style="display: none;">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qe-note-title">Titolo nota</label>
+            <input type="text" id="qe-note-title" placeholder="Es. Appunto veloce, Lista cose, Schizzo..." required autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="qe-note-category">Cartella</label>
+            <select id="qe-note-category">
+              <option value="Generale">Generale</option>
+              <option value="Spese e Budget">Spese e Budget</option>
+              <option value="Casa">Casa</option>
+              <option value="Lavoro">Lavoro</option>
+              <option value="Personale">Personale</option>
+              <option value="Idee">Idee</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="qe-note-composer-mount"></div>
+
+        <label class="checkbox-inline" for="qe-note-pinned">
+          <input type="checkbox" id="qe-note-pinned">
+          <span>📌 Fissa nell'Indice Generale</span>
+        </label>
+
+        <div class="modal-actions" style="margin-top: 8px;">
+          <button type="button" class="btn-modal-cancel qe-cancel-btn">Annulla</button>
+          <button type="submit" class="btn-modal-save">Salva Nota</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale Scarica / Installa App -->
+  <div id="app-download-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="app-download-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="app-download-title">Scarica &amp; Installa l'App</h2>
+        <button type="button" id="app-download-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+
+      <p class="section-hint" style="font-size: 0.9rem; color: #374151; line-height: 1.5;">
+        Puoi installare <strong>Gestore Spese &amp; Agenda</strong> come app sul tuo telefono o computer, oppure scaricare il file unico offline <code>spese.html</code>.
+      </p>
+
+      <div id="pwa-native-install-box" class="download-option-card" style="display: none;">
+        <div>
+          <strong>Installazione Rapida (App Web)</strong>
+          <p class="section-hint">Aggiunge l'icona alla schermata Home e funziona anche offline.</p>
+        </div>
+        <button type="button" id="btn-trigger-pwa-install" class="btn-primary" style="margin-top: 8px;">📲 Installa ora</button>
+      </div>
+
+      <div class="download-option-card">
+        <strong>📱 Scarica File Unico Offline (Android / PC)</strong>
+        <p class="section-hint" style="margin: 4px 0 10px;">Scarica tutta l'app in un solo file HTML da aprire localmente nel browser senza connessione.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <button type="button" id="btn-modal-download-singlefile" class="btn-primary" style="display: inline-flex; align-items: center; justify-content: center;">
+            ⬇️ Scarica spese.html
+          </button>
+          <a href="spese.html?download=1" target="_blank" rel="noopener noreferrer" id="btn-modal-download-newtab" class="btn-outline-primary" style="display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">
+            ↗️ Scarica in nuova scheda
+          </a>
+          <button type="button" id="btn-modal-copy-singlefile" class="btn-outline">
+            📋 Copia file HTML
+          </button>
+        </div>
+        <p class="section-hint" style="margin: 8px 0 0; font-size: 0.8rem; color: #4b5563;">
+          Se usi l'app dentro la finestra di anteprima di Google AI Studio e il download viene bloccato, apri prima l'app in una scheda normale del browser (tasto <strong>↗</strong> in alto nell'anteprima) oppure usa <strong>Scarica in nuova scheda</strong>.
+        </p>
+      </div>
+
+      <div class="download-guide-box">
+        <strong>Come aggiungere l'icona alla Home:</strong>
+        <ul>
+          <li><strong>iPhone / iPad (Safari):</strong> tocca il tasto <em>Condividi</em> e scegli <em>Aggiungi alla schermata Home</em>.</li>
+          <li><strong>Android (Chrome):</strong> tocca il menu <em>⋮</em> in alto a destra e seleziona <em>Installa app</em> o <em>Aggiungi a schermata Home</em>.</li>
+          <li><strong>Computer (Chrome / Edge):</strong> clicca l'icona <em>Installa</em> nella barra degli indirizzi in alto.</li>
+        </ul>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="app-download-done-btn" class="btn-modal-cancel">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox anteprima Immagini / Disegni delle Note -->
+  <div id="media-lightbox-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="media-lightbox-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="media-lightbox-title">Anteprima</h2>
+        <button type="button" id="media-lightbox-close" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="media-lightbox-img" src="" alt="Anteprima allegato nota">
+      </div>
     </div>
   </div>
 
@@ -795,7 +1376,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=5.0"></script>
-  <script src="app.js?v=5.0"></script>
+  <script src="reports-chart.bundle.js?v=16.0"></script>
+  <script src="app.js?v=16.0"></script>
 </body>
 </html>
