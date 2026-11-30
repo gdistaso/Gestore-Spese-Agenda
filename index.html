@@ -15,9 +15,20 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=17.0">
+  <link rel="stylesheet" href="style.css?v=18.0">
 </head>
 <body>
+  <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
+    <span>
+      Google Maps Platform quota reached. If you are the app owner, visit
+      <a
+        href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+        target="_blank"
+        rel="noopener noreferrer"
+      >maps developer site</a>
+      for instructions to update your account.
+    </span>
+  </div>
   <div class="container">
     <header class="app-header">
       <div class="header-main">
@@ -88,6 +99,31 @@
           >
         </div>
         <div id="index-search-results" class="index-search-results" style="display: none;"></div>
+      </section>
+
+      <!-- Meteo Attuale per pianificare spesa e commissioni -->
+      <section class="list-section index-weather-card" id="index-weather-card" aria-label="Meteo attuale">
+        <div class="weather-card-top">
+          <div class="weather-title-group">
+            <h2>🌦️ Meteo Attuale</h2>
+            <p class="section-hint" id="weather-location-subtitle">Utile per pianificare spesa e commissioni</p>
+          </div>
+          <form id="weather-city-form" class="weather-city-form">
+            <input
+              type="text"
+              id="weather-city-input"
+              placeholder="Città (es. Roma, Milano)"
+              autocomplete="off"
+              aria-label="Cerca città per il meteo"
+            >
+            <button type="submit" id="btn-weather-search" class="btn-outline btn-sm-export" title="Cerca meteo per città">Cerca</button>
+            <button type="button" id="btn-weather-gps" class="btn-outline btn-sm-export" title="Usa la tua posizione attuale" aria-label="Usa posizione attuale">📍</button>
+            <button type="button" id="btn-weather-refresh" class="btn-outline btn-sm-export" title="Aggiorna meteo" aria-label="Aggiorna meteo">↻</button>
+          </form>
+        </div>
+        <div id="weather-content-body" class="weather-content-body">
+          <div class="weather-loading-state">Caricamento meteo attuale...</div>
+        </div>
       </section>
 
       <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->
@@ -311,6 +347,23 @@
 
       <section class="form-section">
         <h2>Registra una Spesa</h2>
+
+        <div class="scan-entry-bar" id="scan-entry-bar">
+          <button type="button" id="btn-open-camera-scan" class="btn-scan-camera">
+            <span aria-hidden="true">📷</span>
+            <span>Scansiona Scontrino o Codice</span>
+          </button>
+          <button type="button" id="btn-upload-receipt-photo" class="btn-scan-upload">
+            <span aria-hidden="true">🖼️</span>
+            <span>Carica / Scatta Foto</span>
+          </button>
+          <input type="file" id="receipt-photo-input" accept="image/*" capture="environment" style="display: none;">
+        </div>
+
+        <div id="scan-result-status" class="scan-result-status" role="status" aria-live="polite" style="display: none;">
+          <span id="scan-result-status-text"></span>
+          <button type="button" id="btn-dismiss-scan-status" class="scan-status-close" aria-label="Chiudi stato scansione">✕</button>
+        </div>
 
         <div class="form-group quick-select-group">
           <label for="quick-select">⚡ Acquisto frequente (seleziona per compilare):</label>
@@ -1434,6 +1487,75 @@
     </div>
   </div>
 
+  <!-- Modale Scansione Scontrini e Codici a Barre con Fotocamera -->
+  <div id="scanner-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="scanner-modal-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="scanner-modal-title">📷 Scansiona Scontrino o Codice</h2>
+        <button type="button" id="scanner-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+
+      <div class="scanner-mode-tabs" role="tablist" aria-label="Modalità di scansione">
+        <button type="button" class="scanner-mode-tab active" data-scan-mode="receipt" role="tab" aria-selected="true">
+          🧾 Scontrino (totale &amp; negozio)
+        </button>
+        <button type="button" class="scanner-mode-tab" data-scan-mode="barcode" role="tab" aria-selected="false">
+          🏷️ Codice a Barre / QR
+        </button>
+      </div>
+
+      <div id="scanner-viewport" class="scanner-viewport">
+        <video id="scanner-video" autoplay playsinline muted></video>
+        <div id="scanner-reticle" class="scanner-reticle is-receipt" aria-hidden="true">
+          <div class="scanner-reticle-box"></div>
+          <div class="scanner-reticle-line"></div>
+        </div>
+        <div id="scanner-preview-wrap" class="scanner-preview-wrap" style="display: none;">
+          <img id="scanner-preview-img" src="" alt="Anteprima immagine acquisita">
+        </div>
+        <div id="scanner-camera-fallback" class="scanner-camera-fallback" style="display: none;">
+          <p id="scanner-camera-fallback-text">Fotocamera live non disponibile o bloccata dal browser.</p>
+          <button type="button" id="btn-scanner-fallback-upload" class="btn-primary" style="width: auto; margin-top: 8px; padding: 10px 16px;">
+            📸 Usa Fotocamera Dispositivo / Galleria
+          </button>
+        </div>
+      </div>
+
+      <canvas id="scanner-canvas" style="display: none;"></canvas>
+
+      <div id="scanner-status-box" class="scanner-status-box" role="status" aria-live="polite">
+        Inquadra lo scontrino e premi "Scatta e Analizza".
+      </div>
+
+      <div id="scanner-barcode-manual-row" class="scanner-barcode-manual-row" style="display: none;">
+        <input
+          type="text"
+          id="scanner-manual-barcode-input"
+          placeholder="Oppure digita codice a barre (es. 3017620422003)"
+          inputmode="numeric"
+          autocomplete="off"
+        >
+        <button type="button" id="btn-scanner-manual-lookup" class="btn-outline-primary btn-sm-export">🔍 Cerca</button>
+      </div>
+
+      <div class="scanner-actions-row">
+        <button type="button" id="btn-scanner-capture" class="btn-primary scanner-btn-main">
+          📸 Scatta e Analizza Scontrino
+        </button>
+        <button type="button" id="btn-scanner-retry" class="btn-outline-primary" style="display: none;">
+          ↺ Nuovo Scatto
+        </button>
+        <button type="button" id="btn-scanner-switch-cam" class="btn-outline" style="display: none;" title="Cambia fotocamera (frontale/posteriore)">
+          🔄 Cambia Camera
+        </button>
+        <button type="button" id="btn-scanner-pick-file" class="btn-outline">
+          🖼️ Scegli Foto
+        </button>
+        <button type="button" id="btn-scanner-done" class="btn-modal-cancel">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Lightbox anteprima Immagini / Disegni delle Note -->
   <div id="media-lightbox-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="media-lightbox-title" style="display: none;">
     <div class="modal-box modal-box-wide">
@@ -1461,7 +1583,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=17.0"></script>
-  <script src="app.js?v=17.0"></script>
+  <script src="reports-chart.bundle.js?v=18.0"></script>
+  <script src="app.js?v=18.0"></script>
 </body>
 </html>

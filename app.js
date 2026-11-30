@@ -1667,6 +1667,8 @@ expenseForm.addEventListener("submit", function (event) {
   quickSelect.value = "";
   deleteFrequentBtn.disabled = true;
   setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, "");
+  const scanStatusBoxEl = document.getElementById("scan-result-status");
+  if (scanStatusBoxEl) scanStatusBoxEl.style.display = "none";
   descriptionInput.focus();
   showToast(
     fxPayload && fxPayload.originalCurrency !== "EUR"
@@ -2352,7 +2354,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v17";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v18";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -6523,9 +6525,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
     fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=17.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=17.0", { cache: "no-store" }),
-    fetch("app.js?v=17.0", { cache: "no-store" }),
+    fetch("style.css?v=18.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=18.0", { cache: "no-store" }),
+    fetch("app.js?v=18.0", { cache: "no-store" }),
   ]);
 
   if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
@@ -8199,6 +8201,1170 @@ function initConnectionMonitor() {
 }
 
 // ==============================================================================
+// 13E. SCANSIONE SCONTRINI & CODICI A BARRE CON FOTOCAMERA (REGISTRO SPESE)
+// ==============================================================================
+const btnOpenCameraScan = document.getElementById("btn-open-camera-scan");
+const btnUploadReceiptPhoto = document.getElementById("btn-upload-receipt-photo");
+const receiptPhotoInput = document.getElementById("receipt-photo-input");
+const scanResultStatusEl = document.getElementById("scan-result-status");
+const scanResultStatusTextEl = document.getElementById("scan-result-status-text");
+const btnDismissScanStatus = document.getElementById("btn-dismiss-scan-status");
+
+const scannerOverlay = document.getElementById("scanner-overlay");
+const scannerCloseBtn = document.getElementById("scanner-close-btn");
+const scannerModeTabs = document.querySelectorAll(".scanner-mode-tab[data-scan-mode]");
+const scannerVideoEl = document.getElementById("scanner-video");
+const scannerReticleEl = document.getElementById("scanner-reticle");
+const scannerPreviewWrap = document.getElementById("scanner-preview-wrap");
+const scannerPreviewImg = document.getElementById("scanner-preview-img");
+const scannerCameraFallback = document.getElementById("scanner-camera-fallback");
+const scannerCameraFallbackText = document.getElementById("scanner-camera-fallback-text");
+const btnScannerFallbackUpload = document.getElementById("btn-scanner-fallback-upload");
+const scannerCanvasEl = document.getElementById("scanner-canvas");
+const scannerStatusBox = document.getElementById("scanner-status-box");
+const scannerBarcodeManualRow = document.getElementById("scanner-barcode-manual-row");
+const scannerManualBarcodeInput = document.getElementById("scanner-manual-barcode-input");
+const btnScannerManualLookup = document.getElementById("btn-scanner-manual-lookup");
+const btnScannerCapture = document.getElementById("btn-scanner-capture");
+const btnScannerRetry = document.getElementById("btn-scanner-retry");
+const btnScannerSwitchCam = document.getElementById("btn-scanner-switch-cam");
+const btnScannerPickFile = document.getElementById("btn-scanner-pick-file");
+const btnScannerDone = document.getElementById("btn-scanner-done");
+
+const SCANNER_EXPENSE_CATEGORIES = new Set(["Alimentari", "Trasporti", "Svago", "Casa", "Altro"]);
+
+let scannerMode = "receipt";
+let scannerStream = null;
+let scannerFacingMode = "environment";
+let scannerBarcodeTimer = null;
+let scannerBarcodeDetector = null;
+let scannerBusy = false;
+let scannerShowingPreview = false;
+
+function setInlineScanStatus(text, tone = "info") {
+  if (!scanResultStatusEl || !scanResultStatusTextEl) return;
+  if (!text) {
+    scanResultStatusEl.style.display = "none";
+    scanResultStatusTextEl.textContent = "";
+    return;
+  }
+  scanResultStatusEl.className = `scan-result-status is-${tone}`;
+  scanResultStatusTextEl.textContent = text;
+  scanResultStatusEl.style.display = "flex";
+}
+
+function setModalScanStatus(text, tone = "info") {
+  if (!scannerStatusBox) return;
+  scannerStatusBox.className = "scanner-status-box";
+  if (tone && tone !== "info") {
+    scannerStatusBox.classList.add(`is-${tone}`);
+  }
+  scannerStatusBox.textContent = text;
+}
+
+function isBarcodeDetectorAvailable() {
+  return typeof window !== "undefined" && typeof window.BarcodeDetector === "function";
+}
+
+function getOrCreateBarcodeDetector() {
+  if (!isBarcodeDetectorAvailable()) return null;
+  if (scannerBarcodeDetector) return scannerBarcodeDetector;
+  try {
+    scannerBarcodeDetector = new window.BarcodeDetector({
+      formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code", "itf"],
+    });
+  } catch {
+    try {
+      scannerBarcodeDetector = new window.BarcodeDetector();
+    } catch {
+      scannerBarcodeDetector = null;
+    }
+  }
+  return scannerBarcodeDetector;
+}
+
+function stopBarcodeDetectionLoop() {
+  if (scannerBarcodeTimer) {
+    clearTimeout(scannerBarcodeTimer);
+    scannerBarcodeTimer = null;
+  }
+}
+
+function stopScannerStream() {
+  stopBarcodeDetectionLoop();
+  if (scannerStream) {
+    try {
+      scannerStream.getTracks().forEach((track) => track.stop());
+    } catch {}
+    scannerStream = null;
+  }
+  if (scannerVideoEl) {
+    try {
+      scannerVideoEl.pause();
+      scannerVideoEl.srcObject = null;
+    } catch {}
+  }
+}
+
+function updateScannerModeUi() {
+  scannerModeTabs.forEach((btn) => {
+    const isActive = btn.getAttribute("data-scan-mode") === scannerMode;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
+  });
+
+  if (scannerReticleEl) {
+    scannerReticleEl.classList.toggle("is-receipt", scannerMode === "receipt");
+    scannerReticleEl.classList.toggle("is-barcode", scannerMode === "barcode");
+  }
+
+  if (scannerBarcodeManualRow) {
+    scannerBarcodeManualRow.style.display = scannerMode === "barcode" ? "flex" : "none";
+  }
+
+  if (btnScannerCapture) {
+    btnScannerCapture.textContent =
+      scannerMode === "barcode"
+        ? "📸 Scatta e Leggi Codice"
+        : "📸 Scatta e Analizza Scontrino";
+    btnScannerCapture.style.display = scannerShowingPreview ? "none" : "inline-flex";
+  }
+
+  if (btnScannerRetry) {
+    btnScannerRetry.style.display = scannerShowingPreview ? "inline-flex" : "none";
+  }
+}
+
+function showLiveCameraView() {
+  scannerShowingPreview = false;
+  if (scannerPreviewWrap) scannerPreviewWrap.style.display = "none";
+  if (scannerPreviewImg) scannerPreviewImg.src = "";
+  if (scannerVideoEl) scannerVideoEl.style.display = "block";
+  if (scannerReticleEl) scannerReticleEl.style.display = "flex";
+  if (scannerCameraFallback) scannerCameraFallback.style.display = "none";
+  updateScannerModeUi();
+}
+
+function showCapturedPreview(dataUrl) {
+  scannerShowingPreview = true;
+  if (scannerVideoEl) scannerVideoEl.style.display = "none";
+  if (scannerReticleEl) scannerReticleEl.style.display = "none";
+  if (scannerCameraFallback) scannerCameraFallback.style.display = "none";
+  if (scannerPreviewImg && dataUrl) {
+    scannerPreviewImg.src = dataUrl;
+  }
+  if (scannerPreviewWrap) scannerPreviewWrap.style.display = "flex";
+  updateScannerModeUi();
+}
+
+function showCameraFallback(reasonText) {
+  stopScannerStream();
+  scannerShowingPreview = false;
+  if (scannerVideoEl) scannerVideoEl.style.display = "none";
+  if (scannerReticleEl) scannerReticleEl.style.display = "none";
+  if (scannerPreviewWrap) scannerPreviewWrap.style.display = "none";
+  if (scannerCameraFallbackText) {
+    scannerCameraFallbackText.textContent =
+      reasonText || "Fotocamera live non disponibile: puoi comunque scattare o caricare una foto qui sotto.";
+  }
+  if (scannerCameraFallback) scannerCameraFallback.style.display = "flex";
+  if (btnScannerSwitchCam) btnScannerSwitchCam.style.display = "none";
+  if (btnScannerCapture) btnScannerCapture.style.display = "none";
+  if (btnScannerRetry) btnScannerRetry.style.display = "none";
+}
+
+function normalizeCanvasToJpegPayload(sourceEl, sourceWidth, sourceHeight) {
+  if (!scannerCanvasEl || !sourceWidth || !sourceHeight) {
+    throw new Error("Immagine non valida.");
+  }
+  const maxDim = 1400;
+  const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
+  const targetW = Math.max(1, Math.round(sourceWidth * scale));
+  const targetH = Math.max(1, Math.round(sourceHeight * scale));
+
+  scannerCanvasEl.width = targetW;
+  scannerCanvasEl.height = targetH;
+  const ctx = scannerCanvasEl.getContext("2d");
+  if (!ctx) throw new Error("Canvas non disponibile.");
+  ctx.drawImage(sourceEl, 0, 0, targetW, targetH);
+
+  const dataUrl = scannerCanvasEl.toDataURL("image/jpeg", 0.85);
+  const commaIdx = dataUrl.indexOf(",");
+  const base64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  return { dataUrl, base64, mimeType: "image/jpeg" };
+}
+
+function readImageFileToJpegPayload(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type || !file.type.startsWith("image/")) {
+      reject(new Error("Seleziona un file immagine valido (JPG, PNG o WebP)."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const payload = normalizeCanvasToJpegPayload(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+          resolve({ ...payload, imgElement: img });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error("Impossibile leggere l'immagine selezionata."));
+      img.src = String(reader.result || "");
+    };
+    reader.onerror = () => reject(new Error("Errore durante il caricamento del file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function applyScannedDataToExpenseForm(payload, sourceKind = "receipt") {
+  if (!payload || typeof payload !== "object") return;
+
+  if (payload.description && descriptionInput) {
+    descriptionInput.value = String(payload.description).trim();
+  }
+
+  const qtyNum = Number.parseInt(payload.quantity, 10);
+  if (quantityInput) {
+    quantityInput.value = Number.isFinite(qtyNum) && qtyNum >= 1 ? String(qtyNum) : "1";
+  }
+
+  if (typeof payload.store === "string") {
+    setStoreFieldValue(storeSelect, storeInput, deleteStoreBtn, payload.store.trim());
+  }
+
+  if (payload.category && SCANNER_EXPENSE_CATEGORIES.has(payload.category) && categorySelect) {
+    categorySelect.value = payload.category;
+  }
+
+  if (mainCurrencyConverter && payload.currency) {
+    mainCurrencyConverter.setCurrency(payload.currency);
+  }
+
+  const numericAmount = Number(payload.amount);
+  if (amountInput) {
+    if (Number.isFinite(numericAmount) && numericAmount > 0) {
+      amountInput.value = numericAmount.toFixed(2);
+    } else if (sourceKind === "barcode") {
+      amountInput.value = "";
+    }
+  }
+
+  if (mainAmountCalc) mainAmountCalc.refreshLabels();
+  if (mainCurrencyConverter) mainCurrencyConverter.updatePreview();
+
+  if (mainExpenseTagPicker && Array.isArray(payload.tags) && payload.tags.length > 0) {
+    mainExpenseTagPicker.setTags(payload.tags);
+  }
+
+  if (quickSelect) quickSelect.value = "";
+  if (deleteFrequentBtn) deleteFrequentBtn.disabled = true;
+
+  const missingAmount = !Number.isFinite(numericAmount) || numericAmount <= 0;
+  setTimeout(() => {
+    if (missingAmount && amountInput) {
+      amountInput.focus();
+    } else if (descriptionInput) {
+      descriptionInput.focus();
+    }
+  }, 120);
+}
+
+async function fetchBarcodeCatalogDetails(rawCode) {
+  const cleanCode = String(rawCode || "").trim().replace(/[^A-Za-z0-9]/g, "");
+  if (!/^[A-Za-z0-9]{4,32}$/.test(cleanCode)) {
+    return { ok: false, invalid: true, code: rawCode };
+  }
+  if (!isHttpProtocol()) {
+    return { ok: false, offlineFile: true, code: cleanCode };
+  }
+  try {
+    const res = await fetch(`/api/lookup-barcode/${encodeURIComponent(cleanCode)}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || !json.ok) {
+      return {
+        ok: false,
+        code: cleanCode,
+        error: json?.error || "Archivio prodotti non raggiungibile.",
+      };
+    }
+    return { ok: true, found: Boolean(json.found), code: cleanCode, data: json.data || null };
+  } catch {
+    return { ok: false, code: cleanCode, error: "Impossibile consultare l'archivio prodotti online." };
+  }
+}
+
+async function handleDecodedBarcode(rawValue) {
+  const raw = String(rawValue || "").trim();
+  if (!raw || scannerBusy) return;
+
+  scannerBusy = true;
+  stopBarcodeDetectionLoop();
+  setModalScanStatus(`🔎 Codice rilevato (${raw}). Ricerca prodotto in corso...`, "loading");
+
+  try {
+    const cleanCode = raw.replace(/[^A-Za-z0-9]/g, "");
+    let appliedDesc = "";
+    let appliedStore = "";
+    let appliedCat = "Alimentari";
+    let statusMsg = "";
+    let statusTone = "success";
+
+    if (/^[A-Za-z0-9]{4,32}$/.test(cleanCode)) {
+      const lookup = await fetchBarcodeCatalogDetails(cleanCode);
+      if (lookup.ok && lookup.found && lookup.data) {
+        appliedDesc = lookup.data.description || `Prodotto ${cleanCode}`;
+        appliedStore = lookup.data.brand || "";
+        appliedCat = lookup.data.category || "Alimentari";
+        statusMsg = `🏷️ Codice ${cleanCode}: trovato "${appliedDesc}". Inserisci l'importo pagato e salva.`;
+      } else {
+        appliedDesc = `Articolo codice ${cleanCode}`;
+        appliedCat = "Alimentari";
+        statusTone = "warning";
+        statusMsg = lookup.offlineFile
+          ? `🏷️ Codice ${cleanCode} letto. Inserisci descrizione e importo.`
+          : `🏷️ Codice ${cleanCode} letto, ma non presente nel catalogo alimentare. Completa nome e importo.`;
+      }
+    } else {
+      appliedDesc = raw.slice(0, 80);
+      appliedCat = "Altro";
+      statusTone = "warning";
+      statusMsg = `📱 Codice QR letto. Verifica i campi e inserisci l'importo pagato.`;
+    }
+
+    applyScannedDataToExpenseForm(
+      {
+        description: appliedDesc,
+        store: appliedStore,
+        category: appliedCat,
+        quantity: 1,
+        amount: 0,
+      },
+      "barcode"
+    );
+
+    closeScannerModal();
+    setInlineScanStatus(statusMsg, statusTone);
+    showToast("Codice acquisito nel modulo spese!");
+  } finally {
+    scannerBusy = false;
+  }
+}
+
+async function analyzeImageWithServer(jpegPayload, mode, fromModal) {
+  if (!isHttpProtocol()) {
+    const msg = "L'analisi automatica delle foto scontrino richiede l'app online (apri l'URL web dell'app).";
+    if (fromModal) setModalScanStatus(msg, "warning");
+    else setInlineScanStatus(msg, "warning");
+    showToast(msg);
+    return;
+  }
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    const msg = "Sei offline: l'analisi automatica degli scontrini richiede la connessione di rete.";
+    if (fromModal) setModalScanStatus(msg, "warning");
+    else setInlineScanStatus(msg, "warning");
+    showToast(msg);
+    return;
+  }
+
+  scannerBusy = true;
+  if (btnScannerCapture) btnScannerCapture.disabled = true;
+  if (fromModal) {
+    setModalScanStatus(
+      mode === "barcode"
+        ? "⏳ Lettura codice a barre / prodotto dall'immagine..."
+        : "⏳ Analisi dello scontrino in corso...",
+      "loading"
+    );
+  } else {
+    setInlineScanStatus("⏳ Analisi della foto scontrino in corso...", "loading");
+  }
+
+  try {
+    const res = await fetch("/api/scan-receipt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        imageBase64: jpegPayload.base64,
+        mimeType: jpegPayload.mimeType,
+        mode,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || !json.ok || !json.data) {
+      const errMsg = json?.error || "Impossibile analizzare l'immagine. Riprova con più luce.";
+      if (fromModal) {
+        setModalScanStatus(errMsg, "error");
+      } else {
+        setInlineScanStatus(errMsg, "error");
+      }
+      showToast(errMsg);
+      return;
+    }
+
+    const scanned = { ...json.data };
+
+    // Se è stato estratto un codice a barre e mancano dettagli, prova a completare dal catalogo prodotti
+    if (scanned.barcode && /^[A-Za-z0-9]{4,32}$/.test(scanned.barcode)) {
+      const lookup = await fetchBarcodeCatalogDetails(scanned.barcode);
+      if (lookup.ok && lookup.found && lookup.data) {
+        if (!scanned.description) scanned.description = lookup.data.description;
+        if (!scanned.store && lookup.data.brand) scanned.store = lookup.data.brand;
+        if (lookup.data.category) scanned.category = lookup.data.category;
+      } else if (!scanned.description) {
+        scanned.description = `Articolo codice ${scanned.barcode}`;
+      }
+    }
+
+    if (scanned.detectedType === "unknown" && !scanned.description && (!scanned.amount || scanned.amount <= 0)) {
+      const unclearMsg = "Immagine poco chiara: non ho rilevato importo o articoli leggibili. Riprova avvicinando lo scontrino.";
+      if (fromModal) setModalScanStatus(unclearMsg, "warning");
+      else setInlineScanStatus(unclearMsg, "warning");
+      showToast("Scontrino non leggibile, riprova.");
+      return;
+    }
+
+    applyScannedDataToExpenseForm(scanned, scanned.detectedType === "barcode" ? "barcode" : "receipt");
+
+    const summaryParts = [];
+    if (scanned.description) summaryParts.push(scanned.description);
+    if (scanned.store) summaryParts.push(`presso ${scanned.store}`);
+    if (scanned.amount > 0) summaryParts.push(`${scanned.amount.toFixed(2)} ${scanned.currency || "EUR"}`);
+
+    const okMsg =
+      scanned.amount > 0
+        ? `🧾 Dati estratti (${summaryParts.join(" · ")}). Verifica e premi "Salva Spesa nel Registro".`
+        : `🏷️ Prodotto rilevato (${summaryParts.join(" · ") || "dati parziali"}). Inserisci l'importo pagato e salva.`;
+
+    if (fromModal) {
+      closeScannerModal();
+    }
+    setInlineScanStatus(okMsg, scanned.amount > 0 ? "success" : "warning");
+    showToast(scanned.amount > 0 ? "Scontrino analizzato e compilato!" : "Dati compilati: inserisci l'importo.");
+  } catch {
+    const netErr = "Errore di connessione durante l'analisi dell'immagine. Riprova.";
+    if (fromModal) setModalScanStatus(netErr, "error");
+    else setInlineScanStatus(netErr, "error");
+    showToast(netErr);
+  } finally {
+    scannerBusy = false;
+    if (btnScannerCapture) btnScannerCapture.disabled = false;
+  }
+}
+
+function scheduleNextBarcodeScanFrame() {
+  stopBarcodeDetectionLoop();
+  if (!scannerOverlay || scannerOverlay.style.display !== "flex") return;
+  if (scannerMode !== "barcode" || !scannerStream || scannerShowingPreview) return;
+
+  const detector = getOrCreateBarcodeDetector();
+  if (!detector) return;
+
+  scannerBarcodeTimer = setTimeout(async () => {
+    if (!scannerStream || scannerMode !== "barcode" || scannerBusy || scannerShowingPreview) {
+      return;
+    }
+    try {
+      if (scannerVideoEl && scannerVideoEl.readyState >= 2) {
+        const codes = await detector.detect(scannerVideoEl);
+        if (Array.isArray(codes) && codes.length > 0 && codes[0].rawValue) {
+          await handleDecodedBarcode(codes[0].rawValue);
+          return;
+        }
+      }
+    } catch {
+      // ignora errori transitori del frame video
+    }
+    scheduleNextBarcodeScanFrame();
+  }, 300);
+}
+
+async function startScannerStream() {
+  stopScannerStream();
+  showLiveCameraView();
+
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    showCameraFallback(
+      "La fotocamera live non è disponibile in questo browser/contesto. Usa il tasto sotto per scattare o scegliere una foto."
+    );
+    setModalScanStatus("Usa 'Usa Fotocamera Dispositivo / Galleria' o inserisci il codice.", "warning");
+    return;
+  }
+
+  setModalScanStatus("⏳ Attivazione fotocamera...", "loading");
+
+  try {
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: scannerFacingMode },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+    } catch {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false,
+      });
+    }
+
+    // Se l'utente ha chiuso la modale mentre attendeva il permesso
+    if (!scannerOverlay || scannerOverlay.style.display !== "flex") {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+
+    scannerStream = stream;
+    if (scannerVideoEl) {
+      scannerVideoEl.srcObject = stream;
+      await scannerVideoEl.play().catch(() => {});
+    }
+
+    if (btnScannerSwitchCam) {
+      btnScannerSwitchCam.style.display = "inline-flex";
+    }
+    updateScannerModeUi();
+
+    if (scannerMode === "barcode") {
+      if (isBarcodeDetectorAvailable()) {
+        setModalScanStatus(
+          "Inquadra il codice a barre o QR nel riquadro rosso: lettura automatica attiva.",
+          "info"
+        );
+        scheduleNextBarcodeScanFrame();
+      } else {
+        setModalScanStatus(
+          "Scansione automatica non supportata su questo browser: scatta una foto con il tasto blu o digita il codice sotto.",
+          "warning"
+        );
+      }
+    } else {
+      setModalScanStatus('Inquadra bene tutto lo scontrino e premi "Scatta e Analizza Scontrino".', "info");
+    }
+  } catch (err) {
+    const errName = err?.name || "";
+    const msg =
+      errName === "NotAllowedError" || errName === "PermissionDeniedError"
+        ? "Accesso alla fotocamera negato dal browser. Consenti la fotocamera oppure usa il caricamento foto."
+        : "Nessuna fotocamera accessibile in questa finestra. Puoi comunque scattare o scegliere una foto.";
+    showCameraFallback(msg);
+    setModalScanStatus(msg, "warning");
+  }
+}
+
+function openScannerModal(initialMode = "receipt") {
+  if (!scannerOverlay) return;
+  scannerMode = initialMode === "barcode" ? "barcode" : "receipt";
+  scannerOverlay.style.display = "flex";
+  updateScannerModeUi();
+  startScannerStream();
+}
+
+function closeScannerModal() {
+  stopScannerStream();
+  scannerBusy = false;
+  scannerShowingPreview = false;
+  if (scannerOverlay) {
+    scannerOverlay.style.display = "none";
+  }
+  if (btnScannerCapture) btnScannerCapture.disabled = false;
+}
+
+if (btnOpenCameraScan) {
+  btnOpenCameraScan.addEventListener("click", () => {
+    openScannerModal("receipt");
+  });
+}
+
+if (btnUploadReceiptPhoto && receiptPhotoInput) {
+  btnUploadReceiptPhoto.addEventListener("click", () => {
+    receiptPhotoInput.value = "";
+    receiptPhotoInput.click();
+  });
+}
+
+if (btnScannerPickFile && receiptPhotoInput) {
+  btnScannerPickFile.addEventListener("click", () => {
+    receiptPhotoInput.value = "";
+    receiptPhotoInput.click();
+  });
+}
+
+if (btnScannerFallbackUpload && receiptPhotoInput) {
+  btnScannerFallbackUpload.addEventListener("click", () => {
+    receiptPhotoInput.value = "";
+    receiptPhotoInput.click();
+  });
+}
+
+if (btnDismissScanStatus) {
+  btnDismissScanStatus.addEventListener("click", () => {
+    setInlineScanStatus("");
+  });
+}
+
+if (scannerCloseBtn) {
+  scannerCloseBtn.addEventListener("click", closeScannerModal);
+}
+if (btnScannerDone) {
+  btnScannerDone.addEventListener("click", closeScannerModal);
+}
+if (scannerOverlay) {
+  scannerOverlay.addEventListener("click", (e) => {
+    if (e.target === scannerOverlay) closeScannerModal();
+  });
+}
+
+scannerModeTabs.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nextMode = btn.getAttribute("data-scan-mode") === "barcode" ? "barcode" : "receipt";
+    if (nextMode === scannerMode && !scannerShowingPreview) return;
+    scannerMode = nextMode;
+    if (scannerShowingPreview) {
+      startScannerStream();
+      return;
+    }
+    updateScannerModeUi();
+    stopBarcodeDetectionLoop();
+    if (scannerMode === "barcode") {
+      if (isBarcodeDetectorAvailable()) {
+        setModalScanStatus(
+          "Inquadra il codice a barre o QR nel riquadro rosso: lettura automatica attiva.",
+          "info"
+        );
+        scheduleNextBarcodeScanFrame();
+      } else {
+        setModalScanStatus(
+          "Scansione automatica non supportata su questo browser: scatta una foto o digita il codice sotto.",
+          "warning"
+        );
+      }
+    } else {
+      setModalScanStatus('Inquadra bene tutto lo scontrino e premi "Scatta e Analizza Scontrino".', "info");
+    }
+  });
+});
+
+if (btnScannerSwitchCam) {
+  btnScannerSwitchCam.addEventListener("click", () => {
+    scannerFacingMode = scannerFacingMode === "environment" ? "user" : "environment";
+    startScannerStream();
+  });
+}
+
+if (btnScannerRetry) {
+  btnScannerRetry.addEventListener("click", () => {
+    startScannerStream();
+  });
+}
+
+if (btnScannerCapture) {
+  btnScannerCapture.addEventListener("click", async () => {
+    if (scannerBusy) return;
+    if (!scannerVideoEl || !scannerStream || scannerVideoEl.videoWidth === 0) {
+      showToast("Fotocamera non pronta: prova a scegliere una foto.");
+      return;
+    }
+
+    try {
+      const payload = normalizeCanvasToJpegPayload(
+        scannerVideoEl,
+        scannerVideoEl.videoWidth,
+        scannerVideoEl.videoHeight
+      );
+      stopScannerStream();
+      showCapturedPreview(payload.dataUrl);
+
+      if (scannerMode === "barcode" && isBarcodeDetectorAvailable()) {
+        const detector = getOrCreateBarcodeDetector();
+        if (detector && scannerCanvasEl) {
+          try {
+            const found = await detector.detect(scannerCanvasEl);
+            if (Array.isArray(found) && found.length > 0 && found[0].rawValue) {
+              await handleDecodedBarcode(found[0].rawValue);
+              return;
+            }
+          } catch {}
+        }
+      }
+
+      await analyzeImageWithServer(payload, scannerMode, true);
+    } catch {
+      setModalScanStatus("Impossibile acquisire lo scatto dalla fotocamera.", "error");
+    }
+  });
+}
+
+if (btnScannerManualLookup && scannerManualBarcodeInput) {
+  const triggerManualLookup = () => {
+    const val = scannerManualBarcodeInput.value.trim();
+    if (!val) {
+      showToast("Inserisci un codice a barre da cercare.");
+      scannerManualBarcodeInput.focus();
+      return;
+    }
+    handleDecodedBarcode(val);
+  };
+
+  btnScannerManualLookup.addEventListener("click", triggerManualLookup);
+  scannerManualBarcodeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      triggerManualLookup();
+    }
+  });
+}
+
+if (receiptPhotoInput) {
+  receiptPhotoInput.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || scannerBusy) return;
+
+    const modalIsOpen = Boolean(scannerOverlay && scannerOverlay.style.display === "flex");
+    const targetMode = modalIsOpen ? scannerMode : "receipt";
+
+    try {
+      const payload = await readImageFileToJpegPayload(file);
+      if (modalIsOpen) {
+        stopScannerStream();
+        showCapturedPreview(payload.dataUrl);
+      }
+
+      if (targetMode === "barcode" && isBarcodeDetectorAvailable()) {
+        const detector = getOrCreateBarcodeDetector();
+        if (detector && payload.imgElement) {
+          try {
+            const codes = await detector.detect(payload.imgElement);
+            if (Array.isArray(codes) && codes.length > 0 && codes[0].rawValue) {
+              await handleDecodedBarcode(codes[0].rawValue);
+              return;
+            }
+          } catch {}
+        }
+      }
+
+      await analyzeImageWithServer(payload, targetMode, modalIsOpen);
+    } catch (err) {
+      const msg = err?.message || "Impossibile leggere il file immagine.";
+      if (modalIsOpen) setModalScanStatus(msg, "error");
+      else setInlineScanStatus(msg, "error");
+      showToast(msg);
+    } finally {
+      receiptPhotoInput.value = "";
+    }
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && scannerOverlay && scannerOverlay.style.display === "flex") {
+    closeScannerModal();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" && scannerStream) {
+    stopScannerStream();
+  }
+});
+
+// ==============================================================================
+// 13F. WIDGET METEO ATTUALE IN INDICE GENERALE (GOOGLE MAPS WEATHER + GEOCODING)
+// ==============================================================================
+const WEATHER_STORAGE_KEY = "weather_saved_location";
+const DEFAULT_WEATHER_LOCATION = { type: "city", city: "Roma, Italia" };
+
+const gmpQuotaBanner = document.getElementById("gmp-quota-banner");
+const indexWeatherCard = document.getElementById("index-weather-card");
+const weatherLocationSubtitle = document.getElementById("weather-location-subtitle");
+const weatherCityForm = document.getElementById("weather-city-form");
+const weatherCityInput = document.getElementById("weather-city-input");
+const btnWeatherSearch = document.getElementById("btn-weather-search");
+const btnWeatherGps = document.getElementById("btn-weather-gps");
+const btnWeatherRefresh = document.getElementById("btn-weather-refresh");
+const weatherContentBody = document.getElementById("weather-content-body");
+
+let activeWeatherRequestId = 0;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("gmp-quota-exceeded", () => {
+    if (gmpQuotaBanner) {
+      gmpQuotaBanner.style.display = "block";
+    }
+  });
+}
+
+function readSavedWeatherLocation() {
+  try {
+    const raw = localStorage.getItem(WEATHER_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_WEATHER_LOCATION };
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.type === "coords" &&
+      Number.isFinite(Number(parsed.lat)) &&
+      Number.isFinite(Number(parsed.lng))
+    ) {
+      return {
+        type: "coords",
+        lat: Number(parsed.lat),
+        lng: Number(parsed.lng),
+        label: typeof parsed.label === "string" ? parsed.label.trim() : "",
+      };
+    }
+    if (parsed && parsed.type === "city" && typeof parsed.city === "string" && parsed.city.trim()) {
+      return { type: "city", city: parsed.city.trim().slice(0, 100) };
+    }
+  } catch {}
+  return { ...DEFAULT_WEATHER_LOCATION };
+}
+
+function saveWeatherLocation(loc) {
+  try {
+    localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(loc));
+  } catch {}
+}
+
+function getWeatherFallbackEmoji(conditionType, isDaytime) {
+  const code = String(conditionType || "").toUpperCase();
+  if (code.includes("THUNDER")) return "⛈️";
+  if (code.includes("SNOW") || code.includes("HAIL")) return "❄️";
+  if (code.includes("RAIN") || code.includes("SHOWER")) return "🌧️";
+  if (code.includes("WIND")) return "💨";
+  if (code === "CLOUDY" || code === "MOSTLY_CLOUDY") return "☁️";
+  if (code === "PARTLY_CLOUDY") return isDaytime === false ? "☁️" : "⛅";
+  return isDaytime === false ? "🌙" : "☀️";
+}
+
+function buildWeatherPlanningTip(data) {
+  const code = String(data?.conditionType || "").toUpperCase();
+  const rainPct = Number(data?.precipProbabilityPct || 0);
+  const rainMm = Number(data?.precipMm || 0);
+  const windKmh = Number(data?.windKmh || 0);
+  const tempC = data?.temperatureC !== null && data?.temperatureC !== undefined ? Number(data.temperatureC) : null;
+
+  if (code.includes("THUNDER")) {
+    return {
+      caution: true,
+      text: "⛈️ Temporali in zona: meglio rimandare commissioni all'aperto o spostarsi solo se necessario.",
+    };
+  }
+  if (code.includes("SNOW") || code.includes("HAIL")) {
+    return {
+      caution: true,
+      text: "❄️ Neve o grandine segnalata: presta attenzione agli spostamenti per la spesa.",
+    };
+  }
+  if (code.includes("RAIN") || code.includes("SHOWER") || rainPct >= 45 || rainMm > 0) {
+    return {
+      caution: true,
+      text: "☔ Rischio pioggia: porta con te un ombrello o una borsa impermeabile per la spesa.",
+    };
+  }
+  if (windKmh >= 32) {
+    return {
+      caution: true,
+      text: "💨 Vento sostenuto: fai attenzione negli spostamenti a piedi o in bici per le commissioni.",
+    };
+  }
+  if (tempC !== null && tempC >= 31) {
+    return {
+      caution: true,
+      text: "🥵 Caldo intenso: programma la spesa nelle ore più fresche e porta acqua o borse termiche.",
+    };
+  }
+  if (tempC !== null && tempC <= 5) {
+    return {
+      caution: true,
+      text: "🧣 Clima freddo: copriti bene prima di uscire per fare la spesa o altre commissioni.",
+    };
+  }
+  return {
+    caution: false,
+    text: "☀️ Condizioni favorevoli: ottimo momento per uscire a fare la spesa o commissioni all'aperto.",
+  };
+}
+
+function setWeatherControlsBusy(isBusy) {
+  if (btnWeatherSearch) btnWeatherSearch.disabled = isBusy;
+  if (btnWeatherGps) btnWeatherGps.disabled = isBusy;
+  if (btnWeatherRefresh) btnWeatherRefresh.disabled = isBusy;
+}
+
+function renderWeatherStatusMessage(message, isError = false) {
+  if (!weatherContentBody) return;
+  const cls = isError ? "weather-error-state" : "weather-loading-state";
+  weatherContentBody.innerHTML = `<div class="${cls}">${escapeHtml(message)}</div>`;
+}
+
+function formatWeatherObservedTime(isoStr) {
+  if (!isoStr) return "";
+  try {
+    const dt = new Date(isoStr);
+    if (Number.isNaN(dt.getTime())) return "";
+    return dt.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
+function renderWeatherCardData(data) {
+  if (!weatherContentBody || !data) return;
+
+  const emojiFallback = getWeatherFallbackEmoji(data.conditionType, data.isDaytime);
+  const safeIconUrl =
+    typeof data.iconUrl === "string" &&
+    /^https:\/\/maps\.gstatic\.com\/weather\/[A-Za-z0-9/_-]+\.png$/.test(data.iconUrl)
+      ? data.iconUrl
+      : "";
+
+  const tempDisplay = data.temperatureC !== null && data.temperatureC !== undefined ? `${data.temperatureC}°C` : "—";
+  const feelsDisplay =
+    data.feelsLikeC !== null && data.feelsLikeC !== undefined ? `Percepita ${data.feelsLikeC}°C` : "";
+  const minMaxDisplay =
+    data.tempMinC !== null && data.tempMaxC !== null && data.tempMinC !== undefined && data.tempMaxC !== undefined
+      ? `${data.tempMinC}° / ${data.tempMaxC}°`
+      : null;
+
+  const observedClock = formatWeatherObservedTime(data.observedAt);
+  if (weatherLocationSubtitle) {
+    weatherLocationSubtitle.textContent = observedClock
+      ? `📍 ${data.locationName} • Agg. ${observedClock}`
+      : `📍 ${data.locationName}`;
+  }
+
+  const tip = buildWeatherPlanningTip(data);
+  const iconHtml = safeIconUrl
+    ? `<img src="${escapeHtml(safeIconUrl)}" alt="${escapeHtml(data.conditionText || "Meteo")}" class="weather-icon-img">`
+    : `<span>${emojiFallback}</span>`;
+
+  weatherContentBody.innerHTML = `
+    <div class="weather-main-row">
+      <div class="weather-primary-info">
+        <div class="weather-icon-wrap" id="weather-icon-wrap">${iconHtml}</div>
+        <div>
+          <div class="weather-temp-value">${escapeHtml(tempDisplay)}</div>
+          <div class="weather-condition-label">${escapeHtml(data.conditionText || "Variabile")}</div>
+          ${feelsDisplay ? `<div class="weather-feels-like">${escapeHtml(feelsDisplay)}</div>` : ""}
+        </div>
+      </div>
+      <div class="weather-metrics-grid">
+        <div class="weather-metric-item">
+          <span class="weather-metric-label">💧 Pioggia</span>
+          <span class="weather-metric-val">${escapeHtml(String(data.precipProbabilityPct ?? 0))}%</span>
+        </div>
+        <div class="weather-metric-item">
+          <span class="weather-metric-label">💨 Vento</span>
+          <span class="weather-metric-val">${
+            data.windKmh !== null && data.windKmh !== undefined ? `${escapeHtml(String(data.windKmh))} km/h` : "—"
+          }</span>
+        </div>
+        <div class="weather-metric-item">
+          <span class="weather-metric-label">💦 Umidità</span>
+          <span class="weather-metric-val">${
+            data.humidityPct !== null && data.humidityPct !== undefined ? `${escapeHtml(String(data.humidityPct))}%` : "—"
+          }</span>
+        </div>
+        ${
+          minMaxDisplay
+            ? `<div class="weather-metric-item">
+                <span class="weather-metric-label">🌡️ Min / Max</span>
+                <span class="weather-metric-val">${escapeHtml(minMaxDisplay)}</span>
+              </div>`
+            : ""
+        }
+      </div>
+    </div>
+    <div class="weather-planning-tip ${tip.caution ? "is-caution" : ""}">
+      ${escapeHtml(tip.text)}
+    </div>
+  `;
+
+  if (safeIconUrl) {
+    const imgEl = weatherContentBody.querySelector(".weather-icon-img");
+    const wrapEl = document.getElementById("weather-icon-wrap");
+    if (imgEl && wrapEl) {
+      imgEl.addEventListener("error", () => {
+        wrapEl.textContent = emojiFallback;
+      });
+    }
+  }
+}
+
+async function fetchCurrentWeather(locationObj, persistChoice = false) {
+  if (!indexWeatherCard || !weatherContentBody) return;
+
+  if (!isHttpProtocol()) {
+    if (weatherLocationSubtitle) {
+      weatherLocationSubtitle.textContent = "Meteo online non disponibile in modalità file locale";
+    }
+    renderWeatherStatusMessage(
+      "Il meteo live è disponibile quando l'app è aperta online tramite server web.",
+      false
+    );
+    return;
+  }
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    renderWeatherStatusMessage(
+      "Sei offline: il meteo attuale si aggiornerà automaticamente appena torni connesso.",
+      true
+    );
+    return;
+  }
+
+  const reqId = ++activeWeatherRequestId;
+  setWeatherControlsBusy(true);
+  renderWeatherStatusMessage("Caricamento meteo attuale...");
+
+  try {
+    const query = new URLSearchParams();
+    if (locationObj?.type === "coords" && Number.isFinite(locationObj.lat) && Number.isFinite(locationObj.lng)) {
+      query.set("lat", String(locationObj.lat));
+      query.set("lng", String(locationObj.lng));
+    } else {
+      const city = String(locationObj?.city || DEFAULT_WEATHER_LOCATION.city).trim();
+      query.set("city", city || DEFAULT_WEATHER_LOCATION.city);
+    }
+
+    const res = await fetch(`/api/weather?${query.toString()}`, { cache: "no-store" });
+    const json = await res.json().catch(() => null);
+
+    if (reqId !== activeWeatherRequestId) return;
+
+    if (res.status === 429 || json?.quotaExceeded === true || json?.error?.status === "RESOURCE_EXHAUSTED") {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
+      }
+      renderWeatherStatusMessage(
+        "Servizio meteo temporaneamente non disponibile per limite richieste. Riprova più tardi.",
+        true
+      );
+      return;
+    }
+
+    if (!res.ok || !json?.ok || !json?.data) {
+      renderWeatherStatusMessage(
+        json?.error || "Impossibile caricare il meteo attuale. Controlla il nome della città e riprova.",
+        true
+      );
+      return;
+    }
+
+    if (persistChoice) {
+      if (locationObj?.type === "coords") {
+        saveWeatherLocation({
+          type: "coords",
+          lat: locationObj.lat,
+          lng: locationObj.lng,
+          label: json.data.locationName || "",
+        });
+      } else {
+        saveWeatherLocation({
+          type: "city",
+          city: String(locationObj?.city || json.data.locationName || DEFAULT_WEATHER_LOCATION.city),
+        });
+      }
+    }
+
+    if (weatherCityInput && document.activeElement !== weatherCityInput) {
+      weatherCityInput.value =
+        locationObj?.type === "city"
+          ? String(locationObj.city || json.data.locationName || "")
+          : String(json.data.locationName || "");
+    }
+
+    renderWeatherCardData(json.data);
+  } catch {
+    if (reqId !== activeWeatherRequestId) return;
+    renderWeatherStatusMessage("Connessione al servizio meteo non riuscita. Riprova tra poco.", true);
+  } finally {
+    if (reqId === activeWeatherRequestId) {
+      setWeatherControlsBusy(false);
+    }
+  }
+}
+
+function initIndexWeatherWidget() {
+  if (!indexWeatherCard) return;
+
+  const saved = readSavedWeatherLocation();
+  if (weatherCityInput) {
+    weatherCityInput.value = saved.type === "city" ? saved.city : saved.label || "";
+  }
+
+  if (weatherCityForm) {
+    weatherCityForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const city = weatherCityInput ? weatherCityInput.value.trim() : "";
+      if (city.length < 2) {
+        showToast("Inserisci almeno 2 caratteri per il nome della città.");
+        if (weatherCityInput) weatherCityInput.focus();
+        return;
+      }
+      fetchCurrentWeather({ type: "city", city }, true);
+    });
+  }
+
+  if (btnWeatherGps) {
+    btnWeatherGps.addEventListener("click", () => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        showToast("Geolocalizzazione non supportata su questo browser.");
+        return;
+      }
+      setWeatherControlsBusy(true);
+      renderWeatherStatusMessage("Rilevamento della tua posizione attuale...");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          fetchCurrentWeather(
+            {
+              type: "coords",
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            },
+            true
+          );
+        },
+        (err) => {
+          setWeatherControlsBusy(false);
+          if (err && err.code === 1) {
+            showToast("Permesso posizione negato. Puoi cercare manualmente la città.");
+          } else {
+            showToast("Impossibile rilevare la posizione GPS.");
+          }
+          fetchCurrentWeather(readSavedWeatherLocation(), false);
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      );
+    });
+  }
+
+  if (btnWeatherRefresh) {
+    btnWeatherRefresh.addEventListener("click", () => {
+      fetchCurrentWeather(readSavedWeatherLocation(), false);
+    });
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", () => {
+      fetchCurrentWeather(readSavedWeatherLocation(), false);
+    });
+  }
+
+  fetchCurrentWeather(saved, false);
+}
+
+// ==============================================================================
 // 14. AVVIO INIZIALE
 // ==============================================================================
 renderFrequentDropdowns();
@@ -8213,6 +9379,7 @@ renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);
 initConnectionMonitor();
+initIndexWeatherWidget();
 
 if (typeof window !== "undefined" && window.location.hash === "#troubleshooting") {
   setTimeout(() => openTroubleshootingModal(), 150);

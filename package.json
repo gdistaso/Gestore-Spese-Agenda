@@ -11,6 +11,7 @@
     "lint": "node --check server.js && node --check app.js && esbuild src/reports-chart.jsx --bundle --outfile=/dev/null"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "d3": "^7.9.2",
     "esbuild": "^0.28.2",
     "express": "^5.3.0",

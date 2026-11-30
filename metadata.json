@@ -1,0 +1,11 @@
+{
+  "name": "Gestore Spese & Agenda",
+  "description": "Organizzatore personale: indice generale, lista della spesa, registro spese con scansione scontrini e codici a barre, promemoria, scadenze, note e report.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

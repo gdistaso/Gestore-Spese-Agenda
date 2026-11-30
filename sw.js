@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v17";
+const CACHE_VERSION = "v18";
 const CACHE_PREFIX = "gestore-spese-";
 
 const CACHES = {
@@ -12,9 +12,9 @@ const SHELL_CORE_URLS = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/style.css?v=17.0",
-  "/app.js?v=17.0",
-  "/reports-chart.bundle.js?v=17.0",
+  "/style.css?v=18.0",
+  "/app.js?v=18.0",
+  "/reports-chart.bundle.js?v=18.0",
 ];
 
 const SHELL_CANONICAL_PATHS = new Set([
@@ -599,8 +599,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // 0. Health check locale sempre diretto verso il server (nessuna cache)
-  if (url.pathname === "/api/health") return;
+  // 0. Endpoint API sempre diretti verso il server (nessuna cache SW)
+  if (url.pathname.startsWith("/api/")) return;
 
   // 1. Contenuti dinamici e allegati multimediali delle note (Cache-First dedicato)
   if (url.pathname.startsWith(NOTES_CACHE_PREFIX)) {
