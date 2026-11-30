@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v18";
+const CACHE_VERSION = "v19";
 const CACHE_PREFIX = "gestore-spese-";
 
 const CACHES = {
@@ -12,9 +12,9 @@ const SHELL_CORE_URLS = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/style.css?v=18.0",
-  "/app.js?v=18.0",
-  "/reports-chart.bundle.js?v=18.0",
+  "/style.css?v=19.0",
+  "/app.js?v=19.0",
+  "/reports-chart.bundle.js?v=19.0",
 ];
 
 const SHELL_CANONICAL_PATHS = new Set([
@@ -38,7 +38,7 @@ const NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const MAX_RUNTIME_ENTRIES = 60;
 const ASSET_SOFT_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const NAVIGATION_TIMEOUT_MS = 2500;
-const RUNTIME_TIMEOUT_MS = 3000;
+const RUNTIME_TIMEOUT_MS = 8000;
 
 function withCachedHeaders(response, extraHeaders = {}) {
   const headers = new Headers(response.headers);

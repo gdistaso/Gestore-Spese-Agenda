@@ -3716,6 +3716,19 @@ button {
   color: #92400e;
 }
 
+.weather-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.weather-status-actions a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .weather-main-row {
   display: flex;
   justify-content: space-between;

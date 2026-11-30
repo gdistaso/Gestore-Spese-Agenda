@@ -2354,7 +2354,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v18";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v19";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -6525,9 +6525,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
     fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=18.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=18.0", { cache: "no-store" }),
-    fetch("app.js?v=18.0", { cache: "no-store" }),
+    fetch("style.css?v=19.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=19.0", { cache: "no-store" }),
+    fetch("app.js?v=19.0", { cache: "no-store" }),
   ]);
 
   if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
@@ -6730,6 +6730,9 @@ if ("serviceWorker" in navigator && isHttpProtocol()) {
       });
 
       const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      if (reg && typeof reg.update === "function" && navigator.onLine) {
+        reg.update().catch(() => {});
+      }
       await requestPersistentStorageIfSupported();
       await hydrateNotesFromServiceWorkerCache();
 
@@ -9101,10 +9104,42 @@ function setWeatherControlsBusy(isBusy) {
   if (btnWeatherRefresh) btnWeatherRefresh.disabled = isBusy;
 }
 
-function renderWeatherStatusMessage(message, isError = false) {
+function renderWeatherStatusMessage(message, isError = false, actionType = "") {
   if (!weatherContentBody) return;
   const cls = isError ? "weather-error-state" : "weather-loading-state";
-  weatherContentBody.innerHTML = `<div class="${cls}">${escapeHtml(message)}</div>`;
+  let actionsHtml = "";
+
+  if (actionType === "auth") {
+    const currentHref = typeof window !== "undefined" ? window.location.href : "/";
+    actionsHtml = `
+      <div class="weather-status-actions">
+        <a href="${escapeHtml(currentHref)}" target="_blank" rel="noopener noreferrer" class="btn-outline btn-sm-export">🔗 Apri in nuova scheda</a>
+        <button type="button" id="btn-weather-troubleshooting" class="btn-outline btn-sm-export">🔧 Troubleshooting</button>
+        <button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">🔄 Riprova</button>
+      </div>
+    `;
+  } else if (actionType === "retry") {
+    actionsHtml = `
+      <div class="weather-status-actions">
+        <button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">🔄 Riprova</button>
+      </div>
+    `;
+  }
+
+  weatherContentBody.innerHTML = `<div class="${cls}"><div>${escapeHtml(message)}</div>${actionsHtml}</div>`;
+
+  const tsBtn = document.getElementById("btn-weather-troubleshooting");
+  if (tsBtn) {
+    tsBtn.addEventListener("click", () => {
+      if (typeof openTroubleshootingModal === "function") openTroubleshootingModal();
+    });
+  }
+  const retryBtn = document.getElementById("btn-weather-inline-retry");
+  if (retryBtn) {
+    retryBtn.addEventListener("click", () => {
+      fetchCurrentWeather(readSavedWeatherLocation(), false);
+    });
+  }
 }
 
 function formatWeatherObservedTime(isoStr) {
@@ -9218,7 +9253,8 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     renderWeatherStatusMessage(
       "Sei offline: il meteo attuale si aggiornerà automaticamente appena torni connesso.",
-      true
+      true,
+      "retry"
     );
     return;
   }
@@ -9227,17 +9263,50 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
   setWeatherControlsBusy(true);
   renderWeatherStatusMessage("Caricamento meteo attuale...");
 
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+
   try {
     const query = new URLSearchParams();
     if (locationObj?.type === "coords" && Number.isFinite(locationObj.lat) && Number.isFinite(locationObj.lng)) {
       query.set("lat", String(locationObj.lat));
       query.set("lng", String(locationObj.lng));
     } else {
-      const city = String(locationObj?.city || DEFAULT_WEATHER_LOCATION.city).trim();
+      const city = String(locationObj?.city || DEFAULT_WEATHER_LOCATION.city)
+        .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
       query.set("city", city || DEFAULT_WEATHER_LOCATION.city);
     }
 
-    const res = await fetch(`/api/weather?${query.toString()}`, { cache: "no-store" });
+    const res = await fetch(`/api/weather?${query.toString()}`, {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      signal: controller ? controller.signal : undefined,
+    });
+    if (timeoutId) clearTimeout(timeoutId);
+
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    const isHtmlOrAuthRedirect =
+      res.status === 401 ||
+      res.status === 403 ||
+      res.redirected ||
+      contentType.includes("text/html");
+
+    if (isHtmlOrAuthRedirect) {
+      if (reqId !== activeWeatherRequestId) return;
+      renderWeatherStatusMessage(
+        "Il browser sul dispositivo sta bloccando un cookie di sessione o l'accesso al servizio meteo locale. Apri l'app in una nuova scheda o usa Troubleshooting.",
+        true,
+        "auth"
+      );
+      if (typeof runConnectionDiagnostics === "function") {
+        runConnectionDiagnostics(false).catch(() => {});
+      }
+      return;
+    }
+
     const json = await res.json().catch(() => null);
 
     if (reqId !== activeWeatherRequestId) return;
@@ -9248,6 +9317,15 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
       }
       renderWeatherStatusMessage(
         "Servizio meteo temporaneamente non disponibile per limite richieste. Riprova più tardi.",
+        true,
+        "retry"
+      );
+      return;
+    }
+
+    if (res.status === 404 || json?.notFound === true) {
+      renderWeatherStatusMessage(
+        json?.error || "Località non trovata. Prova a scrivere città e paese (es. \"Bari, Italia\") oppure usa 📍.",
         true
       );
       return;
@@ -9255,8 +9333,9 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
 
     if (!res.ok || !json?.ok || !json?.data) {
       renderWeatherStatusMessage(
-        json?.error || "Impossibile caricare il meteo attuale. Controlla il nome della città e riprova.",
-        true
+        json?.error || "Servizio meteo momentaneamente non raggiungibile dal server. Riprova tra poco.",
+        true,
+        "retry"
       );
       return;
     }
@@ -9285,9 +9364,17 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
     }
 
     renderWeatherCardData(json.data);
-  } catch {
+  } catch (err) {
+    if (timeoutId) clearTimeout(timeoutId);
     if (reqId !== activeWeatherRequestId) return;
-    renderWeatherStatusMessage("Connessione al servizio meteo non riuscita. Riprova tra poco.", true);
+    const isTimeout = err && err.name === "AbortError";
+    renderWeatherStatusMessage(
+      isTimeout
+        ? "Connessione lenta: il servizio meteo non ha risposto in tempo. Riprova."
+        : "Connessione al servizio meteo non riuscita. Verifica rete o cookie in Troubleshooting.",
+      true,
+      "auth"
+    );
   } finally {
     if (reqId === activeWeatherRequestId) {
       setWeatherControlsBusy(false);
@@ -9306,12 +9393,17 @@ function initIndexWeatherWidget() {
   if (weatherCityForm) {
     weatherCityForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      const city = weatherCityInput ? weatherCityInput.value.trim() : "";
+      const rawVal = weatherCityInput ? weatherCityInput.value : "";
+      const city = rawVal
+        .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
       if (city.length < 2) {
         showToast("Inserisci almeno 2 caratteri per il nome della città.");
         if (weatherCityInput) weatherCityInput.focus();
         return;
       }
+      if (weatherCityInput) weatherCityInput.value = city;
       fetchCurrentWeather({ type: "city", city }, true);
     });
   }

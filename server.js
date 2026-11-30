@@ -463,6 +463,57 @@ function isMapsQuotaError(status, payload) {
   return errStatus === "RESOURCE_EXHAUSTED" || /quota|rate limit|resource_exhausted/i.test(errMsg);
 }
 
+function normalizeMobileCityQuery(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\s+/g, " ")
+    .replace(/^[,\s.;:]+|[,\s.;:]+$/g, "")
+    .trim()
+    .slice(0, 100);
+}
+
+async function fetchForwardGeocodeV4(apiKey, paramsObj) {
+  const geoUrl = new URL("https://geocode.googleapis.com/v4/geocode/address");
+  Object.entries(paramsObj).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== "") {
+      geoUrl.searchParams.set(k, String(v));
+    }
+  });
+  geoUrl.searchParams.set("languageCode", "it");
+
+  const geoRes = await fetch(geoUrl.toString(), {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": apiKey,
+      "X-Goog-FieldMask": "results.placeId,results.location,results.formattedAddress,results.addressComponents,results.types",
+      "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  const geoJson = await geoRes.json().catch(() => null);
+  return { geoRes, geoJson };
+}
+
+function isUsableGeocodeResult(result, targetCity) {
+  if (!result || typeof result !== "object") return false;
+  const lat = Number(result?.location?.latitude);
+  const lng = Number(result?.location?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+
+  const types = Array.isArray(result.types) ? result.types : [];
+  const isCountryOnly = types.includes("country") && types.length <= 2;
+  if (isCountryOnly) {
+    const cleanTarget = String(targetCity || "").trim().toLowerCase();
+    const formatted = String(result.formattedAddress || "").trim().toLowerCase();
+    return cleanTarget === formatted || cleanTarget === "italia" || cleanTarget === "italy";
+  }
+  return true;
+}
+
 app.get("/api/weather", async (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
 
@@ -474,7 +525,7 @@ app.get("/api/weather", async (req, res) => {
     });
   }
 
-  const rawCity = typeof req.query.city === "string" ? clampString(req.query.city, 100) : "";
+  const rawCity = normalizeMobileCityQuery(typeof req.query.city === "string" ? clampString(req.query.city, 100) : "");
   const hasLatLng = req.query.lat !== undefined && req.query.lng !== undefined;
 
   let lat = null;
@@ -494,19 +545,12 @@ app.get("/api/weather", async (req, res) => {
         return res.status(400).json({ ok: false, error: "Inserisci il nome di una città valida." });
       }
 
-      const geocodeUrl = `https://geocode.googleapis.com/v4/geocode/address/${encodeURIComponent(targetCity)}?languageCode=it`;
-      const geoRes = await fetch(geocodeUrl, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": "results.placeId,results.location,results.formattedAddress,results.addressComponents",
-          "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
-        },
-        signal: AbortSignal.timeout(5000),
+      const hasExplicitCommaCountry = targetCity.includes(",");
+      let { geoRes, geoJson } = await fetchForwardGeocodeV4(apiKey, {
+        "address.addressLines": targetCity,
+        ...(hasExplicitCommaCountry ? {} : { regionCode: "IT" }),
       });
 
-      const geoJson = await geoRes.json().catch(() => null);
       if (isMapsQuotaError(geoRes.status, geoJson)) {
         return res.status(429).json({
           ok: false,
@@ -518,14 +562,35 @@ app.get("/api/weather", async (req, res) => {
         throw new Error(`Geocode status ${geoRes.status}`);
       }
 
-      const first = Array.isArray(geoJson?.results) ? geoJson.results[0] : null;
+      let first = Array.isArray(geoJson?.results) ? geoJson.results[0] : null;
+      if (!isUsableGeocodeResult(first, targetCity) && !hasExplicitCommaCountry) {
+        first = null;
+        const retry = await fetchForwardGeocodeV4(apiKey, {
+          "address.locality": targetCity,
+          regionCode: "IT",
+        });
+        if (isMapsQuotaError(retry.geoRes.status, retry.geoJson)) {
+          return res.status(429).json({
+            ok: false,
+            quotaExceeded: true,
+            error: "Quota Google Maps Platform raggiunta.",
+          });
+        }
+        if (retry.geoRes.ok) {
+          const candidate = Array.isArray(retry.geoJson?.results) ? retry.geoJson.results[0] : null;
+          if (isUsableGeocodeResult(candidate, targetCity)) {
+            first = candidate;
+          }
+        }
+      }
+
       const gLat = Number(first?.location?.latitude);
       const gLng = Number(first?.location?.longitude);
-      if (!first || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
+      if (!isUsableGeocodeResult(first, targetCity) || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
         return res.status(404).json({
           ok: false,
           notFound: true,
-          error: `Località "${targetCity}" non trovata. Prova con un'altra città.`,
+          error: `Località "${targetCity}" non trovata. Prova a scrivere città e paese (es. "Bari, Italia").`,
         });
       }
       lat = gLat;
@@ -559,7 +624,7 @@ app.get("/api/weather", async (req, res) => {
       headers: {
         "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
       },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(8000),
     });
 
     const reversePromise = hasLatLng
@@ -575,7 +640,7 @@ app.get("/api/weather", async (req, res) => {
               "X-Goog-FieldMask": "results.placeId,results.formattedAddress,results.addressComponents",
               "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
             },
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(8000),
           }
         ).catch(() => null)
       : Promise.resolve(null);
