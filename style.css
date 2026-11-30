@@ -3729,6 +3729,72 @@ button {
   align-items: center;
 }
 
+.weather-manual-zone-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.weather-manual-zone-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #1e3a8a;
+  font-size: 0.92rem;
+}
+
+.weather-manual-zone-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 0.9fr 0.7fr;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .weather-manual-zone-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .weather-manual-zone-grid .weather-manual-field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.weather-manual-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.weather-manual-field label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.weather-manual-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 0.88rem;
+  border-radius: 8px;
+}
+
+.weather-manual-field-country input {
+  text-transform: uppercase;
+}
+
+.weather-manual-zone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .weather-main-row {
   display: flex;
   justify-content: space-between;

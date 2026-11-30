@@ -124,6 +124,63 @@
         <div id="weather-content-body" class="weather-content-body">
           <div class="weather-loading-state">Caricamento meteo attuale...</div>
         </div>
+        <form id="weather-manual-zone-panel" class="weather-manual-zone-panel" style="display: none;" aria-label="Seleziona manualmente la tua zona">
+          <div class="weather-manual-zone-header">
+            <strong>📍 Seleziona manualmente la tua zona</strong>
+            <button type="button" id="btn-weather-manual-close" class="btn-icon-action" aria-label="Chiudi selezione manuale">✕</button>
+          </div>
+          <p class="section-hint">Inserisci il CAP e/o il codice nazione (es. IT, CH, FR) per maggiore precisione da mobile.</p>
+          <div class="weather-manual-zone-grid">
+            <div class="weather-manual-field">
+              <label for="weather-manual-city">Città / Località (opz. se usi il CAP)</label>
+              <input
+                type="text"
+                id="weather-manual-city"
+                placeholder="Es. Roma, Milano, Lugano"
+                autocomplete="address-level2"
+                maxlength="80"
+              >
+            </div>
+            <div class="weather-manual-field">
+              <label for="weather-manual-postal">CAP / Codice Postale</label>
+              <input
+                type="text"
+                id="weather-manual-postal"
+                placeholder="Es. 00184"
+                inputmode="text"
+                autocomplete="postal-code"
+                maxlength="16"
+              >
+            </div>
+            <div class="weather-manual-field weather-manual-field-country">
+              <label for="weather-manual-country">Codice Nazione</label>
+              <input
+                type="text"
+                id="weather-manual-country"
+                list="weather-country-codes"
+                value="IT"
+                placeholder="IT"
+                maxlength="2"
+                autocomplete="country"
+              >
+              <datalist id="weather-country-codes">
+                <option value="IT">Italia</option>
+                <option value="CH">Svizzera</option>
+                <option value="SM">San Marino</option>
+                <option value="FR">Francia</option>
+                <option value="DE">Germania</option>
+                <option value="ES">Spagna</option>
+                <option value="AT">Austria</option>
+                <option value="GB">Regno Unito</option>
+                <option value="US">Stati Uniti</option>
+              </datalist>
+            </div>
+          </div>
+          <div class="weather-manual-zone-actions">
+            <button type="submit" id="btn-weather-manual-apply" class="btn-outline-primary btn-sm-export">🔍 Applica zona</button>
+            <button type="button" id="btn-weather-manual-cancel" class="btn-outline btn-sm-export">Annulla</button>
+          </div>
+        </form>
       </section>
 
       <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->

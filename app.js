@@ -8996,6 +8996,13 @@ const btnWeatherSearch = document.getElementById("btn-weather-search");
 const btnWeatherGps = document.getElementById("btn-weather-gps");
 const btnWeatherRefresh = document.getElementById("btn-weather-refresh");
 const weatherContentBody = document.getElementById("weather-content-body");
+const weatherManualZonePanel = document.getElementById("weather-manual-zone-panel");
+const weatherManualCityInput = document.getElementById("weather-manual-city");
+const weatherManualPostalInput = document.getElementById("weather-manual-postal");
+const weatherManualCountryInput = document.getElementById("weather-manual-country");
+const btnWeatherManualClose = document.getElementById("btn-weather-manual-close");
+const btnWeatherManualCancel = document.getElementById("btn-weather-manual-cancel");
+const btnWeatherManualApply = document.getElementById("btn-weather-manual-apply");
 
 let activeWeatherRequestId = 0;
 
@@ -9024,6 +9031,20 @@ function readSavedWeatherLocation() {
         lng: Number(parsed.lng),
         label: typeof parsed.label === "string" ? parsed.label.trim() : "",
       };
+    }
+    if (parsed && parsed.type === "zone") {
+      const city = typeof parsed.city === "string" ? parsed.city.trim().slice(0, 80) : "";
+      const postalCode = typeof parsed.postalCode === "string" ? parsed.postalCode.trim().slice(0, 16) : "";
+      const countryCode = typeof parsed.countryCode === "string" ? parsed.countryCode.trim().toUpperCase().slice(0, 2) : "";
+      if (city || postalCode) {
+        return {
+          type: "zone",
+          city,
+          postalCode,
+          countryCode,
+          label: typeof parsed.label === "string" ? parsed.label.trim() : "",
+        };
+      }
     }
     if (parsed && parsed.type === "city" && typeof parsed.city === "string" && parsed.city.trim()) {
       return { type: "city", city: parsed.city.trim().slice(0, 100) };
@@ -9102,32 +9123,89 @@ function setWeatherControlsBusy(isBusy) {
   if (btnWeatherSearch) btnWeatherSearch.disabled = isBusy;
   if (btnWeatherGps) btnWeatherGps.disabled = isBusy;
   if (btnWeatherRefresh) btnWeatherRefresh.disabled = isBusy;
+  if (btnWeatherManualApply) btnWeatherManualApply.disabled = isBusy;
+}
+
+function openManualZonePanel(prefillCity = "") {
+  if (!weatherManualZonePanel) return;
+  const saved = readSavedWeatherLocation();
+  const quickVal = weatherCityInput ? weatherCityInput.value.trim() : "";
+  const cityVal =
+    prefillCity ||
+    quickVal ||
+    (saved.type === "zone" || saved.type === "city" ? saved.city || "" : "");
+
+  if (weatherManualCityInput) {
+    weatherManualCityInput.value = cityVal;
+  }
+  if (weatherManualPostalInput) {
+    weatherManualPostalInput.value = saved.type === "zone" ? saved.postalCode || "" : "";
+  }
+  if (weatherManualCountryInput) {
+    weatherManualCountryInput.value =
+      saved.type === "zone" && saved.countryCode ? saved.countryCode : "IT";
+  }
+
+  weatherManualZonePanel.style.display = "flex";
+  if (weatherManualPostalInput && cityVal) {
+    weatherManualPostalInput.focus();
+  } else if (weatherManualCityInput) {
+    weatherManualCityInput.focus();
+  }
+}
+
+function closeManualZonePanel() {
+  if (weatherManualZonePanel) {
+    weatherManualZonePanel.style.display = "none";
+  }
 }
 
 function renderWeatherStatusMessage(message, isError = false, actionType = "") {
   if (!weatherContentBody) return;
   const cls = isError ? "weather-error-state" : "weather-loading-state";
-  let actionsHtml = "";
+  const buttons = [];
 
-  if (actionType === "auth") {
-    const currentHref = typeof window !== "undefined" ? window.location.href : "/";
-    actionsHtml = `
-      <div class="weather-status-actions">
-        <a href="${escapeHtml(currentHref)}" target="_blank" rel="noopener noreferrer" class="btn-outline btn-sm-export">🔗 Apri in nuova scheda</a>
-        <button type="button" id="btn-weather-troubleshooting" class="btn-outline btn-sm-export">🔧 Troubleshooting</button>
-        <button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">🔄 Riprova</button>
-      </div>
-    `;
-  } else if (actionType === "retry") {
-    actionsHtml = `
-      <div class="weather-status-actions">
-        <button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">🔄 Riprova</button>
-      </div>
-    `;
+  if (isError || actionType === "manual" || actionType === "gps") {
+    buttons.push(
+      `<button type="button" id="btn-weather-manual-zone" class="btn-outline-primary btn-sm-export">📍 Seleziona manualmente la tua zona</button>`
+    );
   }
+
+  if (actionType === "gps") {
+    buttons.push(
+      `<button type="button" id="btn-weather-retry-gps" class="btn-outline btn-sm-export">🔄 Riprova GPS</button>`,
+      `<button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">↩️ Ultima zona salvata</button>`
+    );
+  } else if (actionType === "auth") {
+    const currentHref = typeof window !== "undefined" ? window.location.href : "/";
+    buttons.push(
+      `<a href="${escapeHtml(currentHref)}" target="_blank" rel="noopener noreferrer" class="btn-outline btn-sm-export">🔗 Apri in nuova scheda</a>`,
+      `<button type="button" id="btn-weather-troubleshooting" class="btn-outline btn-sm-export">🔧 Troubleshooting</button>`,
+      `<button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">🔄 Riprova</button>`
+    );
+  } else if (actionType === "retry") {
+    buttons.push(
+      `<button type="button" id="btn-weather-inline-retry" class="btn-outline btn-sm-export">🔄 Riprova</button>`
+    );
+  }
+
+  const actionsHtml =
+    buttons.length > 0 ? `<div class="weather-status-actions">${buttons.join("")}</div>` : "";
 
   weatherContentBody.innerHTML = `<div class="${cls}"><div>${escapeHtml(message)}</div>${actionsHtml}</div>`;
 
+  const manualZoneBtn = document.getElementById("btn-weather-manual-zone");
+  if (manualZoneBtn) {
+    manualZoneBtn.addEventListener("click", () => {
+      openManualZonePanel();
+    });
+  }
+  const retryGpsBtn = document.getElementById("btn-weather-retry-gps");
+  if (retryGpsBtn && btnWeatherGps) {
+    retryGpsBtn.addEventListener("click", () => {
+      btnWeatherGps.click();
+    });
+  }
   const tsBtn = document.getElementById("btn-weather-troubleshooting");
   if (tsBtn) {
     tsBtn.addEventListener("click", () => {
@@ -9271,6 +9349,23 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
     if (locationObj?.type === "coords" && Number.isFinite(locationObj.lat) && Number.isFinite(locationObj.lng)) {
       query.set("lat", String(locationObj.lat));
       query.set("lng", String(locationObj.lng));
+    } else if (locationObj?.type === "zone") {
+      const city = String(locationObj.city || "")
+        .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
+      const postalCode = String(locationObj.postalCode || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9\s-]/g, "");
+      const countryCode = String(locationObj.countryCode || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z]/g, "")
+        .slice(0, 2);
+      if (city) query.set("city", city);
+      if (postalCode) query.set("postalCode", postalCode);
+      if (countryCode) query.set("countryCode", countryCode);
     } else {
       const city = String(locationObj?.city || DEFAULT_WEATHER_LOCATION.city)
         .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
@@ -9297,7 +9392,7 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
     if (isHtmlOrAuthRedirect) {
       if (reqId !== activeWeatherRequestId) return;
       renderWeatherStatusMessage(
-        "Il browser sul dispositivo sta bloccando un cookie di sessione o l'accesso al servizio meteo locale. Apri l'app in una nuova scheda o usa Troubleshooting.",
+        "Il browser sul dispositivo sta bloccando un cookie di sessione o l'accesso al servizio meteo locale. Apri l'app in una nuova scheda o usa la selezione manuale.",
         true,
         "auth"
       );
@@ -9323,17 +9418,18 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
       return;
     }
 
-    if (res.status === 404 || json?.notFound === true) {
+    if (res.status === 404 || json?.notFound === true || res.status === 400) {
       renderWeatherStatusMessage(
-        json?.error || "Località non trovata. Prova a scrivere città e paese (es. \"Bari, Italia\") oppure usa 📍.",
-        true
+        json?.error || "Località non trovata. Usa il pulsante qui sotto per inserire città, CAP o codice nazione.",
+        true,
+        "manual"
       );
       return;
     }
 
     if (!res.ok || !json?.ok || !json?.data) {
       renderWeatherStatusMessage(
-        json?.error || "Servizio meteo momentaneamente non raggiungibile dal server. Riprova tra poco.",
+        json?.error || "Servizio meteo momentaneamente non raggiungibile dal server. Riprova o seleziona manualmente la zona.",
         true,
         "retry"
       );
@@ -9346,6 +9442,14 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
           type: "coords",
           lat: locationObj.lat,
           lng: locationObj.lng,
+          label: json.data.locationName || "",
+        });
+      } else if (locationObj?.type === "zone") {
+        saveWeatherLocation({
+          type: "zone",
+          city: String(locationObj.city || ""),
+          postalCode: String(locationObj.postalCode || ""),
+          countryCode: String(locationObj.countryCode || ""),
           label: json.data.locationName || "",
         });
       } else {
@@ -9363,6 +9467,7 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
           : String(json.data.locationName || "");
     }
 
+    closeManualZonePanel();
     renderWeatherCardData(json.data);
   } catch (err) {
     if (timeoutId) clearTimeout(timeoutId);
@@ -9370,8 +9475,8 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
     const isTimeout = err && err.name === "AbortError";
     renderWeatherStatusMessage(
       isTimeout
-        ? "Connessione lenta: il servizio meteo non ha risposto in tempo. Riprova."
-        : "Connessione al servizio meteo non riuscita. Verifica rete o cookie in Troubleshooting.",
+        ? "Connessione lenta: il servizio meteo non ha risposto in tempo. Riprova o seleziona manualmente la tua zona."
+        : "Connessione al servizio meteo non riuscita. Verifica rete, cookie o seleziona manualmente la tua zona.",
       true,
       "auth"
     );
@@ -9387,7 +9492,14 @@ function initIndexWeatherWidget() {
 
   const saved = readSavedWeatherLocation();
   if (weatherCityInput) {
-    weatherCityInput.value = saved.type === "city" ? saved.city : saved.label || "";
+    if (saved.type === "city") {
+      weatherCityInput.value = saved.city;
+    } else if (saved.type === "zone") {
+      weatherCityInput.value =
+        saved.label || [saved.city, saved.postalCode, saved.countryCode].filter(Boolean).join(", ");
+    } else {
+      weatherCityInput.value = saved.label || "";
+    }
   }
 
   if (weatherCityForm) {
@@ -9399,8 +9511,8 @@ function initIndexWeatherWidget() {
         .replace(/\s+/g, " ")
         .trim();
       if (city.length < 2) {
-        showToast("Inserisci almeno 2 caratteri per il nome della città.");
-        if (weatherCityInput) weatherCityInput.focus();
+        showToast("Inserisci almeno 2 caratteri oppure usa la selezione manuale con CAP.");
+        openManualZonePanel("");
         return;
       }
       if (weatherCityInput) weatherCityInput.value = city;
@@ -9408,10 +9520,64 @@ function initIndexWeatherWidget() {
     });
   }
 
+  if (weatherManualZonePanel) {
+    weatherManualZonePanel.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const city = (weatherManualCityInput ? weatherManualCityInput.value : "")
+        .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
+      const postalCode = (weatherManualPostalInput ? weatherManualPostalInput.value : "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9\s-]/g, "");
+      const rawCountry = (weatherManualCountryInput ? weatherManualCountryInput.value : "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z]/g, "");
+
+      if (rawCountry && rawCountry.length !== 2) {
+        showToast("Il codice nazione deve essere di 2 lettere (es. IT, CH, FR).");
+        if (weatherManualCountryInput) weatherManualCountryInput.focus();
+        return;
+      }
+      if (city.length < 2 && postalCode.length < 3) {
+        showToast("Inserisci almeno la città o un CAP valido (min. 3 caratteri).");
+        if (weatherManualPostalInput) weatherManualPostalInput.focus();
+        return;
+      }
+
+      if (weatherManualCityInput) weatherManualCityInput.value = city;
+      if (weatherManualPostalInput) weatherManualPostalInput.value = postalCode;
+      if (weatherManualCountryInput) weatherManualCountryInput.value = rawCountry;
+
+      fetchCurrentWeather(
+        {
+          type: "zone",
+          city,
+          postalCode,
+          countryCode: rawCountry,
+        },
+        true
+      );
+    });
+  }
+
+  if (btnWeatherManualClose) {
+    btnWeatherManualClose.addEventListener("click", closeManualZonePanel);
+  }
+  if (btnWeatherManualCancel) {
+    btnWeatherManualCancel.addEventListener("click", closeManualZonePanel);
+  }
+
   if (btnWeatherGps) {
     btnWeatherGps.addEventListener("click", () => {
       if (typeof navigator === "undefined" || !navigator.geolocation) {
-        showToast("Geolocalizzazione non supportata su questo browser.");
+        renderWeatherStatusMessage(
+          "Geolocalizzazione non supportata da questo browser. Seleziona manualmente la tua zona con città, CAP o codice nazione.",
+          true,
+          "gps"
+        );
         return;
       }
       setWeatherControlsBusy(true);
@@ -9429,12 +9595,19 @@ function initIndexWeatherWidget() {
         },
         (err) => {
           setWeatherControlsBusy(false);
+          let reasonMsg = "Impossibile rilevare la posizione GPS dal dispositivo.";
           if (err && err.code === 1) {
-            showToast("Permesso posizione negato. Puoi cercare manualmente la città.");
-          } else {
-            showToast("Impossibile rilevare la posizione GPS.");
+            reasonMsg = "Permesso di geolocalizzazione negato dal browser o dal dispositivo.";
+          } else if (err && err.code === 2) {
+            reasonMsg = "Posizione GPS momentaneamente non disponibile sul dispositivo.";
+          } else if (err && err.code === 3) {
+            reasonMsg = "Rilevamento posizione GPS scaduto (timeout).";
           }
-          fetchCurrentWeather(readSavedWeatherLocation(), false);
+          renderWeatherStatusMessage(
+            `${reasonMsg} Seleziona manualmente la tua zona inserendo città, CAP o codice nazione.`,
+            true,
+            "gps"
+          );
         },
         { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
       );

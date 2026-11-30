@@ -498,7 +498,7 @@ async function fetchForwardGeocodeV4(apiKey, paramsObj) {
   return { geoRes, geoJson };
 }
 
-function isUsableGeocodeResult(result, targetCity) {
+function isUsableGeocodeResult(result, targetCity, hasPostalCode = false) {
   if (!result || typeof result !== "object") return false;
   const lat = Number(result?.location?.latitude);
   const lng = Number(result?.location?.longitude);
@@ -507,11 +507,28 @@ function isUsableGeocodeResult(result, targetCity) {
   const types = Array.isArray(result.types) ? result.types : [];
   const isCountryOnly = types.includes("country") && types.length <= 2;
   if (isCountryOnly) {
+    if (hasPostalCode) return false;
     const cleanTarget = String(targetCity || "").trim().toLowerCase();
     const formatted = String(result.formattedAddress || "").trim().toLowerCase();
     return cleanTarget === formatted || cleanTarget === "italia" || cleanTarget === "italy";
   }
   return true;
+}
+
+function normalizePostalCode(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s-]/g, "")
+    .replace(/\s+/g, " ")
+    .slice(0, 16);
+}
+
+function normalizeCountryCode(raw) {
+  if (typeof raw !== "string") return "";
+  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  return clean.length === 2 ? clean : "";
 }
 
 app.get("/api/weather", async (req, res) => {
@@ -526,11 +543,13 @@ app.get("/api/weather", async (req, res) => {
   }
 
   const rawCity = normalizeMobileCityQuery(typeof req.query.city === "string" ? clampString(req.query.city, 100) : "");
+  const postalCode = normalizePostalCode(typeof req.query.postalCode === "string" ? req.query.postalCode : "");
+  const countryCode = normalizeCountryCode(typeof req.query.countryCode === "string" ? req.query.countryCode : "");
   const hasLatLng = req.query.lat !== undefined && req.query.lng !== undefined;
 
   let lat = null;
   let lng = null;
-  let locationName = rawCity;
+  let locationName = rawCity || postalCode;
 
   try {
     if (hasLatLng) {
@@ -539,6 +558,75 @@ app.get("/api/weather", async (req, res) => {
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
         return res.status(400).json({ ok: false, error: "Coordinate geografiche non valide." });
       }
+    } else if (postalCode || countryCode) {
+      if (!rawCity && postalCode.length < 3) {
+        return res.status(400).json({
+          ok: false,
+          error: "Inserisci almeno una città valida oppure un CAP di almeno 3 caratteri.",
+        });
+      }
+
+      const effectiveRegion = countryCode || "IT";
+      const structuredParams = {
+        regionCode: effectiveRegion,
+        ...(rawCity ? { "address.locality": rawCity } : {}),
+        ...(postalCode ? { "address.postalCode": postalCode } : {}),
+        ...(countryCode ? { "address.regionCode": countryCode } : {}),
+      };
+
+      let { geoRes, geoJson } = await fetchForwardGeocodeV4(apiKey, structuredParams);
+      if (isMapsQuotaError(geoRes.status, geoJson)) {
+        return res.status(429).json({
+          ok: false,
+          quotaExceeded: true,
+          error: "Quota Google Maps Platform raggiunta.",
+        });
+      }
+      if (!geoRes.ok) {
+        throw new Error(`Geocode status ${geoRes.status}`);
+      }
+
+      let first = Array.isArray(geoJson?.results) ? geoJson.results[0] : null;
+      if (!isUsableGeocodeResult(first, rawCity, Boolean(postalCode))) {
+        first = null;
+        const combinedLine = [rawCity, postalCode, countryCode].filter(Boolean).join(", ");
+        if (combinedLine) {
+          const retry = await fetchForwardGeocodeV4(apiKey, {
+            "address.addressLines": combinedLine,
+            regionCode: effectiveRegion,
+          });
+          if (isMapsQuotaError(retry.geoRes.status, retry.geoJson)) {
+            return res.status(429).json({
+              ok: false,
+              quotaExceeded: true,
+              error: "Quota Google Maps Platform raggiunta.",
+            });
+          }
+          if (retry.geoRes.ok) {
+            const candidate = Array.isArray(retry.geoJson?.results) ? retry.geoJson.results[0] : null;
+            if (isUsableGeocodeResult(candidate, rawCity, Boolean(postalCode))) {
+              first = candidate;
+            }
+          }
+        }
+      }
+
+      const gLat = Number(first?.location?.latitude);
+      const gLng = Number(first?.location?.longitude);
+      if (!isUsableGeocodeResult(first, rawCity, Boolean(postalCode)) || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
+        const labelDesc = [rawCity, postalCode, countryCode].filter(Boolean).join(" ");
+        return res.status(404).json({
+          ok: false,
+          notFound: true,
+          error: `Zona "${labelDesc}" non trovata. Verifica CAP, città e codice nazione.`,
+        });
+      }
+      lat = gLat;
+      lng = gLng;
+      locationName = extractLocalityNameFromGeocodeResult(
+        first,
+        [rawCity, postalCode, countryCode].filter(Boolean).join(", ")
+      );
     } else {
       const targetCity = rawCity || "Roma, Italia";
       if (targetCity.length < 2) {
@@ -563,7 +651,7 @@ app.get("/api/weather", async (req, res) => {
       }
 
       let first = Array.isArray(geoJson?.results) ? geoJson.results[0] : null;
-      if (!isUsableGeocodeResult(first, targetCity) && !hasExplicitCommaCountry) {
+      if (!isUsableGeocodeResult(first, targetCity, false) && !hasExplicitCommaCountry) {
         first = null;
         const retry = await fetchForwardGeocodeV4(apiKey, {
           "address.locality": targetCity,
@@ -578,7 +666,7 @@ app.get("/api/weather", async (req, res) => {
         }
         if (retry.geoRes.ok) {
           const candidate = Array.isArray(retry.geoJson?.results) ? retry.geoJson.results[0] : null;
-          if (isUsableGeocodeResult(candidate, targetCity)) {
+          if (isUsableGeocodeResult(candidate, targetCity, false)) {
             first = candidate;
           }
         }
@@ -586,11 +674,11 @@ app.get("/api/weather", async (req, res) => {
 
       const gLat = Number(first?.location?.latitude);
       const gLng = Number(first?.location?.longitude);
-      if (!isUsableGeocodeResult(first, targetCity) || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
+      if (!isUsableGeocodeResult(first, targetCity, false) || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
         return res.status(404).json({
           ok: false,
           notFound: true,
-          error: `Località "${targetCity}" non trovata. Prova a scrivere città e paese (es. "Bari, Italia").`,
+          error: `Località "${targetCity}" non trovata. Prova a selezionare manualmente la tua zona con CAP o codice nazione.`,
         });
       }
       lat = gLat;
