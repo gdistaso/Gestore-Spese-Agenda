@@ -384,6 +384,19 @@ function getGoogleMapsApiKey() {
   return typeof raw === "string" ? raw.trim() : "";
 }
 
+function getOpenWeatherMapApiKey() {
+  const raw = process.env.OPENWEATHERMAP_API_KEY || "";
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+const ALLOWED_WEATHER_PROVIDERS = new Set(["auto", "openweathermap", "google", "openmeteo"]);
+
+function normalizeWeatherProvider(raw) {
+  if (typeof raw !== "string") return "auto";
+  const clean = raw.trim().toLowerCase();
+  return ALLOWED_WEATHER_PROVIDERS.has(clean) ? clean : "auto";
+}
+
 function extractLocalityNameFromGeocodeResult(result, fallback = "") {
   if (!result || typeof result !== "object") return clampString(fallback, 70);
   const comps = Array.isArray(result.addressComponents) ? result.addressComponents : [];
@@ -454,6 +467,49 @@ function mapWeatherConditionTypeToItalian(typeCode, fallbackText = "") {
   };
   if (typeCode && dict[typeCode]) return dict[typeCode];
   return clampString(fallbackText, 60) || "Variabile";
+}
+
+function mapOwmIdToConditionType(owmId) {
+  const id = Number(owmId);
+  if (!Number.isFinite(id)) return "PARTLY_CLOUDY";
+  if (id >= 200 && id < 300) return "THUNDERSTORM";
+  if (id >= 300 && id < 400) return "LIGHT_RAIN";
+  if (id >= 500 && id <= 501) return "LIGHT_TO_MODERATE_RAIN";
+  if (id >= 502 && id < 600) return "HEAVY_RAIN";
+  if (id === 611 || id === 612 || id === 613) return "RAIN_AND_SNOW";
+  if (id >= 600 && id < 700) return "SNOW";
+  if (id >= 700 && id < 800) return "MOSTLY_CLOUDY";
+  if (id === 800) return "CLEAR";
+  if (id === 801 || id === 802) return "PARTLY_CLOUDY";
+  if (id === 803) return "MOSTLY_CLOUDY";
+  if (id === 804) return "CLOUDY";
+  return "PARTLY_CLOUDY";
+}
+
+function mapWmoCodeToWeatherInfo(wmoCode) {
+  const code = Number(wmoCode);
+  if (code === 0) return { type: "CLEAR", text: "Sereno" };
+  if (code === 1) return { type: "MOSTLY_CLEAR", text: "Prevalentemente sereno" };
+  if (code === 2) return { type: "PARTLY_CLOUDY", text: "Parzialmente nuvoloso" };
+  if (code === 3) return { type: "CLOUDY", text: "Nuvoloso" };
+  if (code === 45 || code === 48) return { type: "MOSTLY_CLOUDY", text: "Nebbia o foschia" };
+  if (code === 51 || code === 53 || code === 55) return { type: "LIGHT_RAIN", text: "Pioviggine" };
+  if (code === 56 || code === 57) return { type: "RAIN_AND_SNOW", text: "Pioggia gelata" };
+  if (code === 61 || code === 80) return { type: "LIGHT_RAIN", text: "Pioggia leggera" };
+  if (code === 63 || code === 81) return { type: "RAIN", text: "Pioggia moderata" };
+  if (code === 65 || code === 82) return { type: "HEAVY_RAIN", text: "Pioggia forte" };
+  if (code === 66 || code === 67) return { type: "RAIN_AND_SNOW", text: "Pioggia mista a neve" };
+  if (code === 71 || code === 73 || code === 77 || code === 85) return { type: "SNOW", text: "Neve" };
+  if (code === 75 || code === 86) return { type: "HEAVY_SNOW", text: "Neve intensa" };
+  if (code === 95) return { type: "THUNDERSTORM", text: "Temporale" };
+  if (code === 96 || code === 99) return { type: "HEAVY_THUNDERSTORM", text: "Temporale con grandine" };
+  return { type: "PARTLY_CLOUDY", text: "Variabile" };
+}
+
+function capitalizeItalianPhrase(str) {
+  const clean = clampString(str, 60);
+  if (!clean) return "";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
 function isMapsQuotaError(status, payload) {
@@ -531,41 +587,13 @@ function normalizeCountryCode(raw) {
   return clean.length === 2 ? clean : "";
 }
 
-app.get("/api/weather", async (req, res) => {
-  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-
-  const apiKey = getGoogleMapsApiKey();
-  if (!apiKey) {
-    return res.status(503).json({
-      ok: false,
-      error: "Servizio meteo Google Maps non configurato sul server.",
-    });
-  }
-
-  const rawCity = normalizeMobileCityQuery(typeof req.query.city === "string" ? clampString(req.query.city, 100) : "");
-  const postalCode = normalizePostalCode(typeof req.query.postalCode === "string" ? req.query.postalCode : "");
-  const countryCode = normalizeCountryCode(typeof req.query.countryCode === "string" ? req.query.countryCode : "");
-  const hasLatLng = req.query.lat !== undefined && req.query.lng !== undefined;
-
-  let lat = null;
-  let lng = null;
+async function fetchGoogleWeatherPayload({ apiKey, rawCity, postalCode, countryCode, latParam, lngParam, hasLatLng }) {
+  let lat = latParam;
+  let lng = lngParam;
   let locationName = rawCity || postalCode;
 
-  try {
-    if (hasLatLng) {
-      lat = Number(req.query.lat);
-      lng = Number(req.query.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-        return res.status(400).json({ ok: false, error: "Coordinate geografiche non valide." });
-      }
-    } else if (postalCode || countryCode) {
-      if (!rawCity && postalCode.length < 3) {
-        return res.status(400).json({
-          ok: false,
-          error: "Inserisci almeno una città valida oppure un CAP di almeno 3 caratteri.",
-        });
-      }
-
+  if (!hasLatLng) {
+    if (postalCode || countryCode) {
       const effectiveRegion = countryCode || "IT";
       const structuredParams = {
         regionCode: effectiveRegion,
@@ -576,11 +604,7 @@ app.get("/api/weather", async (req, res) => {
 
       let { geoRes, geoJson } = await fetchForwardGeocodeV4(apiKey, structuredParams);
       if (isMapsQuotaError(geoRes.status, geoJson)) {
-        return res.status(429).json({
-          ok: false,
-          quotaExceeded: true,
-          error: "Quota Google Maps Platform raggiunta.",
-        });
+        return { status: 429, quotaExceeded: true, error: "Quota Google Maps Platform raggiunta." };
       }
       if (!geoRes.ok) {
         throw new Error(`Geocode status ${geoRes.status}`);
@@ -596,11 +620,7 @@ app.get("/api/weather", async (req, res) => {
             regionCode: effectiveRegion,
           });
           if (isMapsQuotaError(retry.geoRes.status, retry.geoJson)) {
-            return res.status(429).json({
-              ok: false,
-              quotaExceeded: true,
-              error: "Quota Google Maps Platform raggiunta.",
-            });
+            return { status: 429, quotaExceeded: true, error: "Quota Google Maps Platform raggiunta." };
           }
           if (retry.geoRes.ok) {
             const candidate = Array.isArray(retry.geoJson?.results) ? retry.geoJson.results[0] : null;
@@ -615,11 +635,11 @@ app.get("/api/weather", async (req, res) => {
       const gLng = Number(first?.location?.longitude);
       if (!isUsableGeocodeResult(first, rawCity, Boolean(postalCode)) || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
         const labelDesc = [rawCity, postalCode, countryCode].filter(Boolean).join(" ");
-        return res.status(404).json({
-          ok: false,
+        return {
+          status: 404,
           notFound: true,
           error: `Zona "${labelDesc}" non trovata. Verifica CAP, città e codice nazione.`,
-        });
+        };
       }
       lat = gLat;
       lng = gLng;
@@ -629,10 +649,6 @@ app.get("/api/weather", async (req, res) => {
       );
     } else {
       const targetCity = rawCity || "Roma, Italia";
-      if (targetCity.length < 2) {
-        return res.status(400).json({ ok: false, error: "Inserisci il nome di una città valida." });
-      }
-
       const hasExplicitCommaCountry = targetCity.includes(",");
       let { geoRes, geoJson } = await fetchForwardGeocodeV4(apiKey, {
         "address.addressLines": targetCity,
@@ -640,11 +656,7 @@ app.get("/api/weather", async (req, res) => {
       });
 
       if (isMapsQuotaError(geoRes.status, geoJson)) {
-        return res.status(429).json({
-          ok: false,
-          quotaExceeded: true,
-          error: "Quota Google Maps Platform raggiunta.",
-        });
+        return { status: 429, quotaExceeded: true, error: "Quota Google Maps Platform raggiunta." };
       }
       if (!geoRes.ok) {
         throw new Error(`Geocode status ${geoRes.status}`);
@@ -658,11 +670,7 @@ app.get("/api/weather", async (req, res) => {
           regionCode: "IT",
         });
         if (isMapsQuotaError(retry.geoRes.status, retry.geoJson)) {
-          return res.status(429).json({
-            ok: false,
-            quotaExceeded: true,
-            error: "Quota Google Maps Platform raggiunta.",
-          });
+          return { status: 429, quotaExceeded: true, error: "Quota Google Maps Platform raggiunta." };
         }
         if (retry.geoRes.ok) {
           const candidate = Array.isArray(retry.geoJson?.results) ? retry.geoJson.results[0] : null;
@@ -675,138 +683,584 @@ app.get("/api/weather", async (req, res) => {
       const gLat = Number(first?.location?.latitude);
       const gLng = Number(first?.location?.longitude);
       if (!isUsableGeocodeResult(first, targetCity, false) || !Number.isFinite(gLat) || !Number.isFinite(gLng)) {
-        return res.status(404).json({
-          ok: false,
+        return {
+          status: 404,
           notFound: true,
           error: `Località "${targetCity}" non trovata. Prova a selezionare manualmente la tua zona con CAP o codice nazione.`,
-        });
+        };
       }
       lat = gLat;
       lng = gLng;
       locationName = extractLocalityNameFromGeocodeResult(first, targetCity);
     }
+  }
 
-    const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)}`;
-    const now = Date.now();
-    const cachedEntry = weatherMemoryCache.get(cacheKey);
-    if (cachedEntry && now - cachedEntry.fetchedAt < WEATHER_CACHE_TTL_MS) {
-      return res.json({
-        ok: true,
-        source: "cache",
-        data: {
-          ...cachedEntry.data,
-          locationName: locationName || cachedEntry.data.locationName,
-        },
-      });
-    }
-
-    const weatherUrl = new URL("https://weather.googleapis.com/v1/currentConditions:lookup");
-    weatherUrl.searchParams.set("key", apiKey);
-    weatherUrl.searchParams.set("location.latitude", String(lat));
-    weatherUrl.searchParams.set("location.longitude", String(lng));
-    weatherUrl.searchParams.set("unitsSystem", "METRIC");
-    weatherUrl.searchParams.set("languageCode", "it");
-
-    const weatherPromise = fetch(weatherUrl.toString(), {
-      method: "GET",
-      headers: {
-        "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
+  const cacheKey = `google:${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const now = Date.now();
+  const cachedEntry = weatherMemoryCache.get(cacheKey);
+  if (cachedEntry && now - cachedEntry.fetchedAt < WEATHER_CACHE_TTL_MS) {
+    return {
+      status: 200,
+      source: "cache",
+      data: {
+        ...cachedEntry.data,
+        locationName: locationName || cachedEntry.data.locationName,
       },
-      signal: AbortSignal.timeout(8000),
-    });
+    };
+  }
 
-    const reversePromise = hasLatLng
-      ? fetch(
-          `https://geocode.googleapis.com/v4/geocode/location?location.latitude=${encodeURIComponent(
-            String(lat)
-          )}&location.longitude=${encodeURIComponent(String(lng))}&languageCode=it`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Goog-Api-Key": apiKey,
-              "X-Goog-FieldMask": "results.placeId,results.formattedAddress,results.addressComponents",
-              "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
-            },
-            signal: AbortSignal.timeout(8000),
-          }
-        ).catch(() => null)
-      : Promise.resolve(null);
+  const weatherUrl = new URL("https://weather.googleapis.com/v1/currentConditions:lookup");
+  weatherUrl.searchParams.set("key", apiKey);
+  weatherUrl.searchParams.set("location.latitude", String(lat));
+  weatherUrl.searchParams.set("location.longitude", String(lng));
+  weatherUrl.searchParams.set("unitsSystem", "METRIC");
+  weatherUrl.searchParams.set("languageCode", "it");
 
-    const [weatherRes, revRes] = await Promise.all([weatherPromise, reversePromise]);
-    const weatherJson = await weatherRes.json().catch(() => null);
+  const weatherPromise = fetch(weatherUrl.toString(), {
+    method: "GET",
+    headers: {
+      "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
 
-    if (isMapsQuotaError(weatherRes.status, weatherJson)) {
-      return res.status(429).json({
-        ok: false,
-        quotaExceeded: true,
-        error: "Quota Google Maps Platform raggiunta.",
-      });
+  const reversePromise = hasLatLng
+    ? fetch(
+        `https://geocode.googleapis.com/v4/geocode/location?location.latitude=${encodeURIComponent(
+          String(lat)
+        )}&location.longitude=${encodeURIComponent(String(lng))}&languageCode=it`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-FieldMask": "results.placeId,results.formattedAddress,results.addressComponents",
+            "X-Goog-Maps-Solution-ID": GMP_SOLUTION_ID,
+          },
+          signal: AbortSignal.timeout(8000),
+        }
+      ).catch(() => null)
+    : Promise.resolve(null);
+
+  const [weatherRes, revRes] = await Promise.all([weatherPromise, reversePromise]);
+  const weatherJson = await weatherRes.json().catch(() => null);
+
+  if (isMapsQuotaError(weatherRes.status, weatherJson)) {
+    return { status: 429, quotaExceeded: true, error: "Quota Google Maps Platform raggiunta." };
+  }
+  if (!weatherRes.ok || !weatherJson || typeof weatherJson !== "object") {
+    throw new Error(`Weather API status ${weatherRes.status}`);
+  }
+
+  if (hasLatLng && revRes && revRes.ok) {
+    const revJson = await revRes.json().catch(() => null);
+    const revFirst = Array.isArray(revJson?.results) ? revJson.results[0] : null;
+    if (revFirst) {
+      locationName = extractLocalityNameFromGeocodeResult(revFirst, "Posizione attuale");
     }
-    if (!weatherRes.ok || !weatherJson || typeof weatherJson !== "object") {
-      throw new Error(`Weather API status ${weatherRes.status}`);
-    }
+  }
 
-    if (hasLatLng && revRes && revRes.ok) {
-      const revJson = await revRes.json().catch(() => null);
-      const revFirst = Array.isArray(revJson?.results) ? revJson.results[0] : null;
-      if (revFirst) {
-        locationName = extractLocalityNameFromGeocodeResult(revFirst, "Posizione attuale");
+  const condType = clampString(weatherJson?.weatherCondition?.type, 50);
+  const rawDesc = clampString(weatherJson?.weatherCondition?.description?.text, 60);
+  const conditionText = mapWeatherConditionTypeToItalian(condType, rawDesc);
+
+  const rawIconBase = typeof weatherJson?.weatherCondition?.iconBaseUri === "string"
+    ? weatherJson.weatherCondition.iconBaseUri.trim()
+    : "";
+  const iconUrl = /^https:\/\/maps\.gstatic\.com\/weather\/[A-Za-z0-9/_-]+$/.test(rawIconBase)
+    ? `${rawIconBase}.png`
+    : "";
+
+  const tempDeg = Number(weatherJson?.temperature?.degrees);
+  const feelsDeg = Number(weatherJson?.feelsLikeTemperature?.degrees);
+  const maxDeg = Number(weatherJson?.currentConditionsHistory?.maxTemperature?.degrees);
+  const minDeg = Number(weatherJson?.currentConditionsHistory?.minTemperature?.degrees);
+  const humidity = Number(weatherJson?.relativeHumidity);
+  const windSpeed = Number(weatherJson?.wind?.speed?.value);
+  const precipProb = Number(weatherJson?.precipitation?.probability?.percent);
+  const precipMm = Number(weatherJson?.precipitation?.qpf?.quantity);
+  const uvIndex = Number(weatherJson?.uvIndex);
+
+  const cleanData = {
+    provider: "google",
+    providerLabel: "Google Maps Weather",
+    locationName: locationName || "Posizione attuale",
+    lat: Number(lat.toFixed(4)),
+    lng: Number(lng.toFixed(4)),
+    isDaytime: weatherJson?.isDaytime !== false,
+    conditionType: condType || "CLEAR",
+    conditionText,
+    iconUrl,
+    temperatureC: Number.isFinite(tempDeg) ? Math.round(tempDeg * 10) / 10 : null,
+    feelsLikeC: Number.isFinite(feelsDeg) ? Math.round(feelsDeg * 10) / 10 : null,
+    tempMaxC: Number.isFinite(maxDeg) ? Math.round(maxDeg * 10) / 10 : null,
+    tempMinC: Number.isFinite(minDeg) ? Math.round(minDeg * 10) / 10 : null,
+    humidityPct: Number.isFinite(humidity) ? Math.round(humidity) : null,
+    windKmh: Number.isFinite(windSpeed) ? Math.round(windSpeed) : null,
+    precipProbabilityPct: Number.isFinite(precipProb) ? Math.round(precipProb) : 0,
+    precipMm: Number.isFinite(precipMm) ? Math.round(precipMm * 10) / 10 : 0,
+    pressureHpa: null,
+    visibilityKm: null,
+    uvIndex: Number.isFinite(uvIndex) ? Math.round(uvIndex) : null,
+    observedAt: clampString(weatherJson?.currentTime, 40),
+  };
+
+  if (weatherMemoryCache.size >= 80) {
+    const oldestKey = weatherMemoryCache.keys().next().value;
+    if (oldestKey) weatherMemoryCache.delete(oldestKey);
+  }
+  weatherMemoryCache.set(cacheKey, { fetchedAt: now, data: cleanData });
+
+  return { status: 200, source: "live", data: cleanData };
+}
+
+async function fetchOpenWeatherMapPayload({ apiKey, rawCity, postalCode, countryCode, latParam, lngParam, hasLatLng }) {
+  let lat = latParam;
+  let lng = lngParam;
+  let locationName = rawCity || postalCode;
+
+  if (!hasLatLng) {
+    if (postalCode) {
+      const zipCountry = countryCode || "IT";
+      const zipUrl = new URL("https://api.openweathermap.org/geo/1.0/zip");
+      zipUrl.searchParams.set("zip", `${postalCode},${zipCountry}`);
+      zipUrl.searchParams.set("appid", apiKey);
+
+      const zipRes = await fetch(zipUrl.toString(), { signal: AbortSignal.timeout(8000) });
+      if (zipRes.status === 401) {
+        return {
+          status: 403,
+          error: "Chiave OPENWEATHERMAP_API_KEY non valida o non ancora attiva. Controlla Settings > Secrets.",
+        };
+      }
+      if (zipRes.status === 429) {
+        return { status: 429, error: "Limite richieste OpenWeatherMap raggiunto. Riprova tra poco." };
+      }
+      if (zipRes.ok) {
+        const zipJson = await zipRes.json().catch(() => null);
+        if (zipJson && Number.isFinite(Number(zipJson.lat)) && Number.isFinite(Number(zipJson.lon))) {
+          lat = Number(zipJson.lat);
+          lng = Number(zipJson.lon);
+          locationName = clampString(
+            [zipJson.name || rawCity, zipJson.country || zipCountry].filter(Boolean).join(", "),
+            70
+          );
+        }
       }
     }
 
-    const condType = clampString(weatherJson?.weatherCondition?.type, 50);
-    const rawDesc = clampString(weatherJson?.weatherCondition?.description?.text, 60);
-    const conditionText = mapWeatherConditionTypeToItalian(condType, rawDesc);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      const baseCity = rawCity || (postalCode ? `${postalCode}` : "Roma, Italia");
+      const queryCandidates = [];
+      if (countryCode && baseCity) {
+        queryCandidates.push(`${baseCity},${countryCode}`);
+      } else if (baseCity.includes(",")) {
+        queryCandidates.push(baseCity);
+      } else {
+        queryCandidates.push(`${baseCity},IT`);
+        queryCandidates.push(baseCity);
+      }
 
-    const rawIconBase = typeof weatherJson?.weatherCondition?.iconBaseUri === "string"
-      ? weatherJson.weatherCondition.iconBaseUri.trim()
-      : "";
-    const iconUrl = /^https:\/\/maps\.gstatic\.com\/weather\/[A-Za-z0-9/_-]+$/.test(rawIconBase)
-      ? `${rawIconBase}.png`
-      : "";
+      let matchedPlace = null;
+      for (const candidateQ of queryCandidates) {
+        const directUrl = new URL("https://api.openweathermap.org/geo/1.0/direct");
+        directUrl.searchParams.set("q", candidateQ);
+        directUrl.searchParams.set("limit", "1");
+        directUrl.searchParams.set("appid", apiKey);
 
-    const tempDeg = Number(weatherJson?.temperature?.degrees);
-    const feelsDeg = Number(weatherJson?.feelsLikeTemperature?.degrees);
-    const maxDeg = Number(weatherJson?.currentConditionsHistory?.maxTemperature?.degrees);
-    const minDeg = Number(weatherJson?.currentConditionsHistory?.minTemperature?.degrees);
-    const humidity = Number(weatherJson?.relativeHumidity);
-    const windSpeed = Number(weatherJson?.wind?.speed?.value);
-    const precipProb = Number(weatherJson?.precipitation?.probability?.percent);
-    const precipMm = Number(weatherJson?.precipitation?.qpf?.quantity);
-    const uvIndex = Number(weatherJson?.uvIndex);
+        const directRes = await fetch(directUrl.toString(), { signal: AbortSignal.timeout(8000) });
+        if (directRes.status === 401) {
+          return {
+            status: 403,
+            error: "Chiave OPENWEATHERMAP_API_KEY non valida o non ancora attiva. Controlla Settings > Secrets.",
+          };
+        }
+        if (directRes.status === 429) {
+          return { status: 429, error: "Limite richieste OpenWeatherMap raggiunto. Riprova tra poco." };
+        }
+        if (!directRes.ok) continue;
+        const arr = await directRes.json().catch(() => null);
+        if (Array.isArray(arr) && arr.length > 0 && Number.isFinite(Number(arr[0]?.lat)) && Number.isFinite(Number(arr[0]?.lon))) {
+          matchedPlace = arr[0];
+          break;
+        }
+      }
 
-    const cleanData = {
-      locationName: locationName || "Posizione attuale",
-      lat: Number(lat.toFixed(4)),
-      lng: Number(lng.toFixed(4)),
-      isDaytime: weatherJson?.isDaytime !== false,
-      conditionType: condType || "CLEAR",
-      conditionText,
-      iconUrl,
-      temperatureC: Number.isFinite(tempDeg) ? Math.round(tempDeg * 10) / 10 : null,
-      feelsLikeC: Number.isFinite(feelsDeg) ? Math.round(feelsDeg * 10) / 10 : null,
-      tempMaxC: Number.isFinite(maxDeg) ? Math.round(maxDeg * 10) / 10 : null,
-      tempMinC: Number.isFinite(minDeg) ? Math.round(minDeg * 10) / 10 : null,
-      humidityPct: Number.isFinite(humidity) ? Math.round(humidity) : null,
-      windKmh: Number.isFinite(windSpeed) ? Math.round(windSpeed) : null,
-      precipProbabilityPct: Number.isFinite(precipProb) ? Math.round(precipProb) : 0,
-      precipMm: Number.isFinite(precipMm) ? Math.round(precipMm * 10) / 10 : 0,
-      uvIndex: Number.isFinite(uvIndex) ? Math.round(uvIndex) : null,
-      observedAt: clampString(weatherJson?.currentTime, 40),
-    };
-
-    if (weatherMemoryCache.size >= 50) {
-      const oldestKey = weatherMemoryCache.keys().next().value;
-      if (oldestKey) weatherMemoryCache.delete(oldestKey);
+      if (!matchedPlace) {
+        return {
+          status: 404,
+          notFound: true,
+          error: `Zona "${[rawCity, postalCode, countryCode].filter(Boolean).join(" ") || baseCity}" non trovata su OpenWeatherMap.`,
+        };
+      }
+      lat = Number(matchedPlace.lat);
+      lng = Number(matchedPlace.lon);
+      const localIt = matchedPlace?.local_names?.it || matchedPlace.name || baseCity;
+      locationName = clampString([localIt, matchedPlace.country].filter(Boolean).join(", "), 70);
     }
-    weatherMemoryCache.set(cacheKey, { fetchedAt: now, data: cleanData });
+  }
 
-    return res.json({
-      ok: true,
-      source: "live",
-      data: cleanData,
-    });
+  const cacheKey = `owm:${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const now = Date.now();
+  const cachedEntry = weatherMemoryCache.get(cacheKey);
+  if (cachedEntry && now - cachedEntry.fetchedAt < WEATHER_CACHE_TTL_MS) {
+    return {
+      status: 200,
+      source: "cache",
+      data: {
+        ...cachedEntry.data,
+        locationName: locationName || cachedEntry.data.locationName,
+      },
+    };
+  }
+
+  const currentUrl = new URL("https://api.openweathermap.org/data/2.5/weather");
+  currentUrl.searchParams.set("lat", String(lat));
+  currentUrl.searchParams.set("lon", String(lng));
+  currentUrl.searchParams.set("units", "metric");
+  currentUrl.searchParams.set("lang", "it");
+  currentUrl.searchParams.set("appid", apiKey);
+
+  const forecastUrl = new URL("https://api.openweathermap.org/data/2.5/forecast");
+  forecastUrl.searchParams.set("lat", String(lat));
+  forecastUrl.searchParams.set("lon", String(lng));
+  forecastUrl.searchParams.set("cnt", "2");
+  forecastUrl.searchParams.set("units", "metric");
+  forecastUrl.searchParams.set("lang", "it");
+  forecastUrl.searchParams.set("appid", apiKey);
+
+  const [curRes, fcRes] = await Promise.all([
+    fetch(currentUrl.toString(), { signal: AbortSignal.timeout(8000) }),
+    fetch(forecastUrl.toString(), { signal: AbortSignal.timeout(8000) }).catch(() => null),
+  ]);
+
+  if (curRes.status === 401) {
+    return {
+      status: 403,
+      error: "Chiave OPENWEATHERMAP_API_KEY non valida o non ancora attiva. Controlla Settings > Secrets.",
+    };
+  }
+  if (curRes.status === 429) {
+    return { status: 429, error: "Limite richieste OpenWeatherMap raggiunto. Riprova tra poco." };
+  }
+  const curJson = await curRes.json().catch(() => null);
+  if (!curRes.ok || !curJson || typeof curJson !== "object") {
+    throw new Error(`OpenWeatherMap status ${curRes.status}`);
+  }
+
+  let popPct = 0;
+  let fcMinTemp = null;
+  let fcMaxTemp = null;
+  if (fcRes && fcRes.ok) {
+    const fcJson = await fcRes.json().catch(() => null);
+    const list = Array.isArray(fcJson?.list) ? fcJson.list : [];
+    if (list.length > 0) {
+      const pops = list.map((x) => Number(x?.pop)).filter(Number.isFinite);
+      if (pops.length > 0) {
+        popPct = Math.round(Math.max(...pops) * 100);
+      }
+      const mins = list.map((x) => Number(x?.main?.temp_min)).filter(Number.isFinite);
+      const maxs = list.map((x) => Number(x?.main?.temp_max)).filter(Number.isFinite);
+      if (mins.length > 0) fcMinTemp = Math.min(...mins);
+      if (maxs.length > 0) fcMaxTemp = Math.max(...maxs);
+    }
+  }
+
+  if (hasLatLng && curJson.name) {
+    locationName = clampString([curJson.name, curJson?.sys?.country].filter(Boolean).join(", "), 70);
+  }
+
+  const wItem = Array.isArray(curJson.weather) && curJson.weather[0] ? curJson.weather[0] : {};
+  const condType = mapOwmIdToConditionType(wItem.id);
+  const conditionText = capitalizeItalianPhrase(wItem.description) || mapWeatherConditionTypeToItalian(condType);
+  const iconCode = typeof wItem.icon === "string" ? wItem.icon.trim() : "";
+  const iconUrl = /^[0-9]{2}[dn]$/.test(iconCode)
+    ? `https://openweathermap.org/img/wn/${iconCode}@2x.png`
+    : "";
+
+  const isDaytime = iconCode ? iconCode.endsWith("d") : true;
+  const tempDeg = Number(curJson?.main?.temp);
+  const feelsDeg = Number(curJson?.main?.feels_like);
+  const rawMin = Number(curJson?.main?.temp_min);
+  const rawMax = Number(curJson?.main?.temp_max);
+  const finalMin = fcMinTemp !== null && Number.isFinite(rawMin) ? Math.min(rawMin, fcMinTemp) : rawMin;
+  const finalMax = fcMaxTemp !== null && Number.isFinite(rawMax) ? Math.max(rawMax, fcMaxTemp) : rawMax;
+  const humidity = Number(curJson?.main?.humidity);
+  const windMs = Number(curJson?.wind?.speed);
+  const pressure = Number(curJson?.main?.pressure);
+  const visibilityM = Number(curJson?.visibility);
+  const rain1h = Number(curJson?.rain?.["1h"] ?? curJson?.rain?.["3h"] ?? curJson?.snow?.["1h"] ?? 0);
+  if (rain1h > 0 && popPct < 75) popPct = 80;
+
+  const dtSec = Number(curJson?.dt);
+  const observedAt = Number.isFinite(dtSec) && dtSec > 0 ? new Date(dtSec * 1000).toISOString() : new Date().toISOString();
+
+  const cleanData = {
+    provider: "openweathermap",
+    providerLabel: "OpenWeatherMap",
+    locationName: locationName || "Posizione attuale",
+    lat: Number(lat.toFixed(4)),
+    lng: Number(lng.toFixed(4)),
+    isDaytime,
+    conditionType: condType,
+    conditionText,
+    iconUrl,
+    temperatureC: Number.isFinite(tempDeg) ? Math.round(tempDeg * 10) / 10 : null,
+    feelsLikeC: Number.isFinite(feelsDeg) ? Math.round(feelsDeg * 10) / 10 : null,
+    tempMaxC: Number.isFinite(finalMax) ? Math.round(finalMax * 10) / 10 : null,
+    tempMinC: Number.isFinite(finalMin) ? Math.round(finalMin * 10) / 10 : null,
+    humidityPct: Number.isFinite(humidity) ? Math.round(humidity) : null,
+    windKmh: Number.isFinite(windMs) ? Math.round(windMs * 3.6) : null,
+    precipProbabilityPct: Number.isFinite(popPct) ? Math.round(popPct) : 0,
+    precipMm: Number.isFinite(rain1h) ? Math.round(rain1h * 10) / 10 : 0,
+    pressureHpa: Number.isFinite(pressure) ? Math.round(pressure) : null,
+    visibilityKm: Number.isFinite(visibilityM) ? Math.round((visibilityM / 1000) * 10) / 10 : null,
+    uvIndex: null,
+    observedAt,
+  };
+
+  if (weatherMemoryCache.size >= 80) {
+    const oldestKey = weatherMemoryCache.keys().next().value;
+    if (oldestKey) weatherMemoryCache.delete(oldestKey);
+  }
+  weatherMemoryCache.set(cacheKey, { fetchedAt: now, data: cleanData });
+
+  return { status: 200, source: "live", data: cleanData };
+}
+
+async function fetchOpenMeteoPayload({ rawCity, postalCode, countryCode, latParam, lngParam, hasLatLng }) {
+  let lat = latParam;
+  let lng = lngParam;
+  let locationName = rawCity || postalCode;
+
+  if (!hasLatLng) {
+    const searchQuery = rawCity || postalCode || "Roma";
+    const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+    geoUrl.searchParams.set("name", searchQuery);
+    geoUrl.searchParams.set("count", "5");
+    geoUrl.searchParams.set("language", "it");
+    geoUrl.searchParams.set("format", "json");
+    if (countryCode) geoUrl.searchParams.set("countryCode", countryCode);
+
+    const geoRes = await fetch(geoUrl.toString(), { signal: AbortSignal.timeout(8000) });
+    if (!geoRes.ok) throw new Error(`Open-Meteo geocode status ${geoRes.status}`);
+    const geoJson = await geoRes.json().catch(() => null);
+    const list = Array.isArray(geoJson?.results) ? geoJson.results : [];
+    const targetCountry = countryCode || (!rawCity.includes(",") ? "IT" : "");
+    const best =
+      (targetCountry
+        ? list.find((item) => String(item.country_code || "").toUpperCase() === targetCountry)
+        : null) || list[0];
+
+    if (!best || !Number.isFinite(Number(best.latitude)) || !Number.isFinite(Number(best.longitude))) {
+      return {
+        status: 404,
+        notFound: true,
+        error: `Località "${[rawCity, postalCode, countryCode].filter(Boolean).join(" ") || searchQuery}" non trovata.`,
+      };
+    }
+    lat = Number(best.latitude);
+    lng = Number(best.longitude);
+    locationName = clampString([best.name, best.country].filter(Boolean).join(", "), 70);
+  }
+
+  const cacheKey = `openmeteo:${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const now = Date.now();
+  const cachedEntry = weatherMemoryCache.get(cacheKey);
+  if (cachedEntry && now - cachedEntry.fetchedAt < WEATHER_CACHE_TTL_MS) {
+    return {
+      status: 200,
+      source: "cache",
+      data: {
+        ...cachedEntry.data,
+        locationName: locationName || cachedEntry.data.locationName,
+      },
+    };
+  }
+
+  const omUrl = new URL("https://api.open-meteo.com/v1/forecast");
+  omUrl.searchParams.set("latitude", String(lat));
+  omUrl.searchParams.set("longitude", String(lng));
+  omUrl.searchParams.set(
+    "current",
+    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,surface_pressure,wind_speed_10m"
+  );
+  omUrl.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,precipitation_probability_max");
+  omUrl.searchParams.set("forecast_days", "1");
+  omUrl.searchParams.set("timezone", "auto");
+
+  const omRes = await fetch(omUrl.toString(), { signal: AbortSignal.timeout(8000) });
+  if (!omRes.ok) throw new Error(`Open-Meteo weather status ${omRes.status}`);
+  const omJson = await omRes.json().catch(() => null);
+  const cur = omJson?.current;
+  if (!cur || typeof cur !== "object") {
+    throw new Error("Invalid Open-Meteo payload");
+  }
+
+  const wmo = mapWmoCodeToWeatherInfo(cur.weather_code);
+  const tempDeg = Number(cur.temperature_2m);
+  const feelsDeg = Number(cur.apparent_temperature);
+  const humidity = Number(cur.relative_humidity_2m);
+  const windKmh = Number(cur.wind_speed_10m);
+  const pressure = Number(cur.surface_pressure);
+  const precipMm = Number(cur.precipitation);
+  const dailyMax = Number(omJson?.daily?.temperature_2m_max?.[0]);
+  const dailyMin = Number(omJson?.daily?.temperature_2m_min?.[0]);
+  const dailyPop = Number(omJson?.daily?.precipitation_probability_max?.[0]);
+
+  const cleanData = {
+    provider: "openmeteo",
+    providerLabel: "Open-Meteo",
+    locationName: locationName || "Posizione attuale",
+    lat: Number(lat.toFixed(4)),
+    lng: Number(lng.toFixed(4)),
+    isDaytime: cur.is_day !== 0,
+    conditionType: wmo.type,
+    conditionText: wmo.text,
+    iconUrl: "",
+    temperatureC: Number.isFinite(tempDeg) ? Math.round(tempDeg * 10) / 10 : null,
+    feelsLikeC: Number.isFinite(feelsDeg) ? Math.round(feelsDeg * 10) / 10 : null,
+    tempMaxC: Number.isFinite(dailyMax) ? Math.round(dailyMax * 10) / 10 : null,
+    tempMinC: Number.isFinite(dailyMin) ? Math.round(dailyMin * 10) / 10 : null,
+    humidityPct: Number.isFinite(humidity) ? Math.round(humidity) : null,
+    windKmh: Number.isFinite(windKmh) ? Math.round(windKmh) : null,
+    precipProbabilityPct: Number.isFinite(dailyPop) ? Math.round(dailyPop) : 0,
+    precipMm: Number.isFinite(precipMm) ? Math.round(precipMm * 10) / 10 : 0,
+    pressureHpa: Number.isFinite(pressure) ? Math.round(pressure) : null,
+    visibilityKm: null,
+    uvIndex: null,
+    observedAt: new Date().toISOString(),
+  };
+
+  if (weatherMemoryCache.size >= 80) {
+    const oldestKey = weatherMemoryCache.keys().next().value;
+    if (oldestKey) weatherMemoryCache.delete(oldestKey);
+  }
+  weatherMemoryCache.set(cacheKey, { fetchedAt: now, data: cleanData });
+
+  return { status: 200, source: "live", data: cleanData };
+}
+
+app.get("/api/weather", async (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+
+  const owmKey = getOpenWeatherMapApiKey();
+  const mapsKey = getGoogleMapsApiKey();
+  const requestedProvider = normalizeWeatherProvider(req.query.provider);
+
+  const rawCity = normalizeMobileCityQuery(typeof req.query.city === "string" ? clampString(req.query.city, 100) : "");
+  const postalCode = normalizePostalCode(typeof req.query.postalCode === "string" ? req.query.postalCode : "");
+  const countryCode = normalizeCountryCode(typeof req.query.countryCode === "string" ? req.query.countryCode : "");
+  const hasLatLng = req.query.lat !== undefined && req.query.lng !== undefined;
+
+  let latParam = null;
+  let lngParam = null;
+
+  if (hasLatLng) {
+    latParam = Number(req.query.lat);
+    lngParam = Number(req.query.lng);
+    if (!Number.isFinite(latParam) || !Number.isFinite(lngParam) || latParam < -90 || latParam > 90 || lngParam < -180 || lngParam > 180) {
+      return res.status(400).json({ ok: false, error: "Coordinate geografiche non valide." });
+    }
+  } else if (postalCode || countryCode) {
+    if (!rawCity && postalCode.length < 3) {
+      return res.status(400).json({
+        ok: false,
+        error: "Inserisci almeno una città valida oppure un CAP di almeno 3 caratteri.",
+      });
+    }
+  } else {
+    const targetCity = rawCity || "Roma, Italia";
+    if (targetCity.length < 2) {
+      return res.status(400).json({ ok: false, error: "Inserisci il nome di una città valida." });
+    }
+  }
+
+  const queryArgs = { rawCity, postalCode, countryCode, latParam, lngParam, hasLatLng };
+
+  try {
+    if (requestedProvider === "openweathermap") {
+      if (!owmKey) {
+        return res.status(503).json({
+          ok: false,
+          missingKey: true,
+          error: "OpenWeatherMap non configurato: imposta OPENWEATHERMAP_API_KEY in Settings > Secrets su AI Studio, oppure usa Automatico / Google Maps.",
+        });
+      }
+      const result = await fetchOpenWeatherMapPayload({ apiKey: owmKey, ...queryArgs });
+      return res.status(result.status).json(
+        result.status === 200
+          ? { ok: true, source: result.source, data: result.data }
+          : { ok: false, notFound: Boolean(result.notFound), error: result.error }
+      );
+    }
+
+    if (requestedProvider === "google") {
+      if (!mapsKey) {
+        return res.status(503).json({
+          ok: false,
+          error: "Google Maps Weather non configurato sul server.",
+        });
+      }
+      const result = await fetchGoogleWeatherPayload({ apiKey: mapsKey, ...queryArgs });
+      return res.status(result.status).json(
+        result.status === 200
+          ? { ok: true, source: result.source, data: result.data }
+          : { ok: false, quotaExceeded: Boolean(result.quotaExceeded), notFound: Boolean(result.notFound), error: result.error }
+      );
+    }
+
+    if (requestedProvider === "openmeteo") {
+      const result = await fetchOpenMeteoPayload(queryArgs);
+      return res.status(result.status).json(
+        result.status === 200
+          ? { ok: true, source: result.source, data: result.data }
+          : { ok: false, notFound: Boolean(result.notFound), error: result.error }
+      );
+    }
+
+    // Modalità AUTO: OpenWeatherMap (se configurato in Settings > Secrets) -> Google Maps -> Open-Meteo
+    if (owmKey) {
+      try {
+        const owmResult = await fetchOpenWeatherMapPayload({ apiKey: owmKey, ...queryArgs });
+        if (owmResult.status === 200 || owmResult.status === 404) {
+          return res.status(owmResult.status).json(
+            owmResult.status === 200
+              ? { ok: true, source: owmResult.source, data: owmResult.data }
+              : { ok: false, notFound: true, error: owmResult.error }
+          );
+        }
+      } catch (owmErr) {
+        console.warn("[weather] OWM fallback:", String(owmErr?.message || owmErr).slice(0, 120));
+      }
+    }
+
+    if (mapsKey) {
+      try {
+        const gmResult = await fetchGoogleWeatherPayload({ apiKey: mapsKey, ...queryArgs });
+        if (gmResult.status === 200 || gmResult.status === 404 || gmResult.status === 429) {
+          return res.status(gmResult.status).json(
+            gmResult.status === 200
+              ? { ok: true, source: gmResult.source, data: gmResult.data }
+              : {
+                  ok: false,
+                  quotaExceeded: Boolean(gmResult.quotaExceeded),
+                  notFound: Boolean(gmResult.notFound),
+                  error: gmResult.error,
+                }
+          );
+        }
+      } catch (gmErr) {
+        console.warn("[weather] Google Maps fallback to Open-Meteo:", String(gmErr?.message || gmErr).slice(0, 120));
+      }
+    }
+
+    const omResult = await fetchOpenMeteoPayload(queryArgs);
+    return res.status(omResult.status).json(
+      omResult.status === 200
+        ? { ok: true, source: omResult.source, data: omResult.data }
+        : { ok: false, notFound: Boolean(omResult.notFound), error: omResult.error }
+    );
   } catch (err) {
     console.error("[weather] lookup error:", String(err?.message || err).slice(0, 160));
     return res.status(503).json({

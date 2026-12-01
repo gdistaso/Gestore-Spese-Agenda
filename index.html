@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=19.0">
+  <link rel="stylesheet" href="style.css?v=20.0">
 </head>
 <body>
   <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
@@ -119,6 +119,7 @@
             <button type="submit" id="btn-weather-search" class="btn-outline btn-sm-export" title="Cerca meteo per città">Cerca</button>
             <button type="button" id="btn-weather-gps" class="btn-outline btn-sm-export" title="Usa la tua posizione attuale" aria-label="Usa posizione attuale">📍</button>
             <button type="button" id="btn-weather-refresh" class="btn-outline btn-sm-export" title="Aggiorna meteo" aria-label="Aggiorna meteo">↻</button>
+            <button type="button" id="btn-weather-settings" class="btn-outline btn-sm-export" title="Impostazioni servizio meteo" aria-label="Impostazioni servizio meteo">⚙️</button>
           </form>
         </div>
         <div id="weather-content-body" class="weather-content-body">
@@ -179,6 +180,45 @@
           <div class="weather-manual-zone-actions">
             <button type="submit" id="btn-weather-manual-apply" class="btn-outline-primary btn-sm-export">🔍 Applica zona</button>
             <button type="button" id="btn-weather-manual-cancel" class="btn-outline btn-sm-export">Annulla</button>
+          </div>
+        </form>
+        <form id="weather-settings-panel" class="weather-settings-panel" style="display: none;" aria-label="Impostazioni servizio meteo">
+          <div class="weather-manual-zone-header">
+            <strong>⚙️ Impostazioni Meteo</strong>
+            <button type="button" id="btn-weather-settings-close" class="btn-icon-action" aria-label="Chiudi impostazioni meteo">✕</button>
+          </div>
+          <div class="weather-settings-grid">
+            <div class="weather-manual-field">
+              <label for="weather-setting-provider">Servizio / Provider Meteo</label>
+              <select id="weather-setting-provider">
+                <option value="auto">Automatico (OpenWeatherMap / Google Maps / Open-Meteo)</option>
+                <option value="openweathermap">OpenWeatherMap</option>
+                <option value="google">Google Maps Weather</option>
+                <option value="openmeteo">Open-Meteo</option>
+              </select>
+            </div>
+            <div class="weather-manual-field">
+              <label for="weather-setting-temp-unit">Unità Temperatura</label>
+              <select id="weather-setting-temp-unit">
+                <option value="C">°C (Celsius)</option>
+                <option value="F">°F (Fahrenheit)</option>
+              </select>
+            </div>
+            <div class="weather-manual-field">
+              <label for="weather-setting-wind-unit">Unità Vento</label>
+              <select id="weather-setting-wind-unit">
+                <option value="kmh">km/h</option>
+                <option value="ms">m/s</option>
+              </select>
+            </div>
+          </div>
+          <p class="weather-settings-note">
+            🔐 Per usare la tua chiave personale OpenWeatherMap in modo sicuro senza esporla nel browser, imposta la variabile <code>OPENWEATHERMAP_API_KEY</code> nel pannello <strong>Settings &gt; Secrets</strong> dell'ambiente server.
+          </p>
+          <div class="weather-manual-zone-actions">
+            <button type="submit" id="btn-weather-settings-save" class="btn-outline-primary btn-sm-export">💾 Salva impostazioni</button>
+            <button type="button" id="btn-weather-settings-zone" class="btn-outline btn-sm-export">📍 Modifica zona / CAP</button>
+            <button type="button" id="btn-weather-settings-cancel" class="btn-outline btn-sm-export">Chiudi</button>
           </div>
         </form>
       </section>
@@ -1640,7 +1680,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=19.0"></script>
-  <script src="app.js?v=19.0"></script>
+  <script src="reports-chart.bundle.js?v=20.0"></script>
+  <script src="app.js?v=20.0"></script>
 </body>
 </html>

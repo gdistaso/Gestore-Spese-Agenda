@@ -2354,7 +2354,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v19";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v20";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -6525,9 +6525,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
     fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=19.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=19.0", { cache: "no-store" }),
-    fetch("app.js?v=19.0", { cache: "no-store" }),
+    fetch("style.css?v=20.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=20.0", { cache: "no-store" }),
+    fetch("app.js?v=20.0", { cache: "no-store" }),
   ]);
 
   if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
@@ -8982,10 +8982,12 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ==============================================================================
-// 13F. WIDGET METEO ATTUALE IN INDICE GENERALE (GOOGLE MAPS WEATHER + GEOCODING)
+// 13F. WIDGET METEO ATTUALE IN INDICE GENERALE (OPENWEATHERMAP / GOOGLE / OPEN-METEO)
 // ==============================================================================
 const WEATHER_STORAGE_KEY = "weather_saved_location";
+const WEATHER_SETTINGS_STORAGE_KEY = "weather_settings_v1";
 const DEFAULT_WEATHER_LOCATION = { type: "city", city: "Roma, Italia" };
+const DEFAULT_WEATHER_SETTINGS = { provider: "auto", tempUnit: "C", windUnit: "kmh" };
 
 const gmpQuotaBanner = document.getElementById("gmp-quota-banner");
 const indexWeatherCard = document.getElementById("index-weather-card");
@@ -8995,6 +8997,7 @@ const weatherCityInput = document.getElementById("weather-city-input");
 const btnWeatherSearch = document.getElementById("btn-weather-search");
 const btnWeatherGps = document.getElementById("btn-weather-gps");
 const btnWeatherRefresh = document.getElementById("btn-weather-refresh");
+const btnWeatherSettings = document.getElementById("btn-weather-settings");
 const weatherContentBody = document.getElementById("weather-content-body");
 const weatherManualZonePanel = document.getElementById("weather-manual-zone-panel");
 const weatherManualCityInput = document.getElementById("weather-manual-city");
@@ -9003,8 +9006,17 @@ const weatherManualCountryInput = document.getElementById("weather-manual-countr
 const btnWeatherManualClose = document.getElementById("btn-weather-manual-close");
 const btnWeatherManualCancel = document.getElementById("btn-weather-manual-cancel");
 const btnWeatherManualApply = document.getElementById("btn-weather-manual-apply");
+const weatherSettingsPanel = document.getElementById("weather-settings-panel");
+const weatherSettingProvider = document.getElementById("weather-setting-provider");
+const weatherSettingTempUnit = document.getElementById("weather-setting-temp-unit");
+const weatherSettingWindUnit = document.getElementById("weather-setting-wind-unit");
+const btnWeatherSettingsClose = document.getElementById("btn-weather-settings-close");
+const btnWeatherSettingsZone = document.getElementById("btn-weather-settings-zone");
+const btnWeatherSettingsCancel = document.getElementById("btn-weather-settings-cancel");
+const btnWeatherSettingsSave = document.getElementById("btn-weather-settings-save");
 
 let activeWeatherRequestId = 0;
+let lastWeatherPayload = null;
 
 if (typeof window !== "undefined") {
   window.addEventListener("gmp-quota-exceeded", () => {
@@ -9012,6 +9024,49 @@ if (typeof window !== "undefined") {
       gmpQuotaBanner.style.display = "block";
     }
   });
+}
+
+function readWeatherSettings() {
+  try {
+    const raw = localStorage.getItem(WEATHER_SETTINGS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_WEATHER_SETTINGS };
+    const parsed = JSON.parse(raw);
+    const provider = ["auto", "openweathermap", "google", "openmeteo"].includes(parsed?.provider)
+      ? parsed.provider
+      : DEFAULT_WEATHER_SETTINGS.provider;
+    const tempUnit = parsed?.tempUnit === "F" ? "F" : "C";
+    const windUnit = parsed?.windUnit === "ms" ? "ms" : "kmh";
+    return { provider, tempUnit, windUnit };
+  } catch {
+    return { ...DEFAULT_WEATHER_SETTINGS };
+  }
+}
+
+function saveWeatherSettings(settings) {
+  try {
+    localStorage.setItem(WEATHER_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {}
+}
+
+function formatWeatherTemp(tempC, settings, includeUnit = true) {
+  if (tempC === null || tempC === undefined || !Number.isFinite(Number(tempC))) return null;
+  const cVal = Number(tempC);
+  if (settings?.tempUnit === "F") {
+    const fVal = Math.round((cVal * 9 / 5 + 32) * 10) / 10;
+    return includeUnit ? `${fVal}°F` : `${fVal}°`;
+  }
+  const roundedC = Math.round(cVal * 10) / 10;
+  return includeUnit ? `${roundedC}°C` : `${roundedC}°`;
+}
+
+function formatWeatherWind(windKmh, settings) {
+  if (windKmh === null || windKmh === undefined || !Number.isFinite(Number(windKmh))) return "—";
+  const kmh = Number(windKmh);
+  if (settings?.windUnit === "ms") {
+    const msVal = Math.round((kmh / 3.6) * 10) / 10;
+    return `${msVal} m/s`;
+  }
+  return `${Math.round(kmh)} km/h`;
 }
 
 function readSavedWeatherLocation() {
@@ -9124,10 +9179,29 @@ function setWeatherControlsBusy(isBusy) {
   if (btnWeatherGps) btnWeatherGps.disabled = isBusy;
   if (btnWeatherRefresh) btnWeatherRefresh.disabled = isBusy;
   if (btnWeatherManualApply) btnWeatherManualApply.disabled = isBusy;
+  if (btnWeatherSettingsSave) btnWeatherSettingsSave.disabled = isBusy;
+}
+
+function closeWeatherSettingsPanel() {
+  if (weatherSettingsPanel) {
+    weatherSettingsPanel.style.display = "none";
+  }
+}
+
+function openWeatherSettingsPanel() {
+  if (!weatherSettingsPanel) return;
+  closeManualZonePanel();
+  const settings = readWeatherSettings();
+  if (weatherSettingProvider) weatherSettingProvider.value = settings.provider;
+  if (weatherSettingTempUnit) weatherSettingTempUnit.value = settings.tempUnit;
+  if (weatherSettingWindUnit) weatherSettingWindUnit.value = settings.windUnit;
+  weatherSettingsPanel.style.display = "flex";
+  if (weatherSettingProvider) weatherSettingProvider.focus();
 }
 
 function openManualZonePanel(prefillCity = "") {
   if (!weatherManualZonePanel) return;
+  closeWeatherSettingsPanel();
   const saved = readSavedWeatherLocation();
   const quickVal = weatherCityInput ? weatherCityInput.value.trim() : "";
   const cityVal =
@@ -9165,7 +9239,12 @@ function renderWeatherStatusMessage(message, isError = false, actionType = "") {
   const cls = isError ? "weather-error-state" : "weather-loading-state";
   const buttons = [];
 
-  if (isError || actionType === "manual" || actionType === "gps") {
+  if (actionType === "missing-key") {
+    buttons.push(
+      `<button type="button" id="btn-weather-open-settings" class="btn-outline-primary btn-sm-export">⚙️ Apri Impostazioni</button>`,
+      `<button type="button" id="btn-weather-use-auto" class="btn-outline btn-sm-export">🌐 Usa Automatico / Open-Meteo</button>`
+    );
+  } else if (isError || actionType === "manual" || actionType === "gps") {
     buttons.push(
       `<button type="button" id="btn-weather-manual-zone" class="btn-outline-primary btn-sm-export">📍 Seleziona manualmente la tua zona</button>`
     );
@@ -9194,6 +9273,21 @@ function renderWeatherStatusMessage(message, isError = false, actionType = "") {
 
   weatherContentBody.innerHTML = `<div class="${cls}"><div>${escapeHtml(message)}</div>${actionsHtml}</div>`;
 
+  const openSettingsBtn = document.getElementById("btn-weather-open-settings");
+  if (openSettingsBtn) {
+    openSettingsBtn.addEventListener("click", () => {
+      openWeatherSettingsPanel();
+    });
+  }
+  const useAutoBtn = document.getElementById("btn-weather-use-auto");
+  if (useAutoBtn) {
+    useAutoBtn.addEventListener("click", () => {
+      const next = { ...readWeatherSettings(), provider: "auto" };
+      saveWeatherSettings(next);
+      if (weatherSettingProvider) weatherSettingProvider.value = "auto";
+      fetchCurrentWeather(readSavedWeatherLocation(), false);
+    });
+  }
   const manualZoneBtn = document.getElementById("btn-weather-manual-zone");
   if (manualZoneBtn) {
     manualZoneBtn.addEventListener("click", () => {
@@ -9231,35 +9325,44 @@ function formatWeatherObservedTime(isoStr) {
   }
 }
 
+function isAllowedWeatherIconUrl(url) {
+  if (typeof url !== "string") return false;
+  return (
+    /^https:\/\/maps\.gstatic\.com\/weather\/[A-Za-z0-9/_-]+\.png$/.test(url) ||
+    /^https:\/\/openweathermap\.org\/img\/wn\/[0-9]{2}[dn]@2x\.png$/.test(url)
+  );
+}
+
 function renderWeatherCardData(data) {
   if (!weatherContentBody || !data) return;
+  lastWeatherPayload = data;
 
+  const settings = readWeatherSettings();
   const emojiFallback = getWeatherFallbackEmoji(data.conditionType, data.isDaytime);
-  const safeIconUrl =
-    typeof data.iconUrl === "string" &&
-    /^https:\/\/maps\.gstatic\.com\/weather\/[A-Za-z0-9/_-]+\.png$/.test(data.iconUrl)
-      ? data.iconUrl
-      : "";
+  const safeIconUrl = isAllowedWeatherIconUrl(data.iconUrl) ? data.iconUrl : "";
 
-  const tempDisplay = data.temperatureC !== null && data.temperatureC !== undefined ? `${data.temperatureC}°C` : "—";
-  const feelsDisplay =
-    data.feelsLikeC !== null && data.feelsLikeC !== undefined ? `Percepita ${data.feelsLikeC}°C` : "";
-  const minMaxDisplay =
-    data.tempMinC !== null && data.tempMaxC !== null && data.tempMinC !== undefined && data.tempMaxC !== undefined
-      ? `${data.tempMinC}° / ${data.tempMaxC}°`
-      : null;
+  const tempDisplay = formatWeatherTemp(data.temperatureC, settings, true) || "—";
+  const feelsFormatted = formatWeatherTemp(data.feelsLikeC, settings, true);
+  const feelsDisplay = feelsFormatted ? `Percepita ${feelsFormatted}` : "";
+  const minFormatted = formatWeatherTemp(data.tempMinC, settings, false);
+  const maxFormatted = formatWeatherTemp(data.tempMaxC, settings, false);
+  const minMaxDisplay = minFormatted && maxFormatted ? `${minFormatted} / ${maxFormatted}` : null;
+  const windDisplay = formatWeatherWind(data.windKmh, settings);
 
   const observedClock = formatWeatherObservedTime(data.observedAt);
+  const providerPart = data.providerLabel ? ` • ${data.providerLabel}` : "";
+  const timePart = observedClock ? ` • Agg. ${observedClock}` : "";
   if (weatherLocationSubtitle) {
-    weatherLocationSubtitle.textContent = observedClock
-      ? `📍 ${data.locationName} • Agg. ${observedClock}`
-      : `📍 ${data.locationName}`;
+    weatherLocationSubtitle.textContent = `📍 ${data.locationName}${providerPart}${timePart}`;
   }
 
   const tip = buildWeatherPlanningTip(data);
   const iconHtml = safeIconUrl
     ? `<img src="${escapeHtml(safeIconUrl)}" alt="${escapeHtml(data.conditionText || "Meteo")}" class="weather-icon-img">`
     : `<span>${emojiFallback}</span>`;
+
+  const hasPressure = data.pressureHpa !== null && data.pressureHpa !== undefined && Number.isFinite(Number(data.pressureHpa));
+  const hasVisibility = data.visibilityKm !== null && data.visibilityKm !== undefined && Number.isFinite(Number(data.visibilityKm));
 
   weatherContentBody.innerHTML = `
     <div class="weather-main-row">
@@ -9278,9 +9381,7 @@ function renderWeatherCardData(data) {
         </div>
         <div class="weather-metric-item">
           <span class="weather-metric-label">💨 Vento</span>
-          <span class="weather-metric-val">${
-            data.windKmh !== null && data.windKmh !== undefined ? `${escapeHtml(String(data.windKmh))} km/h` : "—"
-          }</span>
+          <span class="weather-metric-val">${escapeHtml(windDisplay)}</span>
         </div>
         <div class="weather-metric-item">
           <span class="weather-metric-label">💦 Umidità</span>
@@ -9293,6 +9394,22 @@ function renderWeatherCardData(data) {
             ? `<div class="weather-metric-item">
                 <span class="weather-metric-label">🌡️ Min / Max</span>
                 <span class="weather-metric-val">${escapeHtml(minMaxDisplay)}</span>
+              </div>`
+            : ""
+        }
+        ${
+          hasPressure
+            ? `<div class="weather-metric-item">
+                <span class="weather-metric-label">📊 Pressione</span>
+                <span class="weather-metric-val">${escapeHtml(String(data.pressureHpa))} hPa</span>
+              </div>`
+            : ""
+        }
+        ${
+          hasVisibility
+            ? `<div class="weather-metric-item">
+                <span class="weather-metric-label">👁️ Visibilità</span>
+                <span class="weather-metric-val">${escapeHtml(String(data.visibilityKm))} km</span>
               </div>`
             : ""
         }
@@ -9338,6 +9455,7 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
   }
 
   const reqId = ++activeWeatherRequestId;
+  const settings = readWeatherSettings();
   setWeatherControlsBusy(true);
   renderWeatherStatusMessage("Caricamento meteo attuale...");
 
@@ -9346,6 +9464,8 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
 
   try {
     const query = new URLSearchParams();
+    query.set("provider", settings.provider);
+
     if (locationObj?.type === "coords" && Number.isFinite(locationObj.lat) && Number.isFinite(locationObj.lng)) {
       query.set("lat", String(locationObj.lat));
       query.set("lng", String(locationObj.lng));
@@ -9405,6 +9525,15 @@ async function fetchCurrentWeather(locationObj, persistChoice = false) {
     const json = await res.json().catch(() => null);
 
     if (reqId !== activeWeatherRequestId) return;
+
+    if (res.status === 503 && json?.missingKey) {
+      renderWeatherStatusMessage(
+        json?.error || "Provider non configurato sul server. Imposta OPENWEATHERMAP_API_KEY in Settings > Secrets oppure passa a Automatico.",
+        true,
+        "missing-key"
+      );
+      return;
+    }
 
     if (res.status === 429 || json?.quotaExceeded === true || json?.error?.status === "RESOURCE_EXHAUSTED") {
       if (typeof window !== "undefined") {
@@ -9568,6 +9697,52 @@ function initIndexWeatherWidget() {
   }
   if (btnWeatherManualCancel) {
     btnWeatherManualCancel.addEventListener("click", closeManualZonePanel);
+  }
+
+  if (btnWeatherSettings) {
+    btnWeatherSettings.addEventListener("click", () => {
+      if (weatherSettingsPanel && weatherSettingsPanel.style.display !== "none") {
+        closeWeatherSettingsPanel();
+      } else {
+        openWeatherSettingsPanel();
+      }
+    });
+  }
+  if (btnWeatherSettingsClose) {
+    btnWeatherSettingsClose.addEventListener("click", closeWeatherSettingsPanel);
+  }
+  if (btnWeatherSettingsCancel) {
+    btnWeatherSettingsCancel.addEventListener("click", closeWeatherSettingsPanel);
+  }
+  if (btnWeatherSettingsZone) {
+    btnWeatherSettingsZone.addEventListener("click", () => {
+      closeWeatherSettingsPanel();
+      openManualZonePanel();
+    });
+  }
+  if (weatherSettingsPanel) {
+    weatherSettingsPanel.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const prevSettings = readWeatherSettings();
+      const providerVal = weatherSettingProvider ? weatherSettingProvider.value : "auto";
+      const nextSettings = {
+        provider: ["auto", "openweathermap", "google", "openmeteo"].includes(providerVal)
+          ? providerVal
+          : "auto",
+        tempUnit: weatherSettingTempUnit && weatherSettingTempUnit.value === "F" ? "F" : "C",
+        windUnit: weatherSettingWindUnit && weatherSettingWindUnit.value === "ms" ? "ms" : "kmh",
+      };
+
+      saveWeatherSettings(nextSettings);
+      closeWeatherSettingsPanel();
+      showToast("Impostazioni meteo salvate.");
+
+      if (nextSettings.provider !== prevSettings.provider || !lastWeatherPayload) {
+        fetchCurrentWeather(readSavedWeatherLocation(), false);
+      } else {
+        renderWeatherCardData(lastWeatherPayload);
+      }
+    });
   }
 
   if (btnWeatherGps) {

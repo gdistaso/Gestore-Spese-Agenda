@@ -3795,6 +3795,58 @@ button {
   align-items: center;
 }
 
+.weather-settings-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.weather-settings-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 0.8fr 0.7fr;
+  gap: 8px;
+}
+
+.weather-settings-grid select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 0.86rem;
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .weather-settings-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .weather-settings-grid .weather-manual-field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.weather-settings-note {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.weather-settings-note code {
+  background: #e2e8f0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+
 .weather-main-row {
   display: flex;
   justify-content: space-between;
