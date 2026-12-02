@@ -6039,10 +6039,11 @@ button {
         </div>
 
         <div class="troubleshooting-step-card">
-          <h3>4. Servizi locali non raggiungibili</h3>
+          <h3>4. Servizi locali non raggiungibili (PC vs Telefonino)</h3>
           <ul>
-            <li>Se il controllo segnala che i servizi locali non rispondono, verifica la connessione Wi-Fi/dati o ricarica la pagina.</li>
-            <li>Anche se i servizi locali o la rete sono assenti, lista della spesa, registro spese, note e storico continuano a funzionare offline dal dispositivo.</li>
+            <li>Su smartphone, se apri l'app senza una sessione Google attiva nello stesso browser (o con blocco cookie/monitoraggio), il proxy può filtrare le chiamate al server in background (<code>/api/*</code>): è un comportamento di sicurezza normale.</li>
+            <li>Per sbloccare anche i servizi server su telefonino, apri l'app direttamente in <strong>Chrome</strong> o <strong>Safari</strong> accedendo al tuo account Google, oppure ricarica la pagina.</li>
+            <li>Anche se i servizi locali o la rete sono assenti o filtrati, lista della spesa, registro spese, note, storico, meteo diretto e generazione locale di <code>spese.html</code> continuano a funzionare dal dispositivo.</li>
           </ul>
         </div>
       </div>
@@ -9018,7 +9019,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v22";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v23";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -13182,26 +13183,51 @@ let preparedSingleFileHtml = "";
 let preparedSingleFileBlobUrl = "";
 let preparedSingleFilePromise = null;
 
+async function fetchLocalAssetTextWithCacheFallback(url, isHtml = false) {
+  try {
+    const res = await fetch(url, {
+      cache: "default",
+      credentials: "same-origin",
+      redirect: "manual",
+    });
+    if (res.ok && res.type !== "opaqueredirect") {
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (isHtml || !ct.includes("text/html")) {
+        return await res.text();
+      }
+    }
+  } catch {}
+
+  if (typeof caches !== "undefined") {
+    try {
+      const cached =
+        (await caches.match(url)) ||
+        (await caches.match(url, { ignoreSearch: true }));
+      if (cached && cached.ok) {
+        const ct = (cached.headers.get("content-type") || "").toLowerCase();
+        if (isHtml || !ct.includes("text/html")) {
+          return await cached.text();
+        }
+      }
+    } catch {}
+  }
+
+  throw new Error(`Risorsa locale non disponibile: ${url}`);
+}
+
 async function buildSingleFileHtmlFromPage() {
   if (!isHttpProtocol()) {
     return "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
   }
 
-  const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
-    fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=22.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=22.0", { cache: "no-store" }),
-    fetch("app.js?v=22.0", { cache: "no-store" }),
+  const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
+    fetchLocalAssetTextWithCacheFallback("index.html", true),
+    fetchLocalAssetTextWithCacheFallback("style.css?v=23.0", false),
+    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=23.0", false),
+    fetchLocalAssetTextWithCacheFallback("app.js?v=23.0", false),
   ]);
 
-  if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {
-    throw new Error("Risorse locali non disponibili per generare spese.html.");
-  }
-
-  let htmlText = await htmlRes.text();
-  const cssText = await cssRes.text();
-  const bundleText = await bundleRes.text();
-  const jsText = await jsRes.text();
+  let htmlText = htmlTextRaw;
   const closeScriptTag = "</" + "script>";
 
   htmlText = htmlText.replace(
@@ -13232,8 +13258,12 @@ function prepareSingleFileOfflinePayload() {
     let htmlContent = "";
     if (isHttpProtocol()) {
       try {
-        const res = await fetch("spese.html", { cache: "no-store" });
-        if (res.ok) {
+        const res = await fetch("spese.html", {
+          cache: "no-store",
+          credentials: "same-origin",
+          redirect: "manual",
+        });
+        if (res.ok && res.type !== "opaqueredirect") {
           const text = await res.text();
           if (text.includes("Gestore Spese") && text.includes("</html>")) {
             htmlContent = text;
@@ -13241,6 +13271,18 @@ function prepareSingleFileOfflinePayload() {
         }
       } catch {
         // fallback alla generazione lato browser sotto
+      }
+
+      if (!htmlContent && typeof caches !== "undefined") {
+        try {
+          const cached = await caches.match("spese.html", { ignoreSearch: true });
+          if (cached && cached.ok) {
+            const text = await cached.text();
+            if (text.includes("Gestore Spese") && text.includes("</html>")) {
+              htmlContent = text;
+            }
+          }
+        } catch {}
       }
     }
 
@@ -14554,7 +14596,7 @@ function testBrowserCookieAndStorage() {
   };
 }
 
-async function pingLocalEndpoint(url, method = "GET", timeoutMs = 3500) {
+async function pingLocalEndpoint(url, method = "GET", timeoutMs = 8000, expectJson = false) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -14562,13 +14604,40 @@ async function pingLocalEndpoint(url, method = "GET", timeoutMs = 3500) {
       method,
       cache: "no-store",
       credentials: "same-origin",
+      redirect: "manual",
       signal: controller ? controller.signal : undefined,
     });
     if (timer) clearTimeout(timer);
-    return { reachable: res.ok, status: res.status };
-  } catch {
+
+    if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) {
+      return { reachable: false, authBlocked: true, status: res.status || 302 };
+    }
+
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    if (expectJson && res.ok && !contentType.includes("application/json")) {
+      return {
+        reachable: false,
+        authBlocked: contentType.includes("text/html"),
+        status: res.status,
+      };
+    }
+
+    if (expectJson && res.ok) {
+      const payload = await res.json().catch(() => null);
+      if (!payload || payload.ok === false) {
+        return { reachable: false, authBlocked: false, status: res.status };
+      }
+    }
+
+    return { reachable: res.ok, authBlocked: false, status: res.status };
+  } catch (err) {
     if (timer) clearTimeout(timer);
-    return { reachable: false, status: 0 };
+    return {
+      reachable: false,
+      authBlocked: false,
+      timedOut: Boolean(err && err.name === "AbortError"),
+      status: 0,
+    };
   }
 }
 
@@ -14612,7 +14681,7 @@ function updateConnectionUiFromReport(report) {
   if (connectionWarningTitle) {
     connectionWarningTitle.textContent = report.hasCriticalFailure
       ? "⚠️ Servizi locali non raggiungibili o blocco browser rilevato"
-      : "⚠️ Possibile blocco download o cookie nel browser";
+      : "⚠️ Accesso server limitato o possibile blocco cookie nel browser";
   }
   if (connectionWarningText) {
     connectionWarningText.textContent = report.warnings.join(" • ");
@@ -14648,9 +14717,9 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
     warnings.push("Sei offline: alcuni servizi locali e il cambio valuta live non sono raggiungibili.");
   } else {
     const [healthRes, speseRes, fxRes] = await Promise.all([
-      pingLocalEndpoint("/api/health", "GET"),
-      pingLocalEndpoint("/spese.html", "HEAD"),
-      pingLocalEndpoint("/api/exchange-rates", "GET"),
+      pingLocalEndpoint("/api/health", "GET", 8000, true),
+      pingLocalEndpoint("/spese.html", "HEAD", 8000, false),
+      pingLocalEndpoint("/api/exchange-rates", "GET", 8000, true),
     ]);
 
     if (healthRes.reachable) {
@@ -14661,12 +14730,24 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           ? "Server locale e servizio cambio valuta raggiungibili."
           : "Server locale attivo (servizio cambio valuta in modalità fallback).",
       });
+    } else if (healthRes.authBlocked) {
+      checks.push({
+        level: "warn",
+        label: "Servizi locali app",
+        detail:
+          "Il proxy Google/cookie del browser mobile sta bloccando le chiamate al server in background. Spese, lista, note, scadenze e meteo diretto funzionano comunque in locale.",
+      });
+      warnings.push(
+        "Sul browser attuale i servizi server sono limitati dai cookie/sessione Google (normale su smartphone senza login o con blocco cookie): le funzioni locali e il meteo diretto restano attive."
+      );
     } else {
       hasCriticalFailure = true;
       checks.push({
         level: "fail",
         label: "Servizi locali app",
-        detail: "Impossibile contattare il server locale (/api/health).",
+        detail: healthRes.timedOut
+          ? "Timeout nella risposta del server locale (/api/health)."
+          : "Impossibile contattare il server locale (/api/health).",
       });
       warnings.push("I servizi locali dell'app non rispondono al momento.");
     }
@@ -14678,13 +14759,51 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
         detail: "Disponibile sul server locale per il download.",
       });
     } else {
-      hasCriticalFailure = true;
-      checks.push({
-        level: "fail",
-        label: "Pacchetto offline (spese.html)",
-        detail: "File non raggiungibile dal server (possibile blocco sessione/proxy).",
-      });
-      warnings.push("Il file spese.html non risulta raggiungibile dal server locale.");
+      let hasLocalOfflinePackage = Boolean(preparedSingleFileBlobUrl && preparedSingleFileHtml);
+      if (!hasLocalOfflinePackage && typeof caches !== "undefined") {
+        try {
+          const cachedSpese = await caches.match("/spese.html", { ignoreSearch: true });
+          if (cachedSpese && cachedSpese.ok) {
+            hasLocalOfflinePackage = true;
+          }
+        } catch {}
+      }
+      if (!hasLocalOfflinePackage) {
+        try {
+          const built = await prepareSingleFileOfflinePayload();
+          if (built && built.blobUrl) {
+            hasLocalOfflinePackage = true;
+          }
+        } catch {}
+      }
+
+      if (hasLocalOfflinePackage) {
+        checks.push({
+          level: "ok",
+          label: "Pacchetto offline (spese.html)",
+          detail: speseRes.authBlocked
+            ? "Pronto localmente nel browser (il proxy blocca il percorso diretto, ma puoi scaricarlo dai pulsanti dell'app)."
+            : "Pacchetto offline assemblato e pronto localmente nel browser.",
+        });
+      } else if (speseRes.authBlocked) {
+        checks.push({
+          level: "warn",
+          label: "Pacchetto offline (spese.html)",
+          detail:
+            "Accesso diretto al file bloccato dalla sessione/cookie del browser. Usa 'Copia file HTML' o apri in Chrome/Safari con sessione attiva.",
+        });
+        warnings.push(
+          "Il download diretto di spese.html è limitato dai cookie/proxy su questo browser: usa 'Copia file HTML' o apri in una nuova scheda."
+        );
+      } else {
+        hasCriticalFailure = true;
+        checks.push({
+          level: "fail",
+          label: "Pacchetto offline (spese.html)",
+          detail: "File non raggiungibile dal server e non ancora in cache locale.",
+        });
+        warnings.push("Il file spese.html non risulta raggiungibile dal server locale.");
+      }
     }
   }
 
