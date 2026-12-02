@@ -528,6 +528,277 @@ h2 {
   }
 }
 
+.index-blocks-container {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.index-blocks-container > section {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .index-blocks-container {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .index-blocks-container > section.is-half-col {
+    grid-column: span 1;
+  }
+}
+
+.index-config-trigger {
+  flex-shrink: 0;
+}
+
+.index-config-section {
+  padding: 16px 20px;
+}
+
+.index-config-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.index-config-header h2 {
+  margin-bottom: 2px;
+  font-size: 1.02rem;
+}
+
+.index-config-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.index-config-instructions {
+  margin-top: 0;
+}
+
+.index-config-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.index-config-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.index-config-item:hover {
+  border-color: #bfdbfe;
+  background: #f1f5f9;
+}
+
+.index-config-item.is-hidden-block {
+  opacity: 0.68;
+}
+
+.index-config-item.is-dragging {
+  opacity: 0.5;
+  border-style: dashed;
+  border-color: #2563eb;
+  transform: scale(0.99);
+}
+
+.index-config-item.is-drag-over-before {
+  box-shadow: inset 0 3px 0 #2563eb;
+  border-top-color: #2563eb;
+}
+
+.index-config-item.is-drag-over-after {
+  box-shadow: inset 0 -3px 0 #2563eb;
+  border-bottom-color: #2563eb;
+}
+
+.index-config-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.index-config-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -1px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.index-config-drag-handle:active {
+  cursor: grabbing;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.index-config-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.index-config-title {
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.index-config-hint {
+  font-size: 0.78rem;
+  color: #6b7280;
+  margin-top: 1px;
+}
+
+.index-config-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.index-config-arrows {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.btn-index-move {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-index-move:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.btn-index-move:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.index-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.index-switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.index-switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.index-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.index-switch-input:checked + .index-switch-track {
+  background: #2563eb;
+}
+
+.index-switch-input:checked + .index-switch-track::after {
+  transform: translateX(18px);
+}
+
+.index-switch-input:focus-visible + .index-switch-track {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.index-switch-text {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  min-width: 54px;
+  text-align: right;
+}
+
+.index-config-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .index-config-item {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .index-config-controls {
+    width: 100%;
+    justify-content: space-between;
+    padding-left: 42px;
+  }
+}
+
 .btn-link {
   background: transparent;
   color: #2563eb;
@@ -4449,6 +4720,52 @@ button {
   color: #f8fafc;
   border: 1px solid #475569;
 }
+
+:root[data-theme="dark"] .index-config-body {
+  border-top-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .index-config-item {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .index-config-item:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-accent);
+}
+
+:root[data-theme="dark"] .index-config-drag-handle,
+:root[data-theme="dark"] .btn-index-move {
+  background-color: var(--bg-surface);
+  border-color: var(--border-input);
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .index-config-drag-handle:active,
+:root[data-theme="dark"] .btn-index-move:hover:not(:disabled) {
+  background-color: var(--bg-accent-soft);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+:root[data-theme="dark"] .index-config-title {
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .index-config-hint,
+:root[data-theme="dark"] .index-switch-text {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .index-switch-track {
+  background-color: #475569;
+}
+
+:root[data-theme="dark"] .index-switch-input:checked + .index-switch-track {
+  background-color: var(--accent);
+}
+
 
 
 

@@ -546,6 +546,277 @@ h2 {
   }
 }
 
+.index-blocks-container {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.index-blocks-container > section {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .index-blocks-container {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .index-blocks-container > section.is-half-col {
+    grid-column: span 1;
+  }
+}
+
+.index-config-trigger {
+  flex-shrink: 0;
+}
+
+.index-config-section {
+  padding: 16px 20px;
+}
+
+.index-config-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.index-config-header h2 {
+  margin-bottom: 2px;
+  font-size: 1.02rem;
+}
+
+.index-config-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.index-config-instructions {
+  margin-top: 0;
+}
+
+.index-config-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.index-config-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.index-config-item:hover {
+  border-color: #bfdbfe;
+  background: #f1f5f9;
+}
+
+.index-config-item.is-hidden-block {
+  opacity: 0.68;
+}
+
+.index-config-item.is-dragging {
+  opacity: 0.5;
+  border-style: dashed;
+  border-color: #2563eb;
+  transform: scale(0.99);
+}
+
+.index-config-item.is-drag-over-before {
+  box-shadow: inset 0 3px 0 #2563eb;
+  border-top-color: #2563eb;
+}
+
+.index-config-item.is-drag-over-after {
+  box-shadow: inset 0 -3px 0 #2563eb;
+  border-bottom-color: #2563eb;
+}
+
+.index-config-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.index-config-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -1px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.index-config-drag-handle:active {
+  cursor: grabbing;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.index-config-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.index-config-title {
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.index-config-hint {
+  font-size: 0.78rem;
+  color: #6b7280;
+  margin-top: 1px;
+}
+
+.index-config-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.index-config-arrows {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.btn-index-move {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-index-move:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.btn-index-move:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.index-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.index-switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.index-switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.index-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.index-switch-input:checked + .index-switch-track {
+  background: #2563eb;
+}
+
+.index-switch-input:checked + .index-switch-track::after {
+  transform: translateX(18px);
+}
+
+.index-switch-input:focus-visible + .index-switch-track {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.index-switch-text {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  min-width: 54px;
+  text-align: right;
+}
+
+.index-config-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .index-config-item {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .index-config-controls {
+    width: 100%;
+    justify-content: space-between;
+    padding-left: 42px;
+  }
+}
+
 .btn-link {
   background: transparent;
   color: #2563eb;
@@ -4468,6 +4739,52 @@ button {
   border: 1px solid #475569;
 }
 
+:root[data-theme="dark"] .index-config-body {
+  border-top-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .index-config-item {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .index-config-item:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-accent);
+}
+
+:root[data-theme="dark"] .index-config-drag-handle,
+:root[data-theme="dark"] .btn-index-move {
+  background-color: var(--bg-surface);
+  border-color: var(--border-input);
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .index-config-drag-handle:active,
+:root[data-theme="dark"] .btn-index-move:hover:not(:disabled) {
+  background-color: var(--bg-accent-soft);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+:root[data-theme="dark"] .index-config-title {
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .index-config-hint,
+:root[data-theme="dark"] .index-switch-text {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .index-switch-track {
+  background-color: #475569;
+}
+
+:root[data-theme="dark"] .index-switch-input:checked + .index-switch-track {
+  background-color: var(--accent);
+}
+
+
 
 
 
@@ -4558,6 +4875,16 @@ button {
             <h2>Indice Generale</h2>
             <p class="section-hint" id="index-today-date">Panoramica completa delle attività</p>
           </div>
+          <button
+            type="button"
+            id="btn-toggle-index-config"
+            class="btn-outline btn-sm-export index-config-trigger"
+            aria-expanded="false"
+            aria-controls="index-config-body"
+            title="Riordina o nascondi i blocchi dell'Indice Generale"
+          >
+            🎛️ Personalizza
+          </button>
         </div>
         <div class="index-search-bar">
           <input
@@ -4570,8 +4897,77 @@ button {
         <div id="index-search-results" class="index-search-results" style="display: none;"></div>
       </section>
 
+      <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->
+      <section class="index-directory-grid" aria-label="Indice delle sezioni">
+        <button type="button" class="index-dir-card" data-nav-target="shopping">
+          <div class="index-dir-top">
+            <span class="index-dir-title">🛒 Lista della Spesa</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-shopping-count">0 da comprare</div>
+          <div class="index-dir-sub" id="idx-shopping-preview">Nessun articolo in attesa</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="expenses">
+          <div class="index-dir-top">
+            <span class="index-dir-title">💰 Spese Correnti</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-expenses-total">€ 0.00</div>
+          <div class="index-dir-sub" id="idx-expenses-sub">0 spese nella sessione</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="reminders">
+          <div class="index-dir-top">
+            <span class="index-dir-title">⏰ Promemoria &amp; Scadenze</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-reminders-count">0 attivi</div>
+          <div class="index-dir-sub" id="idx-reminders-sub">Nessuna scadenza imminente</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="notes">
+          <div class="index-dir-top">
+            <span class="index-dir-title">📝 Note &amp; Appunti</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-notes-count">0 note</div>
+          <div class="index-dir-sub" id="idx-notes-sub">Nessuna nota salvata</div>
+        </button>
+      </section>
+
+      <!-- Configurazione ordine e visibilità blocchi nell'Indice Generale -->
+      <section class="list-section index-config-section" id="index-config-section" aria-label="Configurazione blocchi Indice Generale">
+        <div class="index-config-header">
+          <div>
+            <h2>🎛️ Configurazione Blocchi Indice</h2>
+            <p class="section-hint" id="index-config-summary">4 su 4 blocchi visibili · Trascina o usa i toggle per personalizzare</p>
+          </div>
+          <button
+            type="button"
+            id="btn-index-config-expand"
+            class="btn-outline btn-sm-export"
+            aria-expanded="false"
+            aria-controls="index-config-body"
+          >
+            Configura ▾
+          </button>
+        </div>
+        <div id="index-config-body" class="index-config-body" style="display: none;">
+          <p class="section-hint index-config-instructions">
+            Trascina la maniglia <strong>⋮⋮</strong> (oppure usa <strong>↑ / ↓</strong>) per riordinare i blocchi e attiva o disattiva gli interruttori per mostrarli o nasconderli.
+          </p>
+          <ul id="index-config-list" class="index-config-list" aria-label="Ordine e visibilità dei blocchi"></ul>
+          <div class="index-config-footer">
+            <button type="button" id="btn-index-config-reset" class="btn-outline btn-sm-export">↺ Ripristina predefiniti</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contenitore blocchi personalizzabili (Meteo, Azioni Rapide, Scadenze, Note) -->
+      <div id="index-blocks-container" class="index-blocks-container">
       <!-- Meteo Attuale per pianificare spesa e commissioni -->
-      <section class="list-section index-weather-card" id="index-weather-card" aria-label="Meteo attuale">
+      <section class="list-section index-weather-card" id="index-weather-card" data-index-block="weather" aria-label="Meteo attuale">
         <div class="weather-card-top">
           <div class="weather-title-group">
             <h2>🌦️ Meteo Attuale</h2>
@@ -4692,47 +5088,8 @@ button {
         </form>
       </section>
 
-      <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->
-      <section class="index-directory-grid" aria-label="Indice delle sezioni">
-        <button type="button" class="index-dir-card" data-nav-target="shopping">
-          <div class="index-dir-top">
-            <span class="index-dir-title">🛒 Lista della Spesa</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-shopping-count">0 da comprare</div>
-          <div class="index-dir-sub" id="idx-shopping-preview">Nessun articolo in attesa</div>
-        </button>
-
-        <button type="button" class="index-dir-card" data-nav-target="expenses">
-          <div class="index-dir-top">
-            <span class="index-dir-title">💰 Spese Correnti</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-expenses-total">€ 0.00</div>
-          <div class="index-dir-sub" id="idx-expenses-sub">0 spese nella sessione</div>
-        </button>
-
-        <button type="button" class="index-dir-card" data-nav-target="reminders">
-          <div class="index-dir-top">
-            <span class="index-dir-title">⏰ Promemoria &amp; Scadenze</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-reminders-count">0 attivi</div>
-          <div class="index-dir-sub" id="idx-reminders-sub">Nessuna scadenza imminente</div>
-        </button>
-
-        <button type="button" class="index-dir-card" data-nav-target="notes">
-          <div class="index-dir-top">
-            <span class="index-dir-title">📝 Note &amp; Appunti</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-notes-count">0 note</div>
-          <div class="index-dir-sub" id="idx-notes-sub">Nessuna nota salvata</div>
-        </button>
-      </section>
-
       <!-- Azioni rapide dall'indice -->
-      <section class="list-section">
+      <section class="list-section" id="index-quick-actions-card" data-index-block="quickActions">
         <div class="list-header">
           <h2>Azioni Rapide</h2>
         </div>
@@ -4752,30 +5109,37 @@ button {
         </div>
       </section>
 
-      <!-- Riepilogo Scadenze e Promemoria imminenti + Note fissate -->
-      <div class="index-two-col">
-        <section class="list-section">
-          <div class="list-header">
-            <h2>Prossime Scadenze &amp; Promemoria</h2>
-            <button type="button" class="btn-link" data-nav-target="reminders">Vedi tutti</button>
-          </div>
-          <ul id="index-upcoming-reminders" class="compact-list"></ul>
-          <div id="index-reminders-empty" class="empty-state">
-            <p>Nessun promemoria o scadenza attiva.</p>
-          </div>
-        </section>
+      <!-- Riepilogo Scadenze e Promemoria imminenti -->
+      <section class="list-section is-half-col" id="index-reminders-card" data-index-block="reminders">
+        <div class="list-header">
+          <h2>Prossime Scadenze &amp; Promemoria</h2>
+          <button type="button" class="btn-link" data-nav-target="reminders">Vedi tutti</button>
+        </div>
+        <ul id="index-upcoming-reminders" class="compact-list"></ul>
+        <div id="index-reminders-empty" class="empty-state">
+          <p>Nessun promemoria o scadenza attiva.</p>
+        </div>
+      </section>
 
-        <section class="list-section">
-          <div class="list-header">
-            <h2>Note in Evidenza</h2>
-            <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte</button>
-          </div>
-          <ul id="index-pinned-notes" class="compact-list"></ul>
-          <div id="index-notes-empty" class="empty-state">
-            <p>Nessuna nota salvata. Fissa le note importanti per trovarle subito qui.</p>
-          </div>
-        </section>
+      <!-- Note fissate / in evidenza -->
+      <section class="list-section is-half-col" id="index-notes-card" data-index-block="notes">
+        <div class="list-header">
+          <h2>Note in Evidenza</h2>
+          <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte</button>
+        </div>
+        <ul id="index-pinned-notes" class="compact-list"></ul>
+        <div id="index-notes-empty" class="empty-state">
+          <p>Nessuna nota salvata. Fissa le note importanti per trovarle subito qui.</p>
+        </div>
+      </section>
       </div>
+
+      <section id="index-blocks-empty-notice" class="list-section empty-state" style="display: none;">
+        <p>Tutti i blocchi personalizzabili (Meteo, Azioni Rapide, Scadenze, Note) sono nascosti.</p>
+        <button type="button" id="btn-index-show-all-blocks" class="btn-outline-primary btn-sm-export" style="margin-top: 10px;">
+          👁️ Mostra tutti i blocchi
+        </button>
+      </section>
 
       <!-- Riepilogo mese corrente e link allo storico -->
       <section class="list-section index-month-banner">
@@ -7271,6 +7635,17 @@ const qaAddExpense = document.getElementById("qa-add-expense");
 const qaAddReminder = document.getElementById("qa-add-reminder");
 const qaAddNote = document.getElementById("qa-add-note");
 
+const btnToggleIndexConfig = document.getElementById("btn-toggle-index-config");
+const indexConfigSection = document.getElementById("index-config-section");
+const btnIndexConfigExpand = document.getElementById("btn-index-config-expand");
+const indexConfigBody = document.getElementById("index-config-body");
+const indexConfigList = document.getElementById("index-config-list");
+const indexConfigSummary = document.getElementById("index-config-summary");
+const btnIndexConfigReset = document.getElementById("btn-index-config-reset");
+const indexBlocksContainer = document.getElementById("index-blocks-container");
+const indexBlocksEmptyNotice = document.getElementById("index-blocks-empty-notice");
+const btnIndexShowAllBlocks = document.getElementById("btn-index-show-all-blocks");
+
 // Form e Controlli Lista della Spesa
 const shoppingForm = document.getElementById("shopping-form");
 const shoppingItemNameInput = document.getElementById("shopping-item-name");
@@ -9019,7 +9394,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v23";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v24";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -10343,6 +10718,419 @@ indexGlobalSearch.addEventListener("input", function () {
     indexSearchResults.appendChild(btn);
   });
 });
+
+// ==============================================================================
+// 10B. CONFIGURAZIONE BLOCCHI INDICE GENERALE (RIORDINO DRAG & DROP + VISIBILITÀ)
+// ==============================================================================
+const INDEX_LAYOUT_STORAGE_KEY = "index_layout_config_v1";
+const INDEX_BLOCK_DEFS = [
+  {
+    id: "weather",
+    domId: "index-weather-card",
+    label: "🌦️ Meteo Attuale",
+    hint: "Condizioni attuali e consigli per commissioni",
+  },
+  {
+    id: "quickActions",
+    domId: "index-quick-actions-card",
+    label: "⚡ Azioni Rapide",
+    hint: "Accesso veloce per aggiungere elementi",
+  },
+  {
+    id: "reminders",
+    domId: "index-reminders-card",
+    label: "⏰ Scadenze",
+    hint: "Prossime scadenze e promemoria attivi",
+  },
+  {
+    id: "notes",
+    domId: "index-notes-card",
+    label: "📝 Note",
+    hint: "Note fissate o recenti in evidenza",
+  },
+];
+const INDEX_BLOCK_DEF_MAP = Object.fromEntries(INDEX_BLOCK_DEFS.map((b) => [b.id, b]));
+const DEFAULT_INDEX_ORDER = INDEX_BLOCK_DEFS.map((b) => b.id);
+
+function createDefaultIndexLayoutConfig() {
+  const visible = {};
+  DEFAULT_INDEX_ORDER.forEach((id) => {
+    visible[id] = true;
+  });
+  return {
+    order: [...DEFAULT_INDEX_ORDER],
+    visible,
+  };
+}
+
+function sanitizeIndexLayoutConfig(raw) {
+  const fallback = createDefaultIndexLayoutConfig();
+  if (!raw || typeof raw !== "object") return fallback;
+
+  const order = [];
+  const rawOrder = Array.isArray(raw.order) ? raw.order : [];
+  rawOrder.forEach((id) => {
+    if (INDEX_BLOCK_DEF_MAP[id] && !order.includes(id)) {
+      order.push(id);
+    }
+  });
+  DEFAULT_INDEX_ORDER.forEach((id) => {
+    if (!order.includes(id)) order.push(id);
+  });
+
+  const visible = {};
+  const rawVisible = raw.visible && typeof raw.visible === "object" ? raw.visible : {};
+  DEFAULT_INDEX_ORDER.forEach((id) => {
+    visible[id] = rawVisible[id] === undefined ? true : Boolean(rawVisible[id]);
+  });
+
+  return { order, visible };
+}
+
+let indexLayoutConfig = (() => {
+  try {
+    const saved = localStorage.getItem(INDEX_LAYOUT_STORAGE_KEY);
+    return saved ? sanitizeIndexLayoutConfig(JSON.parse(saved)) : createDefaultIndexLayoutConfig();
+  } catch {
+    return createDefaultIndexLayoutConfig();
+  }
+})();
+
+let draggedIndexBlockId = null;
+
+function saveIndexLayoutConfig() {
+  try {
+    localStorage.setItem(INDEX_LAYOUT_STORAGE_KEY, JSON.stringify(indexLayoutConfig));
+  } catch {}
+}
+
+function applyIndexLayoutConfig() {
+  const visibleIds = indexLayoutConfig.order.filter((id) => indexLayoutConfig.visible[id] !== false);
+
+  if (indexBlocksContainer) {
+    const bothTwoColVisible =
+      indexLayoutConfig.visible.reminders !== false && indexLayoutConfig.visible.notes !== false;
+    const remVisibleIdx = visibleIds.indexOf("reminders");
+    const notesVisibleIdx = visibleIds.indexOf("notes");
+    const pairAdjacent =
+      bothTwoColVisible &&
+      remVisibleIdx !== -1 &&
+      notesVisibleIdx !== -1 &&
+      Math.abs(remVisibleIdx - notesVisibleIdx) === 1;
+
+    indexLayoutConfig.order.forEach((id) => {
+      const def = INDEX_BLOCK_DEF_MAP[id];
+      const blockEl = def ? document.getElementById(def.domId) : null;
+      if (!blockEl) return;
+
+      indexBlocksContainer.appendChild(blockEl);
+      const isVisible = indexLayoutConfig.visible[id] !== false;
+      blockEl.style.display = isVisible ? "" : "none";
+
+      if (id === "reminders" || id === "notes") {
+        blockEl.classList.toggle("is-half-col", pairAdjacent);
+      }
+    });
+  }
+
+  if (indexBlocksEmptyNotice) {
+    indexBlocksEmptyNotice.style.display = visibleIds.length === 0 ? "block" : "none";
+  }
+
+  if (indexConfigSummary) {
+    indexConfigSummary.textContent = `${visibleIds.length} su ${DEFAULT_INDEX_ORDER.length} blocchi visibili · Trascina o usa i toggle per personalizzare`;
+  }
+}
+
+function reorderIndexBlockBeforeOrAfter(sourceId, targetId, insertAfter = false) {
+  if (!sourceId || !targetId || sourceId === targetId) return false;
+  if (!INDEX_BLOCK_DEF_MAP[sourceId] || !INDEX_BLOCK_DEF_MAP[targetId]) return false;
+
+  const nextOrder = indexLayoutConfig.order.filter((id) => id !== sourceId);
+  let targetIdx = nextOrder.indexOf(targetId);
+  if (targetIdx === -1) return false;
+  if (insertAfter) targetIdx += 1;
+  nextOrder.splice(targetIdx, 0, sourceId);
+
+  indexLayoutConfig.order = nextOrder;
+  saveIndexLayoutConfig();
+  applyIndexLayoutConfig();
+  renderIndexConfigList();
+  return true;
+}
+
+function moveIndexBlockStep(blockId, delta) {
+  const currentIdx = indexLayoutConfig.order.indexOf(blockId);
+  const nextIdx = currentIdx + delta;
+  if (currentIdx === -1 || nextIdx < 0 || nextIdx >= indexLayoutConfig.order.length) return;
+
+  const nextOrder = [...indexLayoutConfig.order];
+  const [moved] = nextOrder.splice(currentIdx, 1);
+  nextOrder.splice(nextIdx, 0, moved);
+  indexLayoutConfig.order = nextOrder;
+  saveIndexLayoutConfig();
+  applyIndexLayoutConfig();
+  renderIndexConfigList();
+}
+
+function clearIndexDragHighlights() {
+  if (!indexConfigList) return;
+  indexConfigList.querySelectorAll(".index-config-item").forEach((el) => {
+    el.classList.remove("is-dragging", "is-drag-over-before", "is-drag-over-after");
+  });
+}
+
+function renderIndexConfigList() {
+  if (!indexConfigList) return;
+  indexConfigList.innerHTML = "";
+
+  indexLayoutConfig.order.forEach((blockId, idx) => {
+    const def = INDEX_BLOCK_DEF_MAP[blockId];
+    if (!def) return;
+
+    const isVisible = indexLayoutConfig.visible[blockId] !== false;
+    const li = document.createElement("li");
+    li.className = `index-config-item${isVisible ? "" : " is-hidden-block"}`;
+    li.draggable = true;
+    li.dataset.blockId = blockId;
+
+    const left = document.createElement("div");
+    left.className = "index-config-item-left";
+
+    const handle = document.createElement("span");
+    handle.className = "index-config-drag-handle";
+    handle.textContent = "⋮⋮";
+    handle.title = "Trascina per riordinare";
+    handle.setAttribute("aria-hidden", "true");
+
+    const info = document.createElement("div");
+    info.className = "index-config-info";
+    info.innerHTML = `
+      <div class="index-config-title">${escapeHtml(def.label)}</div>
+      <div class="index-config-hint">${escapeHtml(def.hint)}</div>
+    `;
+
+    left.appendChild(handle);
+    left.appendChild(info);
+
+    const controls = document.createElement("div");
+    controls.className = "index-config-controls";
+
+    const arrows = document.createElement("div");
+    arrows.className = "index-config-arrows";
+
+    const btnUp = document.createElement("button");
+    btnUp.type = "button";
+    btnUp.className = "btn-index-move";
+    btnUp.textContent = "↑";
+    btnUp.title = `Sposta ${def.label} in su`;
+    btnUp.setAttribute("aria-label", `Sposta ${def.label} in su`);
+    btnUp.disabled = idx === 0;
+    btnUp.addEventListener("click", () => moveIndexBlockStep(blockId, -1));
+
+    const btnDown = document.createElement("button");
+    btnDown.type = "button";
+    btnDown.className = "btn-index-move";
+    btnDown.textContent = "↓";
+    btnDown.title = `Sposta ${def.label} in giù`;
+    btnDown.setAttribute("aria-label", `Sposta ${def.label} in giù`);
+    btnDown.disabled = idx === indexLayoutConfig.order.length - 1;
+    btnDown.addEventListener("click", () => moveIndexBlockStep(blockId, 1));
+
+    arrows.appendChild(btnUp);
+    arrows.appendChild(btnDown);
+
+    const switchLabel = document.createElement("label");
+    switchLabel.className = "index-switch";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "index-switch-input";
+    checkbox.checked = isVisible;
+    checkbox.setAttribute("aria-label", `Mostra o nascondi ${def.label}`);
+
+    const track = document.createElement("span");
+    track.className = "index-switch-track";
+    track.setAttribute("aria-hidden", "true");
+
+    const stateText = document.createElement("span");
+    stateText.className = "index-switch-text";
+    stateText.textContent = isVisible ? "Visibile" : "Nascosto";
+
+    checkbox.addEventListener("change", () => {
+      indexLayoutConfig.visible[blockId] = checkbox.checked;
+      saveIndexLayoutConfig();
+      applyIndexLayoutConfig();
+      li.classList.toggle("is-hidden-block", !checkbox.checked);
+      stateText.textContent = checkbox.checked ? "Visibile" : "Nascosto";
+    });
+
+    switchLabel.appendChild(checkbox);
+    switchLabel.appendChild(track);
+    switchLabel.appendChild(stateText);
+
+    controls.appendChild(arrows);
+    controls.appendChild(switchLabel);
+
+    li.appendChild(left);
+    li.appendChild(controls);
+
+    // HTML5 Drag & Drop (Desktop)
+    li.addEventListener("dragstart", (e) => {
+      draggedIndexBlockId = blockId;
+      li.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", blockId);
+      }
+    });
+
+    li.addEventListener("dragover", (e) => {
+      if (!draggedIndexBlockId || draggedIndexBlockId === blockId) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+
+      const rect = li.getBoundingClientRect();
+      const isAfter = e.clientY > rect.top + rect.height / 2;
+      li.classList.toggle("is-drag-over-before", !isAfter);
+      li.classList.toggle("is-drag-over-after", isAfter);
+    });
+
+    li.addEventListener("dragleave", () => {
+      li.classList.remove("is-drag-over-before", "is-drag-over-after");
+    });
+
+    li.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const sourceId =
+        draggedIndexBlockId || (e.dataTransfer ? e.dataTransfer.getData("text/plain") : "");
+      const rect = li.getBoundingClientRect();
+      const isAfter = e.clientY > rect.top + rect.height / 2;
+      clearIndexDragHighlights();
+      draggedIndexBlockId = null;
+      reorderIndexBlockBeforeOrAfter(sourceId, blockId, isAfter);
+    });
+
+    li.addEventListener("dragend", () => {
+      draggedIndexBlockId = null;
+      clearIndexDragHighlights();
+    });
+
+    // Touch Drag & Drop su maniglia (Smartphone / Tablet)
+    let activeTouchTarget = null;
+    let activeTouchAfter = false;
+
+    handle.addEventListener(
+      "touchstart",
+      () => {
+        draggedIndexBlockId = blockId;
+        activeTouchTarget = null;
+        li.classList.add("is-dragging");
+      },
+      { passive: true }
+    );
+
+    handle.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!draggedIndexBlockId) return;
+        e.preventDefault();
+        const touch = e.touches && e.touches[0];
+        if (!touch) return;
+
+        const hovered = document.elementFromPoint(touch.clientX, touch.clientY);
+        const hoveredItem = hovered ? hovered.closest(".index-config-item") : null;
+
+        indexConfigList.querySelectorAll(".index-config-item").forEach((el) => {
+          el.classList.remove("is-drag-over-before", "is-drag-over-after");
+        });
+
+        if (hoveredItem && hoveredItem.dataset.blockId && hoveredItem.dataset.blockId !== blockId) {
+          const rect = hoveredItem.getBoundingClientRect();
+          const isAfter = touch.clientY > rect.top + rect.height / 2;
+          hoveredItem.classList.toggle("is-drag-over-before", !isAfter);
+          hoveredItem.classList.toggle("is-drag-over-after", isAfter);
+          activeTouchTarget = hoveredItem.dataset.blockId;
+          activeTouchAfter = isAfter;
+        } else {
+          activeTouchTarget = null;
+        }
+      },
+      { passive: false }
+    );
+
+    const finishTouchDrag = () => {
+      const targetId = activeTouchTarget;
+      const isAfter = activeTouchAfter;
+      const sourceId = draggedIndexBlockId;
+      draggedIndexBlockId = null;
+      activeTouchTarget = null;
+      clearIndexDragHighlights();
+      if (sourceId && targetId && sourceId !== targetId) {
+        reorderIndexBlockBeforeOrAfter(sourceId, targetId, isAfter);
+      }
+    };
+
+    handle.addEventListener("touchend", finishTouchDrag);
+    handle.addEventListener("touchcancel", finishTouchDrag);
+
+    indexConfigList.appendChild(li);
+  });
+}
+
+function setIndexConfigPanelOpen(open) {
+  if (!indexConfigBody) return;
+  indexConfigBody.style.display = open ? "flex" : "none";
+  if (btnToggleIndexConfig) {
+    btnToggleIndexConfig.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (btnIndexConfigExpand) {
+    btnIndexConfigExpand.setAttribute("aria-expanded", open ? "true" : "false");
+    btnIndexConfigExpand.textContent = open ? "Chiudi ▴" : "Configura ▾";
+  }
+}
+
+if (btnIndexConfigExpand) {
+  btnIndexConfigExpand.addEventListener("click", () => {
+    const currentlyOpen = indexConfigBody && indexConfigBody.style.display !== "none";
+    setIndexConfigPanelOpen(!currentlyOpen);
+  });
+}
+
+if (btnToggleIndexConfig) {
+  btnToggleIndexConfig.addEventListener("click", () => {
+    const currentlyOpen = indexConfigBody && indexConfigBody.style.display !== "none";
+    const nextOpen = !currentlyOpen;
+    setIndexConfigPanelOpen(nextOpen);
+    if (nextOpen && indexConfigSection && typeof indexConfigSection.scrollIntoView === "function") {
+      indexConfigSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  });
+}
+
+function resetIndexLayoutToDefault() {
+  indexLayoutConfig = createDefaultIndexLayoutConfig();
+  saveIndexLayoutConfig();
+  applyIndexLayoutConfig();
+  renderIndexConfigList();
+  showToast("Ordine e visibilità dei blocchi ripristinati.");
+}
+
+if (btnIndexConfigReset) {
+  btnIndexConfigReset.addEventListener("click", resetIndexLayoutToDefault);
+}
+
+if (btnIndexShowAllBlocks) {
+  btnIndexShowAllBlocks.addEventListener("click", () => {
+    DEFAULT_INDEX_ORDER.forEach((id) => {
+      indexLayoutConfig.visible[id] = true;
+    });
+    saveIndexLayoutConfig();
+    applyIndexLayoutConfig();
+    renderIndexConfigList();
+    showToast("Tutti i blocchi dell'indice sono ora visibili.");
+  });
+}
 
 // ==============================================================================
 // 11. SCHEDA 5: STORICO E REPORT MENSILE / ANNUALE
@@ -13222,9 +14010,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=23.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=23.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=23.0", false),
+    fetchLocalAssetTextWithCacheFallback("style.css?v=24.0", false),
+    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=24.0", false),
+    fetchLocalAssetTextWithCacheFallback("app.js?v=24.0", false),
   ]);
 
   let htmlText = htmlTextRaw;
@@ -16849,6 +17637,8 @@ renderReminders();
 renderNotes();
 populateSavingsFormFromState();
 renderSavingsCalculator();
+applyIndexLayoutConfig();
+renderIndexConfigList();
 renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);

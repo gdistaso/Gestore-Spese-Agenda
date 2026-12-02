@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=23.0">
+  <link rel="stylesheet" href="style.css?v=24.0">
 </head>
 <body>
   <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
@@ -102,6 +102,16 @@
             <h2>Indice Generale</h2>
             <p class="section-hint" id="index-today-date">Panoramica completa delle attività</p>
           </div>
+          <button
+            type="button"
+            id="btn-toggle-index-config"
+            class="btn-outline btn-sm-export index-config-trigger"
+            aria-expanded="false"
+            aria-controls="index-config-body"
+            title="Riordina o nascondi i blocchi dell'Indice Generale"
+          >
+            🎛️ Personalizza
+          </button>
         </div>
         <div class="index-search-bar">
           <input
@@ -114,8 +124,77 @@
         <div id="index-search-results" class="index-search-results" style="display: none;"></div>
       </section>
 
+      <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->
+      <section class="index-directory-grid" aria-label="Indice delle sezioni">
+        <button type="button" class="index-dir-card" data-nav-target="shopping">
+          <div class="index-dir-top">
+            <span class="index-dir-title">🛒 Lista della Spesa</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-shopping-count">0 da comprare</div>
+          <div class="index-dir-sub" id="idx-shopping-preview">Nessun articolo in attesa</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="expenses">
+          <div class="index-dir-top">
+            <span class="index-dir-title">💰 Spese Correnti</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-expenses-total">€ 0.00</div>
+          <div class="index-dir-sub" id="idx-expenses-sub">0 spese nella sessione</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="reminders">
+          <div class="index-dir-top">
+            <span class="index-dir-title">⏰ Promemoria &amp; Scadenze</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-reminders-count">0 attivi</div>
+          <div class="index-dir-sub" id="idx-reminders-sub">Nessuna scadenza imminente</div>
+        </button>
+
+        <button type="button" class="index-dir-card" data-nav-target="notes">
+          <div class="index-dir-top">
+            <span class="index-dir-title">📝 Note &amp; Appunti</span>
+            <span class="index-dir-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="index-dir-metric" id="idx-notes-count">0 note</div>
+          <div class="index-dir-sub" id="idx-notes-sub">Nessuna nota salvata</div>
+        </button>
+      </section>
+
+      <!-- Configurazione ordine e visibilità blocchi nell'Indice Generale -->
+      <section class="list-section index-config-section" id="index-config-section" aria-label="Configurazione blocchi Indice Generale">
+        <div class="index-config-header">
+          <div>
+            <h2>🎛️ Configurazione Blocchi Indice</h2>
+            <p class="section-hint" id="index-config-summary">4 su 4 blocchi visibili · Trascina o usa i toggle per personalizzare</p>
+          </div>
+          <button
+            type="button"
+            id="btn-index-config-expand"
+            class="btn-outline btn-sm-export"
+            aria-expanded="false"
+            aria-controls="index-config-body"
+          >
+            Configura ▾
+          </button>
+        </div>
+        <div id="index-config-body" class="index-config-body" style="display: none;">
+          <p class="section-hint index-config-instructions">
+            Trascina la maniglia <strong>⋮⋮</strong> (oppure usa <strong>↑ / ↓</strong>) per riordinare i blocchi e attiva o disattiva gli interruttori per mostrarli o nasconderli.
+          </p>
+          <ul id="index-config-list" class="index-config-list" aria-label="Ordine e visibilità dei blocchi"></ul>
+          <div class="index-config-footer">
+            <button type="button" id="btn-index-config-reset" class="btn-outline btn-sm-export">↺ Ripristina predefiniti</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contenitore blocchi personalizzabili (Meteo, Azioni Rapide, Scadenze, Note) -->
+      <div id="index-blocks-container" class="index-blocks-container">
       <!-- Meteo Attuale per pianificare spesa e commissioni -->
-      <section class="list-section index-weather-card" id="index-weather-card" aria-label="Meteo attuale">
+      <section class="list-section index-weather-card" id="index-weather-card" data-index-block="weather" aria-label="Meteo attuale">
         <div class="weather-card-top">
           <div class="weather-title-group">
             <h2>🌦️ Meteo Attuale</h2>
@@ -236,47 +315,8 @@
         </form>
       </section>
 
-      <!-- Griglia Indice Sezioni (cliccabili per navigazione diretta) -->
-      <section class="index-directory-grid" aria-label="Indice delle sezioni">
-        <button type="button" class="index-dir-card" data-nav-target="shopping">
-          <div class="index-dir-top">
-            <span class="index-dir-title">🛒 Lista della Spesa</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-shopping-count">0 da comprare</div>
-          <div class="index-dir-sub" id="idx-shopping-preview">Nessun articolo in attesa</div>
-        </button>
-
-        <button type="button" class="index-dir-card" data-nav-target="expenses">
-          <div class="index-dir-top">
-            <span class="index-dir-title">💰 Spese Correnti</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-expenses-total">€ 0.00</div>
-          <div class="index-dir-sub" id="idx-expenses-sub">0 spese nella sessione</div>
-        </button>
-
-        <button type="button" class="index-dir-card" data-nav-target="reminders">
-          <div class="index-dir-top">
-            <span class="index-dir-title">⏰ Promemoria &amp; Scadenze</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-reminders-count">0 attivi</div>
-          <div class="index-dir-sub" id="idx-reminders-sub">Nessuna scadenza imminente</div>
-        </button>
-
-        <button type="button" class="index-dir-card" data-nav-target="notes">
-          <div class="index-dir-top">
-            <span class="index-dir-title">📝 Note &amp; Appunti</span>
-            <span class="index-dir-arrow" aria-hidden="true">→</span>
-          </div>
-          <div class="index-dir-metric" id="idx-notes-count">0 note</div>
-          <div class="index-dir-sub" id="idx-notes-sub">Nessuna nota salvata</div>
-        </button>
-      </section>
-
       <!-- Azioni rapide dall'indice -->
-      <section class="list-section">
+      <section class="list-section" id="index-quick-actions-card" data-index-block="quickActions">
         <div class="list-header">
           <h2>Azioni Rapide</h2>
         </div>
@@ -296,30 +336,37 @@
         </div>
       </section>
 
-      <!-- Riepilogo Scadenze e Promemoria imminenti + Note fissate -->
-      <div class="index-two-col">
-        <section class="list-section">
-          <div class="list-header">
-            <h2>Prossime Scadenze &amp; Promemoria</h2>
-            <button type="button" class="btn-link" data-nav-target="reminders">Vedi tutti</button>
-          </div>
-          <ul id="index-upcoming-reminders" class="compact-list"></ul>
-          <div id="index-reminders-empty" class="empty-state">
-            <p>Nessun promemoria o scadenza attiva.</p>
-          </div>
-        </section>
+      <!-- Riepilogo Scadenze e Promemoria imminenti -->
+      <section class="list-section is-half-col" id="index-reminders-card" data-index-block="reminders">
+        <div class="list-header">
+          <h2>Prossime Scadenze &amp; Promemoria</h2>
+          <button type="button" class="btn-link" data-nav-target="reminders">Vedi tutti</button>
+        </div>
+        <ul id="index-upcoming-reminders" class="compact-list"></ul>
+        <div id="index-reminders-empty" class="empty-state">
+          <p>Nessun promemoria o scadenza attiva.</p>
+        </div>
+      </section>
 
-        <section class="list-section">
-          <div class="list-header">
-            <h2>Note in Evidenza</h2>
-            <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte</button>
-          </div>
-          <ul id="index-pinned-notes" class="compact-list"></ul>
-          <div id="index-notes-empty" class="empty-state">
-            <p>Nessuna nota salvata. Fissa le note importanti per trovarle subito qui.</p>
-          </div>
-        </section>
+      <!-- Note fissate / in evidenza -->
+      <section class="list-section is-half-col" id="index-notes-card" data-index-block="notes">
+        <div class="list-header">
+          <h2>Note in Evidenza</h2>
+          <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte</button>
+        </div>
+        <ul id="index-pinned-notes" class="compact-list"></ul>
+        <div id="index-notes-empty" class="empty-state">
+          <p>Nessuna nota salvata. Fissa le note importanti per trovarle subito qui.</p>
+        </div>
+      </section>
       </div>
+
+      <section id="index-blocks-empty-notice" class="list-section empty-state" style="display: none;">
+        <p>Tutti i blocchi personalizzabili (Meteo, Azioni Rapide, Scadenze, Note) sono nascosti.</p>
+        <button type="button" id="btn-index-show-all-blocks" class="btn-outline-primary btn-sm-export" style="margin-top: 10px;">
+          👁️ Mostra tutti i blocchi
+        </button>
+      </section>
 
       <!-- Riepilogo mese corrente e link allo storico -->
       <section class="list-section index-month-banner">
@@ -1694,7 +1741,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=23.0"></script>
-  <script src="app.js?v=23.0"></script>
+  <script src="reports-chart.bundle.js?v=24.0"></script>
+  <script src="app.js?v=24.0"></script>
 </body>
 </html>

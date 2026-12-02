@@ -671,6 +671,17 @@ const qaAddExpense = document.getElementById("qa-add-expense");
 const qaAddReminder = document.getElementById("qa-add-reminder");
 const qaAddNote = document.getElementById("qa-add-note");
 
+const btnToggleIndexConfig = document.getElementById("btn-toggle-index-config");
+const indexConfigSection = document.getElementById("index-config-section");
+const btnIndexConfigExpand = document.getElementById("btn-index-config-expand");
+const indexConfigBody = document.getElementById("index-config-body");
+const indexConfigList = document.getElementById("index-config-list");
+const indexConfigSummary = document.getElementById("index-config-summary");
+const btnIndexConfigReset = document.getElementById("btn-index-config-reset");
+const indexBlocksContainer = document.getElementById("index-blocks-container");
+const indexBlocksEmptyNotice = document.getElementById("index-blocks-empty-notice");
+const btnIndexShowAllBlocks = document.getElementById("btn-index-show-all-blocks");
+
 // Form e Controlli Lista della Spesa
 const shoppingForm = document.getElementById("shopping-form");
 const shoppingItemNameInput = document.getElementById("shopping-item-name");
@@ -2419,7 +2430,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v23";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v24";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -3743,6 +3754,419 @@ indexGlobalSearch.addEventListener("input", function () {
     indexSearchResults.appendChild(btn);
   });
 });
+
+// ==============================================================================
+// 10B. CONFIGURAZIONE BLOCCHI INDICE GENERALE (RIORDINO DRAG & DROP + VISIBILITÀ)
+// ==============================================================================
+const INDEX_LAYOUT_STORAGE_KEY = "index_layout_config_v1";
+const INDEX_BLOCK_DEFS = [
+  {
+    id: "weather",
+    domId: "index-weather-card",
+    label: "🌦️ Meteo Attuale",
+    hint: "Condizioni attuali e consigli per commissioni",
+  },
+  {
+    id: "quickActions",
+    domId: "index-quick-actions-card",
+    label: "⚡ Azioni Rapide",
+    hint: "Accesso veloce per aggiungere elementi",
+  },
+  {
+    id: "reminders",
+    domId: "index-reminders-card",
+    label: "⏰ Scadenze",
+    hint: "Prossime scadenze e promemoria attivi",
+  },
+  {
+    id: "notes",
+    domId: "index-notes-card",
+    label: "📝 Note",
+    hint: "Note fissate o recenti in evidenza",
+  },
+];
+const INDEX_BLOCK_DEF_MAP = Object.fromEntries(INDEX_BLOCK_DEFS.map((b) => [b.id, b]));
+const DEFAULT_INDEX_ORDER = INDEX_BLOCK_DEFS.map((b) => b.id);
+
+function createDefaultIndexLayoutConfig() {
+  const visible = {};
+  DEFAULT_INDEX_ORDER.forEach((id) => {
+    visible[id] = true;
+  });
+  return {
+    order: [...DEFAULT_INDEX_ORDER],
+    visible,
+  };
+}
+
+function sanitizeIndexLayoutConfig(raw) {
+  const fallback = createDefaultIndexLayoutConfig();
+  if (!raw || typeof raw !== "object") return fallback;
+
+  const order = [];
+  const rawOrder = Array.isArray(raw.order) ? raw.order : [];
+  rawOrder.forEach((id) => {
+    if (INDEX_BLOCK_DEF_MAP[id] && !order.includes(id)) {
+      order.push(id);
+    }
+  });
+  DEFAULT_INDEX_ORDER.forEach((id) => {
+    if (!order.includes(id)) order.push(id);
+  });
+
+  const visible = {};
+  const rawVisible = raw.visible && typeof raw.visible === "object" ? raw.visible : {};
+  DEFAULT_INDEX_ORDER.forEach((id) => {
+    visible[id] = rawVisible[id] === undefined ? true : Boolean(rawVisible[id]);
+  });
+
+  return { order, visible };
+}
+
+let indexLayoutConfig = (() => {
+  try {
+    const saved = localStorage.getItem(INDEX_LAYOUT_STORAGE_KEY);
+    return saved ? sanitizeIndexLayoutConfig(JSON.parse(saved)) : createDefaultIndexLayoutConfig();
+  } catch {
+    return createDefaultIndexLayoutConfig();
+  }
+})();
+
+let draggedIndexBlockId = null;
+
+function saveIndexLayoutConfig() {
+  try {
+    localStorage.setItem(INDEX_LAYOUT_STORAGE_KEY, JSON.stringify(indexLayoutConfig));
+  } catch {}
+}
+
+function applyIndexLayoutConfig() {
+  const visibleIds = indexLayoutConfig.order.filter((id) => indexLayoutConfig.visible[id] !== false);
+
+  if (indexBlocksContainer) {
+    const bothTwoColVisible =
+      indexLayoutConfig.visible.reminders !== false && indexLayoutConfig.visible.notes !== false;
+    const remVisibleIdx = visibleIds.indexOf("reminders");
+    const notesVisibleIdx = visibleIds.indexOf("notes");
+    const pairAdjacent =
+      bothTwoColVisible &&
+      remVisibleIdx !== -1 &&
+      notesVisibleIdx !== -1 &&
+      Math.abs(remVisibleIdx - notesVisibleIdx) === 1;
+
+    indexLayoutConfig.order.forEach((id) => {
+      const def = INDEX_BLOCK_DEF_MAP[id];
+      const blockEl = def ? document.getElementById(def.domId) : null;
+      if (!blockEl) return;
+
+      indexBlocksContainer.appendChild(blockEl);
+      const isVisible = indexLayoutConfig.visible[id] !== false;
+      blockEl.style.display = isVisible ? "" : "none";
+
+      if (id === "reminders" || id === "notes") {
+        blockEl.classList.toggle("is-half-col", pairAdjacent);
+      }
+    });
+  }
+
+  if (indexBlocksEmptyNotice) {
+    indexBlocksEmptyNotice.style.display = visibleIds.length === 0 ? "block" : "none";
+  }
+
+  if (indexConfigSummary) {
+    indexConfigSummary.textContent = `${visibleIds.length} su ${DEFAULT_INDEX_ORDER.length} blocchi visibili · Trascina o usa i toggle per personalizzare`;
+  }
+}
+
+function reorderIndexBlockBeforeOrAfter(sourceId, targetId, insertAfter = false) {
+  if (!sourceId || !targetId || sourceId === targetId) return false;
+  if (!INDEX_BLOCK_DEF_MAP[sourceId] || !INDEX_BLOCK_DEF_MAP[targetId]) return false;
+
+  const nextOrder = indexLayoutConfig.order.filter((id) => id !== sourceId);
+  let targetIdx = nextOrder.indexOf(targetId);
+  if (targetIdx === -1) return false;
+  if (insertAfter) targetIdx += 1;
+  nextOrder.splice(targetIdx, 0, sourceId);
+
+  indexLayoutConfig.order = nextOrder;
+  saveIndexLayoutConfig();
+  applyIndexLayoutConfig();
+  renderIndexConfigList();
+  return true;
+}
+
+function moveIndexBlockStep(blockId, delta) {
+  const currentIdx = indexLayoutConfig.order.indexOf(blockId);
+  const nextIdx = currentIdx + delta;
+  if (currentIdx === -1 || nextIdx < 0 || nextIdx >= indexLayoutConfig.order.length) return;
+
+  const nextOrder = [...indexLayoutConfig.order];
+  const [moved] = nextOrder.splice(currentIdx, 1);
+  nextOrder.splice(nextIdx, 0, moved);
+  indexLayoutConfig.order = nextOrder;
+  saveIndexLayoutConfig();
+  applyIndexLayoutConfig();
+  renderIndexConfigList();
+}
+
+function clearIndexDragHighlights() {
+  if (!indexConfigList) return;
+  indexConfigList.querySelectorAll(".index-config-item").forEach((el) => {
+    el.classList.remove("is-dragging", "is-drag-over-before", "is-drag-over-after");
+  });
+}
+
+function renderIndexConfigList() {
+  if (!indexConfigList) return;
+  indexConfigList.innerHTML = "";
+
+  indexLayoutConfig.order.forEach((blockId, idx) => {
+    const def = INDEX_BLOCK_DEF_MAP[blockId];
+    if (!def) return;
+
+    const isVisible = indexLayoutConfig.visible[blockId] !== false;
+    const li = document.createElement("li");
+    li.className = `index-config-item${isVisible ? "" : " is-hidden-block"}`;
+    li.draggable = true;
+    li.dataset.blockId = blockId;
+
+    const left = document.createElement("div");
+    left.className = "index-config-item-left";
+
+    const handle = document.createElement("span");
+    handle.className = "index-config-drag-handle";
+    handle.textContent = "⋮⋮";
+    handle.title = "Trascina per riordinare";
+    handle.setAttribute("aria-hidden", "true");
+
+    const info = document.createElement("div");
+    info.className = "index-config-info";
+    info.innerHTML = `
+      <div class="index-config-title">${escapeHtml(def.label)}</div>
+      <div class="index-config-hint">${escapeHtml(def.hint)}</div>
+    `;
+
+    left.appendChild(handle);
+    left.appendChild(info);
+
+    const controls = document.createElement("div");
+    controls.className = "index-config-controls";
+
+    const arrows = document.createElement("div");
+    arrows.className = "index-config-arrows";
+
+    const btnUp = document.createElement("button");
+    btnUp.type = "button";
+    btnUp.className = "btn-index-move";
+    btnUp.textContent = "↑";
+    btnUp.title = `Sposta ${def.label} in su`;
+    btnUp.setAttribute("aria-label", `Sposta ${def.label} in su`);
+    btnUp.disabled = idx === 0;
+    btnUp.addEventListener("click", () => moveIndexBlockStep(blockId, -1));
+
+    const btnDown = document.createElement("button");
+    btnDown.type = "button";
+    btnDown.className = "btn-index-move";
+    btnDown.textContent = "↓";
+    btnDown.title = `Sposta ${def.label} in giù`;
+    btnDown.setAttribute("aria-label", `Sposta ${def.label} in giù`);
+    btnDown.disabled = idx === indexLayoutConfig.order.length - 1;
+    btnDown.addEventListener("click", () => moveIndexBlockStep(blockId, 1));
+
+    arrows.appendChild(btnUp);
+    arrows.appendChild(btnDown);
+
+    const switchLabel = document.createElement("label");
+    switchLabel.className = "index-switch";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "index-switch-input";
+    checkbox.checked = isVisible;
+    checkbox.setAttribute("aria-label", `Mostra o nascondi ${def.label}`);
+
+    const track = document.createElement("span");
+    track.className = "index-switch-track";
+    track.setAttribute("aria-hidden", "true");
+
+    const stateText = document.createElement("span");
+    stateText.className = "index-switch-text";
+    stateText.textContent = isVisible ? "Visibile" : "Nascosto";
+
+    checkbox.addEventListener("change", () => {
+      indexLayoutConfig.visible[blockId] = checkbox.checked;
+      saveIndexLayoutConfig();
+      applyIndexLayoutConfig();
+      li.classList.toggle("is-hidden-block", !checkbox.checked);
+      stateText.textContent = checkbox.checked ? "Visibile" : "Nascosto";
+    });
+
+    switchLabel.appendChild(checkbox);
+    switchLabel.appendChild(track);
+    switchLabel.appendChild(stateText);
+
+    controls.appendChild(arrows);
+    controls.appendChild(switchLabel);
+
+    li.appendChild(left);
+    li.appendChild(controls);
+
+    // HTML5 Drag & Drop (Desktop)
+    li.addEventListener("dragstart", (e) => {
+      draggedIndexBlockId = blockId;
+      li.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", blockId);
+      }
+    });
+
+    li.addEventListener("dragover", (e) => {
+      if (!draggedIndexBlockId || draggedIndexBlockId === blockId) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+
+      const rect = li.getBoundingClientRect();
+      const isAfter = e.clientY > rect.top + rect.height / 2;
+      li.classList.toggle("is-drag-over-before", !isAfter);
+      li.classList.toggle("is-drag-over-after", isAfter);
+    });
+
+    li.addEventListener("dragleave", () => {
+      li.classList.remove("is-drag-over-before", "is-drag-over-after");
+    });
+
+    li.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const sourceId =
+        draggedIndexBlockId || (e.dataTransfer ? e.dataTransfer.getData("text/plain") : "");
+      const rect = li.getBoundingClientRect();
+      const isAfter = e.clientY > rect.top + rect.height / 2;
+      clearIndexDragHighlights();
+      draggedIndexBlockId = null;
+      reorderIndexBlockBeforeOrAfter(sourceId, blockId, isAfter);
+    });
+
+    li.addEventListener("dragend", () => {
+      draggedIndexBlockId = null;
+      clearIndexDragHighlights();
+    });
+
+    // Touch Drag & Drop su maniglia (Smartphone / Tablet)
+    let activeTouchTarget = null;
+    let activeTouchAfter = false;
+
+    handle.addEventListener(
+      "touchstart",
+      () => {
+        draggedIndexBlockId = blockId;
+        activeTouchTarget = null;
+        li.classList.add("is-dragging");
+      },
+      { passive: true }
+    );
+
+    handle.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!draggedIndexBlockId) return;
+        e.preventDefault();
+        const touch = e.touches && e.touches[0];
+        if (!touch) return;
+
+        const hovered = document.elementFromPoint(touch.clientX, touch.clientY);
+        const hoveredItem = hovered ? hovered.closest(".index-config-item") : null;
+
+        indexConfigList.querySelectorAll(".index-config-item").forEach((el) => {
+          el.classList.remove("is-drag-over-before", "is-drag-over-after");
+        });
+
+        if (hoveredItem && hoveredItem.dataset.blockId && hoveredItem.dataset.blockId !== blockId) {
+          const rect = hoveredItem.getBoundingClientRect();
+          const isAfter = touch.clientY > rect.top + rect.height / 2;
+          hoveredItem.classList.toggle("is-drag-over-before", !isAfter);
+          hoveredItem.classList.toggle("is-drag-over-after", isAfter);
+          activeTouchTarget = hoveredItem.dataset.blockId;
+          activeTouchAfter = isAfter;
+        } else {
+          activeTouchTarget = null;
+        }
+      },
+      { passive: false }
+    );
+
+    const finishTouchDrag = () => {
+      const targetId = activeTouchTarget;
+      const isAfter = activeTouchAfter;
+      const sourceId = draggedIndexBlockId;
+      draggedIndexBlockId = null;
+      activeTouchTarget = null;
+      clearIndexDragHighlights();
+      if (sourceId && targetId && sourceId !== targetId) {
+        reorderIndexBlockBeforeOrAfter(sourceId, targetId, isAfter);
+      }
+    };
+
+    handle.addEventListener("touchend", finishTouchDrag);
+    handle.addEventListener("touchcancel", finishTouchDrag);
+
+    indexConfigList.appendChild(li);
+  });
+}
+
+function setIndexConfigPanelOpen(open) {
+  if (!indexConfigBody) return;
+  indexConfigBody.style.display = open ? "flex" : "none";
+  if (btnToggleIndexConfig) {
+    btnToggleIndexConfig.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (btnIndexConfigExpand) {
+    btnIndexConfigExpand.setAttribute("aria-expanded", open ? "true" : "false");
+    btnIndexConfigExpand.textContent = open ? "Chiudi ▴" : "Configura ▾";
+  }
+}
+
+if (btnIndexConfigExpand) {
+  btnIndexConfigExpand.addEventListener("click", () => {
+    const currentlyOpen = indexConfigBody && indexConfigBody.style.display !== "none";
+    setIndexConfigPanelOpen(!currentlyOpen);
+  });
+}
+
+if (btnToggleIndexConfig) {
+  btnToggleIndexConfig.addEventListener("click", () => {
+    const currentlyOpen = indexConfigBody && indexConfigBody.style.display !== "none";
+    const nextOpen = !currentlyOpen;
+    setIndexConfigPanelOpen(nextOpen);
+    if (nextOpen && indexConfigSection && typeof indexConfigSection.scrollIntoView === "function") {
+      indexConfigSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  });
+}
+
+function resetIndexLayoutToDefault() {
+  indexLayoutConfig = createDefaultIndexLayoutConfig();
+  saveIndexLayoutConfig();
+  applyIndexLayoutConfig();
+  renderIndexConfigList();
+  showToast("Ordine e visibilità dei blocchi ripristinati.");
+}
+
+if (btnIndexConfigReset) {
+  btnIndexConfigReset.addEventListener("click", resetIndexLayoutToDefault);
+}
+
+if (btnIndexShowAllBlocks) {
+  btnIndexShowAllBlocks.addEventListener("click", () => {
+    DEFAULT_INDEX_ORDER.forEach((id) => {
+      indexLayoutConfig.visible[id] = true;
+    });
+    saveIndexLayoutConfig();
+    applyIndexLayoutConfig();
+    renderIndexConfigList();
+    showToast("Tutti i blocchi dell'indice sono ora visibili.");
+  });
+}
 
 // ==============================================================================
 // 11. SCHEDA 5: STORICO E REPORT MENSILE / ANNUALE
@@ -6622,9 +7046,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=23.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=23.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=23.0", false),
+    fetchLocalAssetTextWithCacheFallback("style.css?v=24.0", false),
+    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=24.0", false),
+    fetchLocalAssetTextWithCacheFallback("app.js?v=24.0", false),
   ]);
 
   let htmlText = htmlTextRaw;
@@ -10249,6 +10673,8 @@ renderReminders();
 renderNotes();
 populateSavingsFormFromState();
 renderSavingsCalculator();
+applyIndexLayoutConfig();
+renderIndexConfigList();
 renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);
