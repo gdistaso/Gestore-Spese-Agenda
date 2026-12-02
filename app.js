@@ -11,6 +11,71 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+// ==============================================================================
+// 0B. TEMA CHIARO / SCURO (DARK MODE CON VARIABILI CSS + LOCALSTORAGE)
+// ==============================================================================
+const THEME_STORAGE_KEY = "app_theme_preference";
+const btnThemeToggle = document.getElementById("btn-theme-toggle");
+
+function getInitialThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {}
+  if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    return "dark";
+  }
+  return "light";
+}
+
+function applyThemePreference(theme, persist = false) {
+  const normalized = theme === "dark" ? "dark" : "light";
+  if (typeof document !== "undefined") {
+    document.documentElement.setAttribute("data-theme", normalized);
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute("content", normalized === "dark" ? "#0b1120" : "#2563eb");
+    }
+  }
+
+  if (btnThemeToggle) {
+    const iconEl = btnThemeToggle.querySelector(".theme-toggle-icon");
+    const labelEl = btnThemeToggle.querySelector(".theme-toggle-label");
+    const isDark = normalized === "dark";
+    if (iconEl) iconEl.textContent = isDark ? "☀️" : "🌙";
+    if (labelEl) labelEl.textContent = isDark ? "Chiaro" : "Scuro";
+    btnThemeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+    btnThemeToggle.setAttribute(
+      "aria-label",
+      isDark ? "Passa alla modalità chiara" : "Attiva modalità scura"
+    );
+    btnThemeToggle.setAttribute(
+      "title",
+      isDark ? "Passa al tema chiaro" : "Passa al tema scuro"
+    );
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, normalized);
+    } catch {}
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("app-theme-changed", { detail: { theme: normalized } }));
+  }
+}
+
+applyThemePreference(getInitialThemePreference(), false);
+
+if (btnThemeToggle) {
+  btnThemeToggle.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    const next = current === "dark" ? "light" : "dark";
+    applyThemePreference(next, true);
+  });
+}
+
 const confirmOverlay = document.getElementById("app-confirm-overlay");
 const confirmMessageEl = document.getElementById("app-confirm-message");
 const confirmCancelBtn = document.getElementById("app-confirm-cancel");
@@ -2354,7 +2419,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v21";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v22";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -6525,9 +6590,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlRes, cssRes, bundleRes, jsRes] = await Promise.all([
     fetch("index.html", { cache: "no-store" }),
-    fetch("style.css?v=21.0", { cache: "no-store" }),
-    fetch("reports-chart.bundle.js?v=21.0", { cache: "no-store" }),
-    fetch("app.js?v=21.0", { cache: "no-store" }),
+    fetch("style.css?v=22.0", { cache: "no-store" }),
+    fetch("reports-chart.bundle.js?v=22.0", { cache: "no-store" }),
+    fetch("app.js?v=22.0", { cache: "no-store" }),
   ]);
 
   if (!htmlRes.ok || !cssRes.ok || !bundleRes.ok || !jsRes.ok) {

@@ -1,3 +1,99 @@
+/* Variabili CSS per tema chiaro/scuro e transizioni fluide */
+:root {
+  color-scheme: light;
+  --bg-page: #f3f4f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-muted: #f1f5f9;
+  --bg-elevated: #f9fafb;
+  --bg-nav: #e5e7eb;
+  --bg-hover: #eff6ff;
+  --bg-accent-soft: #eff6ff;
+  --bg-accent-softer: #dbeafe;
+  --bg-input: #ffffff;
+  --bg-weather-gradient: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  --bg-weather-row: rgba(255, 255, 255, 0.88);
+  --bg-weather-status: rgba(255, 255, 255, 0.8);
+  --text-primary: #111827;
+  --text-body: #1f2937;
+  --text-strong: #374151;
+  --text-secondary: #475569;
+  --text-muted: #6b7280;
+  --text-slate: #64748b;
+  --text-accent: #1d4ed8;
+  --text-accent-strong: #1e3a8a;
+  --border-color: #e5e7eb;
+  --border-subtle: #e2e8f0;
+  --border-input: #d1d5db;
+  --border-accent: #93c5fd;
+  --border-accent-soft: #bfdbfe;
+  --border-weather: #dbeafe;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --danger-bg: #fee2e2;
+  --danger-bg-soft: #fef2f2;
+  --danger-text: #b91c1c;
+  --danger-border: #fca5a5;
+  --warn-bg: #fffbeb;
+  --warn-text: #92400e;
+  --warn-border: #fde68a;
+  --success-bg: #ecfdf5;
+  --success-bg-alt: #dcfce7;
+  --success-text: #065f46;
+  --success-border: #a7f3d0;
+  --shadow-card: 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-hover: 0 6px 16px rgba(37, 99, 235, 0.14);
+  --shadow-modal: 0 18px 40px rgba(15, 23, 42, 0.25);
+  --theme-transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #0b1120;
+  --bg-surface: #111827;
+  --bg-subtle: #1e293b;
+  --bg-muted: #273449;
+  --bg-elevated: #172033;
+  --bg-nav: #1e293b;
+  --bg-hover: #1e3a5f;
+  --bg-accent-soft: rgba(59, 130, 246, 0.16);
+  --bg-accent-softer: rgba(59, 130, 246, 0.26);
+  --bg-input: #0f172a;
+  --bg-weather-gradient: linear-gradient(135deg, #111827 0%, #172554 100%);
+  --bg-weather-row: rgba(15, 23, 42, 0.85);
+  --bg-weather-status: rgba(15, 23, 42, 0.82);
+  --text-primary: #f8fafc;
+  --text-body: #e2e8f0;
+  --text-strong: #cbd5e1;
+  --text-secondary: #94a3b8;
+  --text-muted: #94a3b8;
+  --text-slate: #94a3b8;
+  --text-accent: #60a5fa;
+  --text-accent-strong: #93c5fd;
+  --border-color: #293548;
+  --border-subtle: #334155;
+  --border-input: #3b4b63;
+  --border-accent: #3b82f6;
+  --border-accent-soft: #1e40af;
+  --border-weather: #1e3a8a;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --danger-bg: rgba(239, 68, 68, 0.18);
+  --danger-bg-soft: rgba(239, 68, 68, 0.12);
+  --danger-text: #fca5a5;
+  --danger-border: rgba(248, 113, 113, 0.45);
+  --warn-bg: rgba(245, 158, 11, 0.15);
+  --warn-text: #fcd34d;
+  --warn-border: rgba(251, 191, 36, 0.4);
+  --success-bg: rgba(16, 185, 129, 0.16);
+  --success-bg-alt: rgba(16, 185, 129, 0.22);
+  --success-text: #6ee7b7;
+  --success-border: rgba(52, 211, 153, 0.4);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 8px 20px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 22px 50px rgba(0, 0, 0, 0.72);
+}
+
 /* Stili di base e reset */
 * {
   margin: 0;
@@ -7,13 +103,14 @@
 }
 
 body {
-  background-color: #f3f4f6;
-  color: #1f2937;
+  background-color: var(--bg-page);
+  color: var(--text-body);
   display: flex;
   justify-content: center;
   padding: 20px 14px 96px;
   min-height: 100vh;
   -webkit-text-size-adjust: 100%;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 .container {
@@ -49,24 +146,64 @@ header,
 
 header h1 {
   font-size: 1.7rem;
-  color: #111827;
+  color: var(--text-primary);
   font-weight: 700;
   text-wrap: balance;
+  transition: color 0.25s ease;
 }
 
 header .subtitle {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.9rem;
   margin-top: 4px;
+  transition: color 0.25s ease;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.btn-theme-toggle {
+  min-height: 40px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  color: var(--text-strong);
+  border: 1px solid var(--border-input);
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: var(--theme-transition), transform 0.15s ease;
+}
+
+.btn-theme-toggle:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+.btn-theme-toggle:active {
+  transform: scale(0.97);
 }
 
 .btn-install-app {
   min-height: 40px;
   padding: 8px 14px;
   border-radius: 999px;
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #93c5fd;
+  background-color: var(--bg-accent-soft);
+  color: var(--text-accent);
+  border: 1px solid var(--border-accent);
   font-size: 0.85rem;
   font-weight: 700;
   display: inline-flex;
@@ -76,10 +213,11 @@ header .subtitle {
   white-space: nowrap;
   flex-shrink: 0;
   box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12);
+  transition: var(--theme-transition);
 }
 
 .btn-install-app:hover {
-  background-color: #dbeafe;
+  background-color: var(--bg-accent-softer);
   border-color: #60a5fa;
 }
 
@@ -87,6 +225,10 @@ header .subtitle {
   .app-header {
     justify-content: center;
     text-align: center;
+  }
+
+  .header-actions {
+    justify-content: center;
   }
 }
 
@@ -96,9 +238,10 @@ header .subtitle {
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  background-color: #e5e7eb;
+  background-color: var(--bg-nav);
   padding: 5px;
   border-radius: 12px;
+  transition: var(--theme-transition);
 }
 
 .tab-btn {
@@ -106,7 +249,7 @@ header .subtitle {
   min-height: 44px;
   padding: 10px 8px;
   background-color: transparent;
-  color: #4b5563;
+  color: var(--text-secondary);
   border: none;
   border-radius: 9px;
   font-size: 0.85rem;
@@ -116,7 +259,7 @@ header .subtitle {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   white-space: nowrap;
 }
 
@@ -133,7 +276,7 @@ header .subtitle {
 }
 
 .tab-btn:hover {
-  color: #111827;
+  color: var(--text-primary);
 }
 
 .tab-btn:focus-visible,
@@ -141,14 +284,14 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .tab-btn.active {
-  background-color: #ffffff;
-  color: #1d4ed8;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  background-color: var(--bg-surface);
+  color: var(--text-accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 .badge-count {
@@ -175,23 +318,26 @@ textarea:focus-visible {
 /* Sezioni a scheda */
 .form-section,
 .list-section {
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 20px;
   border-radius: 12px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--shadow-card);
+  transition: var(--theme-transition);
 }
 
 h2 {
   font-size: 1.15rem;
   font-weight: 600;
   margin-bottom: 14px;
-  color: #1f2937;
+  color: var(--text-body);
+  transition: color 0.25s ease;
 }
 
 .section-hint {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin-top: 2px;
+  transition: color 0.25s ease;
 }
 
 .form-header-row {
@@ -3943,9 +4089,365 @@ button {
 }
 
 .weather-planning-tip.is-caution {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+/* ==========================================================================
+   MODALITÀ SCURA (DARK MODE) TRAMITE VARIABILI CSS
+   ========================================================================== */
+:root[data-theme="dark"] .index-dir-card,
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .modal-box,
+:root[data-theme="dark"] .note-card,
+:root[data-theme="dark"] .download-option-card,
+:root[data-theme="dark"] .troubleshooting-step-card,
+:root[data-theme="dark"] .troubleshooting-status-card,
+:root[data-theme="dark"] .notifications-card,
+:root[data-theme="dark"] .trend-kpi-box,
+:root[data-theme="dark"] .trend-suggestion-card,
+:root[data-theme="dark"] .recharts-custom-tooltip,
+:root[data-theme="dark"] .d3-pie-focus-pill,
+:root[data-theme="dark"] .weather-manual-zone-panel,
+:root[data-theme="dark"] .weather-settings-panel {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-body);
+  box-shadow: var(--shadow-card);
+  transition: var(--theme-transition);
+}
+
+:root[data-theme="dark"] .modal-box {
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-modal);
+  border: 1px solid var(--border-subtle);
+}
+
+:root[data-theme="dark"] .index-dir-card:hover {
+  border-color: var(--border-accent);
+  box-shadow: var(--shadow-hover);
+}
+
+:root[data-theme="dark"] .search-result-item,
+:root[data-theme="dark"] .compact-item,
+:root[data-theme="dark"] .month-summary-card,
+:root[data-theme="dark"] .expense-item,
+:root[data-theme="dark"] .shopping-item,
+:root[data-theme="dark"] .reminder-item,
+:root[data-theme="dark"] .checklist-editor-item,
+:root[data-theme="dark"] .note-checklist-row,
+:root[data-theme="dark"] .audio-preview-box,
+:root[data-theme="dark"] .image-preview-box,
+:root[data-theme="dark"] .download-guide-box,
+:root[data-theme="dark"] .d3-legend-item,
+:root[data-theme="dark"] .calc-widget,
+:root[data-theme="dark"] .env-check-item,
+:root[data-theme="dark"] .trend-cat-pill,
+:root[data-theme="dark"] .weather-settings-note,
+:root[data-theme="dark"] .scanner-status-box {
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--text-body);
+  transition: var(--theme-transition);
+}
+
+:root[data-theme="dark"] .expense-item:hover,
+:root[data-theme="dark"] .shopping-item:hover,
+:root[data-theme="dark"] .reminder-item:hover,
+:root[data-theme="dark"] .search-result-item:hover,
+:root[data-theme="dark"] .d3-legend-item:hover,
+:root[data-theme="dark"] .d3-legend-item.is-active,
+:root[data-theme="dark"] .trend-cat-pill:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-accent);
+}
+
+:root[data-theme="dark"] .month-summary-card.has-expenses,
+:root[data-theme="dark"] .quick-select-group,
+:root[data-theme="dark"] .fx-conversion-box,
+:root[data-theme="dark"] .download-env-status-box,
+:root[data-theme="dark"] .savings-forecast-box {
+  background: var(--bg-accent-soft);
+  border-color: var(--border-accent-soft);
+  color: var(--text-body);
+}
+
+:root[data-theme="dark"] .index-weather-card {
+  background: var(--bg-weather-gradient);
+  border-color: var(--border-weather);
+}
+
+:root[data-theme="dark"] .weather-main-row {
+  background: var(--bg-weather-row);
+  border-color: var(--border-weather);
+}
+
+:root[data-theme="dark"] .weather-loading-state {
+  background: var(--bg-weather-status);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .weather-error-state {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+:root[data-theme="dark"] .weather-icon-wrap {
+  background: var(--bg-accent-softer);
+}
+
+:root[data-theme="dark"] .weather-planning-tip {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+:root[data-theme="dark"] .weather-planning-tip.is-caution {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+:root[data-theme="dark"] .weather-temp-value,
+:root[data-theme="dark"] .weather-metric-val,
+:root[data-theme="dark"] .index-dir-metric,
+:root[data-theme="dark"] .card .amount,
+:root[data-theme="dark"] .expense-desc,
+:root[data-theme="dark"] .shopping-item-name,
+:root[data-theme="dark"] .reminder-title-text,
+:root[data-theme="dark"] .note-title-text,
+:root[data-theme="dark"] .search-result-title,
+:root[data-theme="dark"] .compact-item-title,
+:root[data-theme="dark"] .trend-kpi-value,
+:root[data-theme="dark"] .trend-suggestion-title,
+:root[data-theme="dark"] .d3-legend-cat,
+:root[data-theme="dark"] .d3-legend-amt,
+:root[data-theme="dark"] .d3-pie-total-caption strong,
+:root[data-theme="dark"] .tooltip-title,
+:root[data-theme="dark"] .tooltip-row-val,
+:root[data-theme="dark"] .tooltip-total,
+:root[data-theme="dark"] .modal-message,
+:root[data-theme="dark"] .calc-result {
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] label,
+:root[data-theme="dark"] .index-dir-title,
+:root[data-theme="dark"] .note-body-text,
+:root[data-theme="dark"] .trend-suggestion-reason,
+:root[data-theme="dark"] .troubleshooting-step-card ul,
+:root[data-theme="dark"] .weather-manual-field label {
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .expense-meta,
+:root[data-theme="dark"] .shopping-meta,
+:root[data-theme="dark"] .reminder-meta-line,
+:root[data-theme="dark"] .reminder-note-text,
+:root[data-theme="dark"] .note-meta-line,
+:root[data-theme="dark"] .index-dir-sub,
+:root[data-theme="dark"] .compact-item-meta,
+:root[data-theme="dark"] .card .label,
+:root[data-theme="dark"] .search-result-meta,
+:root[data-theme="dark"] .d3-legend-count,
+:root[data-theme="dark"] .d3-pie-total-caption,
+:root[data-theme="dark"] .tooltip-sub,
+:root[data-theme="dark"] .weather-feels-like,
+:root[data-theme="dark"] .weather-metric-label,
+:root[data-theme="dark"] .empty-state,
+:root[data-theme="dark"] .chart-empty-state,
+:root[data-theme="dark"] .trend-kpi-label,
+:root[data-theme="dark"] .trend-suggestion-meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .weather-condition-label,
+:root[data-theme="dark"] .weather-manual-zone-header,
+:root[data-theme="dark"] .quick-select-group label,
+:root[data-theme="dark"] .fx-rate-prefix,
+:root[data-theme="dark"] .fx-rate-suffix,
+:root[data-theme="dark"] .fx-rate-meta,
+:root[data-theme="dark"] .month-summary-card .m-name,
+:root[data-theme="dark"] .d3-legend-pct,
+:root[data-theme="dark"] .tooltip-value,
+:root[data-theme="dark"] .troubleshooting-step-card h3 {
+  color: var(--text-accent-strong);
+}
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] .currency-select,
+:root[data-theme="dark"] .fx-rate-input {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border-color: var(--border-input);
+  transition: var(--theme-transition);
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #64748b;
+}
+
+:root[data-theme="dark"] .btn-outline,
+:root[data-theme="dark"] .btn-modal-cancel,
+:root[data-theme="dark"] .btn-secondary,
+:root[data-theme="dark"] .compact-action-btn,
+:root[data-theme="dark"] .calc-btn,
+:root[data-theme="dark"] .btn-icon-action,
+:root[data-theme="dark"] .fx-refresh-btn {
+  background-color: var(--bg-subtle);
+  color: var(--text-strong);
+  border-color: var(--border-input);
+  transition: var(--theme-transition);
+}
+
+:root[data-theme="dark"] .btn-outline:hover,
+:root[data-theme="dark"] .btn-modal-cancel:hover,
+:root[data-theme="dark"] .btn-secondary:hover,
+:root[data-theme="dark"] .compact-action-btn:hover,
+:root[data-theme="dark"] .calc-btn:hover,
+:root[data-theme="dark"] .btn-icon-action:hover,
+:root[data-theme="dark"] .fx-refresh-btn:hover {
+  background-color: var(--bg-muted);
+  color: var(--text-primary);
+  border-color: var(--border-accent);
+}
+
+:root[data-theme="dark"] .btn-outline-primary,
+:root[data-theme="dark"] .btn-convert-expense,
+:root[data-theme="dark"] .btn-calc-toggle {
+  background-color: var(--bg-accent-soft);
+  color: var(--text-accent);
+  border-color: var(--border-accent);
+}
+
+:root[data-theme="dark"] .btn-outline-primary:hover,
+:root[data-theme="dark"] .btn-convert-expense:hover,
+:root[data-theme="dark"] .btn-calc-toggle:hover {
+  background-color: var(--bg-accent-softer);
+}
+
+:root[data-theme="dark"] .report-mode-toggle,
+:root[data-theme="dark"] .qe-tabs,
+:root[data-theme="dark"] .note-composer,
+:root[data-theme="dark"] .scanner-mode-tabs {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .btn-mode,
+:root[data-theme="dark"] .qe-tab-btn,
+:root[data-theme="dark"] .note-composer-tab,
+:root[data-theme="dark"] .scanner-mode-tab {
+  color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .btn-mode.active,
+:root[data-theme="dark"] .qe-tab-btn.active,
+:root[data-theme="dark"] .note-composer-tab.active,
+:root[data-theme="dark"] .scanner-mode-tab.active {
+  background-color: var(--bg-muted);
+  color: var(--text-accent);
+}
+
+:root[data-theme="dark"] .badge-tag,
+:root[data-theme="dark"] .badge-qty,
+:root[data-theme="dark"] .badge-store,
+:root[data-theme="dark"] .badge-hashtag,
+:root[data-theme="dark"] .expense-tag-suggestion {
+  background-color: var(--bg-muted);
+  color: var(--text-strong);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .badge-hashtag-btn.is-active,
+:root[data-theme="dark"] .expense-tag-chip-active,
+:root[data-theme="dark"] .expense-tag-suggestion.is-selected,
+:root[data-theme="dark"] .trend-cat-pill.is-active {
+  background-color: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+:root[data-theme="dark"] .btn-delete,
+:root[data-theme="dark"] .btn-delete-frequent {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}
+
+:root[data-theme="dark"] .btn-delete:hover,
+:root[data-theme="dark"] .btn-delete-frequent:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.3);
+}
+
+:root[data-theme="dark"] .reminder-item.is-overdue,
+:root[data-theme="dark"] .trend-suggestion-card.severity-high,
+:root[data-theme="dark"] .env-check-item.is-fail,
+:root[data-theme="dark"] .scan-result-status.is-error,
+:root[data-theme="dark"] .scanner-status-box.is-error,
+:root[data-theme="dark"] .connection-warning-banner.is-error {
+  background-color: var(--danger-bg-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+:root[data-theme="dark"] .reminder-item.is-today,
+:root[data-theme="dark"] .trend-suggestion-card.severity-medium,
+:root[data-theme="dark"] .env-check-item.is-warn,
+:root[data-theme="dark"] .scan-result-status.is-warning,
+:root[data-theme="dark"] .scanner-status-box.is-warning,
+:root[data-theme="dark"] .connection-warning-banner,
+:root[data-theme="dark"] .savings-forecast-box.is-warning {
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+:root[data-theme="dark"] .note-card.pinned,
+:root[data-theme="dark"] .trend-suggestion-card.severity-positive,
+:root[data-theme="dark"] .env-check-item.is-ok,
+:root[data-theme="dark"] .scan-result-status.is-success,
+:root[data-theme="dark"] .scanner-status-box.is-success,
+:root[data-theme="dark"] .savings-forecast-box.is-success {
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+:root[data-theme="dark"] .weather-settings-note code,
+:root[data-theme="dark"] .troubleshooting-step-card code {
+  background-color: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .calc-display,
+:root[data-theme="dark"] .d3-legend-bar-track,
+:root[data-theme="dark"] .savings-progress-track,
+:root[data-theme="dark"] .savings-timeline-bar-wrap {
+  background-color: var(--bg-input);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .trend-suggestion-action-tip {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: var(--border-accent-soft);
+  color: var(--text-accent-strong);
+}
+
+:root[data-theme="dark"] .fab-quick-add {
+  border-color: var(--bg-surface);
+}
+
+:root[data-theme="dark"] .app-toast {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #475569;
 }
 
 

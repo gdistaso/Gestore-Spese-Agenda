@@ -28,6 +28,20 @@ function getCategoryColor(cat, index = 0) {
   return CATEGORY_COLORS[cat] || FALLBACK_COLORS[index % FALLBACK_COLORS.length];
 }
 
+function readIsDarkTheme() {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
+}
+
+function useIsDarkTheme() {
+  const [isDark, setIsDark] = useState(readIsDarkTheme);
+  useEffect(() => {
+    const onThemeChange = () => setIsDark(readIsDarkTheme());
+    window.addEventListener("app-theme-changed", onThemeChange);
+    return () => window.removeEventListener("app-theme-changed", onThemeChange);
+  }, []);
+  return isDark;
+}
+
 function formatEuro(value) {
   return `€ ${Number(value || 0).toFixed(2)}`;
 }
@@ -81,6 +95,13 @@ function CustomYearlyTooltip({ active, payload, label }) {
 }
 
 function ReportsBarChart({ mode, monthlyData, yearlyData, categories }) {
+  const isDark = useIsDarkTheme();
+  const gridStroke = isDark ? "#334155" : "#e5e7eb";
+  const xTickFill = isDark ? "#cbd5e1" : "#374151";
+  const yTickFill = isDark ? "#94a3b8" : "#6b7280";
+  const axisStroke = isDark ? "#475569" : "#d1d5db";
+  const cursorFill = isDark ? "rgba(59, 130, 246, 0.14)" : "rgba(37, 99, 235, 0.06)";
+
   if (mode === "monthly") {
     const hasData = Array.isArray(monthlyData) && monthlyData.some((d) => d.amount > 0);
     if (!hasData) {
@@ -98,21 +119,21 @@ function ReportsBarChart({ mode, monthlyData, yearlyData, categories }) {
             data={monthlyData}
             margin={{ top: 12, right: 12, left: 0, bottom: 8 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
             <XAxis
               dataKey="category"
-              tick={{ fill: "#374151", fontSize: 12, fontWeight: 600 }}
-              axisLine={{ stroke: "#d1d5db" }}
+              tick={{ fill: xTickFill, fontSize: 12, fontWeight: 600 }}
+              axisLine={{ stroke: axisStroke }}
               tickLine={false}
             />
             <YAxis
-              tick={{ fill: "#6b7280", fontSize: 12 }}
+              tick={{ fill: yTickFill, fontSize: 12 }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(v) => `€${v}`}
               width={56}
             />
-            <Tooltip content={<CustomMonthlyTooltip />} cursor={{ fill: "rgba(37, 99, 235, 0.06)" }} />
+            <Tooltip content={<CustomMonthlyTooltip />} cursor={{ fill: cursorFill }} />
             <Bar dataKey="amount" name="Importo (€)" radius={[6, 6, 0, 0]} maxBarSize={56}>
               {monthlyData.map((entry, idx) => (
                 <Cell
@@ -147,22 +168,22 @@ function ReportsBarChart({ mode, monthlyData, yearlyData, categories }) {
           data={yearlyData}
           margin={{ top: 12, right: 12, left: 0, bottom: 8 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
           <XAxis
             dataKey="month"
-            tick={{ fill: "#374151", fontSize: 11, fontWeight: 600 }}
-            axisLine={{ stroke: "#d1d5db" }}
+            tick={{ fill: xTickFill, fontSize: 11, fontWeight: 600 }}
+            axisLine={{ stroke: axisStroke }}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: "#6b7280", fontSize: 12 }}
+            tick={{ fill: yTickFill, fontSize: 12 }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v) => `€${v}`}
             width={56}
           />
-          <Tooltip content={<CustomYearlyTooltip />} cursor={{ fill: "rgba(37, 99, 235, 0.06)" }} />
-          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+          <Tooltip content={<CustomYearlyTooltip />} cursor={{ fill: cursorFill }} />
+          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px", color: xTickFill }} />
           {activeCategories.map((cat, idx) => (
             <Bar
               key={cat}
@@ -180,6 +201,7 @@ function ReportsBarChart({ mode, monthlyData, yearlyData, categories }) {
 }
 
 function D3MonthlyPieChart({ monthlyData }) {
+  const isDark = useIsDarkTheme();
   const svgRef = useRef(null);
   const [hoveredCategory, setHoveredCategory] = useState(null);
 
@@ -260,7 +282,7 @@ function D3MonthlyPieChart({ monthlyData }) {
       .append("path")
       .attr("d", arc)
       .attr("fill", (d) => d.data.color)
-      .attr("stroke", "#ffffff")
+      .attr("stroke", isDark ? "#1e293b" : "#ffffff")
       .attr("stroke-width", 2.2)
       .attr("stroke-linejoin", "round");
 
@@ -276,7 +298,7 @@ function D3MonthlyPieChart({ monthlyData }) {
       .style("pointer-events", "none")
       .style("text-shadow", "0 1px 3px rgba(15, 23, 42, 0.45)")
       .text((d) => `${d.data.percentage.toFixed(0)}%`);
-  }, [items, total]);
+  }, [items, total, isDark]);
 
   useEffect(() => {
     const svgEl = svgRef.current;

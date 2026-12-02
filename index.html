@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=21.0">
+  <link rel="stylesheet" href="style.css?v=22.0">
 </head>
 <body>
   <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
@@ -35,9 +35,22 @@
         <h1>Gestore Spese &amp; Agenda</h1>
         <p class="subtitle">Indice generale, lista della spesa, spese, promemoria, scadenze e note</p>
       </div>
-      <button type="button" id="btn-install-app" class="btn-install-app" title="Scarica o installa l'app sul dispositivo">
-        📲 Scarica App
-      </button>
+      <div class="header-actions">
+        <button
+          type="button"
+          id="btn-theme-toggle"
+          class="btn-theme-toggle"
+          aria-label="Attiva modalità scura"
+          aria-pressed="false"
+          title="Cambia tema (Chiaro / Scuro)"
+        >
+          <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span class="theme-toggle-label">Scuro</span>
+        </button>
+        <button type="button" id="btn-install-app" class="btn-install-app" title="Scarica o installa l'app sul dispositivo">
+          📲 Scarica App
+        </button>
+      </div>
     </header>
 
     <!-- Navigazione principale -->
@@ -1680,7 +1693,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=21.0"></script>
-  <script src="app.js?v=21.0"></script>
+  <script src="reports-chart.bundle.js?v=22.0"></script>
+  <script src="app.js?v=22.0"></script>
 </body>
 </html>
