@@ -1028,40 +1028,125 @@ async function fetchOpenWeatherMapPayload({ apiKey, rawCity, postalCode, country
   return { status: 200, source: "live", data: cleanData };
 }
 
+async function resolvePostalCodeForOpenMeteo(postalCode, countryCode) {
+  const cleanPostal = normalizePostalCode(postalCode);
+  const cleanCountry = normalizeCountryCode(countryCode) || "IT";
+  if (!cleanPostal || cleanPostal.length < 3) return null;
+
+  try {
+    const zipRes = await fetch(
+      `https://api.zippopotam.us/${encodeURIComponent(cleanCountry.toLowerCase())}/${encodeURIComponent(cleanPostal)}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (zipRes.ok) {
+      const zipJson = await zipRes.json().catch(() => null);
+      const firstPlace = Array.isArray(zipJson?.places) ? zipJson.places[0] : null;
+      const lat = Number(firstPlace?.latitude);
+      const lng = Number(firstPlace?.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        const placeName = clampString(firstPlace["place name"] || cleanPostal, 50);
+        const countryLabel = clampString(zipJson?.country || cleanCountry, 30);
+        return {
+          lat,
+          lng,
+          locationName: clampString([placeName, countryLabel].filter(Boolean).join(", "), 70),
+        };
+      }
+    }
+  } catch {}
+
+  try {
+    const nomUrl = new URL("https://nominatim.openstreetmap.org/search");
+    nomUrl.searchParams.set("postalcode", cleanPostal);
+    nomUrl.searchParams.set("countrycodes", cleanCountry.toLowerCase());
+    nomUrl.searchParams.set("format", "json");
+    nomUrl.searchParams.set("limit", "1");
+    const nomRes = await fetch(nomUrl.toString(), {
+      headers: {
+        "User-Agent": "GestoreSpeseApp/1.0",
+        "Accept-Language": "it,en",
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (nomRes.ok) {
+      const nomArr = await nomRes.json().catch(() => null);
+      const first = Array.isArray(nomArr) ? nomArr[0] : null;
+      const lat = Number(first?.lat);
+      const lng = Number(first?.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        const displayParts = typeof first?.display_name === "string"
+          ? first.display_name.split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
+        const shortLabel = displayParts.length >= 2
+          ? `${displayParts[1]}, ${displayParts[displayParts.length - 1]}`
+          : cleanPostal;
+        return { lat, lng, locationName: clampString(shortLabel, 70) };
+      }
+    }
+  } catch {}
+
+  return null;
+}
+
 async function fetchOpenMeteoPayload({ rawCity, postalCode, countryCode, latParam, lngParam, hasLatLng }) {
   let lat = latParam;
   let lng = lngParam;
   let locationName = rawCity || postalCode;
 
   if (!hasLatLng) {
-    const searchQuery = rawCity || postalCode || "Roma";
-    const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
-    geoUrl.searchParams.set("name", searchQuery);
-    geoUrl.searchParams.set("count", "5");
-    geoUrl.searchParams.set("language", "it");
-    geoUrl.searchParams.set("format", "json");
-    if (countryCode) geoUrl.searchParams.set("countryCode", countryCode);
+    let resolvedGeo = null;
+    const directPostalMatch = !postalCode && rawCity && /^\d{5}$/.test(rawCity.trim()) ? rawCity.trim() : "";
+    const effectivePostal = postalCode || directPostalMatch;
 
-    const geoRes = await fetch(geoUrl.toString(), { signal: AbortSignal.timeout(8000) });
-    if (!geoRes.ok) throw new Error(`Open-Meteo geocode status ${geoRes.status}`);
-    const geoJson = await geoRes.json().catch(() => null);
-    const list = Array.isArray(geoJson?.results) ? geoJson.results : [];
-    const targetCountry = countryCode || (!rawCity.includes(",") ? "IT" : "");
-    const best =
-      (targetCountry
-        ? list.find((item) => String(item.country_code || "").toUpperCase() === targetCountry)
-        : null) || list[0];
+    if (effectivePostal) {
+      resolvedGeo = await resolvePostalCodeForOpenMeteo(effectivePostal, countryCode || "IT");
+    }
 
-    if (!best || !Number.isFinite(Number(best.latitude)) || !Number.isFinite(Number(best.longitude))) {
+    if (!resolvedGeo) {
+      const baseQuery = rawCity || effectivePostal || "Roma";
+      const withoutParens = baseQuery.replace(/\s*\([A-Za-z]{2,4}\)\s*/g, " ").replace(/\s+/g, " ").trim();
+      const beforeComma = withoutParens.includes(",") ? withoutParens.split(",")[0].trim() : "";
+      const candidates = [...new Set([baseQuery, withoutParens, beforeComma].filter((s) => s && s.length >= 2))];
+      const targetCountry = countryCode || (!baseQuery.includes(",") ? "IT" : "");
+
+      for (const candidateName of candidates) {
+        const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+        geoUrl.searchParams.set("name", candidateName);
+        geoUrl.searchParams.set("count", "6");
+        geoUrl.searchParams.set("language", "it");
+        geoUrl.searchParams.set("format", "json");
+        if (countryCode) geoUrl.searchParams.set("countryCode", countryCode);
+
+        const geoRes = await fetch(geoUrl.toString(), { signal: AbortSignal.timeout(8000) });
+        if (!geoRes.ok) continue;
+        const geoJson = await geoRes.json().catch(() => null);
+        const list = Array.isArray(geoJson?.results) ? geoJson.results : [];
+        const best =
+          (targetCountry
+            ? list.find((item) => String(item.country_code || "").toUpperCase() === targetCountry)
+            : null) || list[0];
+
+        if (best && Number.isFinite(Number(best.latitude)) && Number.isFinite(Number(best.longitude))) {
+          resolvedGeo = {
+            lat: Number(best.latitude),
+            lng: Number(best.longitude),
+            locationName: clampString([best.name, best.country].filter(Boolean).join(", "), 70),
+          };
+          break;
+        }
+      }
+    }
+
+    if (!resolvedGeo) {
       return {
         status: 404,
         notFound: true,
-        error: `Località "${[rawCity, postalCode, countryCode].filter(Boolean).join(" ") || searchQuery}" non trovata.`,
+        error: `Località "${[rawCity, postalCode, countryCode].filter(Boolean).join(" ") || "richiesta"}" non trovata.`,
       };
     }
-    lat = Number(best.latitude);
-    lng = Number(best.longitude);
-    locationName = clampString([best.name, best.country].filter(Boolean).join(", "), 70);
+    lat = resolvedGeo.lat;
+    lng = resolvedGeo.lng;
+    locationName = resolvedGeo.locationName;
   }
 
   const cacheKey = `openmeteo:${lat.toFixed(2)},${lng.toFixed(2)}`;
@@ -1223,12 +1308,8 @@ app.get("/api/weather", async (req, res) => {
     if (owmKey) {
       try {
         const owmResult = await fetchOpenWeatherMapPayload({ apiKey: owmKey, ...queryArgs });
-        if (owmResult.status === 200 || owmResult.status === 404) {
-          return res.status(owmResult.status).json(
-            owmResult.status === 200
-              ? { ok: true, source: owmResult.source, data: owmResult.data }
-              : { ok: false, notFound: true, error: owmResult.error }
-          );
+        if (owmResult.status === 200) {
+          return res.status(200).json({ ok: true, source: owmResult.source, data: owmResult.data });
         }
       } catch (owmErr) {
         console.warn("[weather] OWM fallback:", String(owmErr?.message || owmErr).slice(0, 120));
@@ -1238,7 +1319,7 @@ app.get("/api/weather", async (req, res) => {
     if (mapsKey) {
       try {
         const gmResult = await fetchGoogleWeatherPayload({ apiKey: mapsKey, ...queryArgs });
-        if (gmResult.status === 200 || gmResult.status === 404 || gmResult.status === 429) {
+        if (gmResult.status === 200 || gmResult.status === 429) {
           return res.status(gmResult.status).json(
             gmResult.status === 200
               ? { ok: true, source: gmResult.source, data: gmResult.data }
