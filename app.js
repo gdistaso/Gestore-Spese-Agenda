@@ -550,9 +550,16 @@ let shoppingList = JSON.parse(localStorage.getItem("shopping_list")) || [];
 // PROMEMORIA, SCADENZE & ARCHIVIO
 let remindersList = JSON.parse(localStorage.getItem("reminders_list")) || [];
 let remindersArchive = JSON.parse(localStorage.getItem("reminders_archive")) || [];
-let remindersViewMode = "active"; // "active" | "archive"
+let remindersViewMode = "active"; // "active" | "calendar" | "archive"
 let reminderStatusFilter = "PENDING";
 let reminderTypeFilter = "ALL";
+let calendarCursorDate = (() => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+})();
+let calendarSelectedDateStr = getTodayDateString();
+let calendarFilterScope = "ACTIVE"; // "ACTIVE" | "ALL"
+let calendarFilterType = "ALL"; // "ALL" | "Scadenza" | "Promemoria"
 let archiveSearchQuery = "";
 let archiveCategoryFilter = "ALL";
 let archiveYearFilter = "ALL";
@@ -659,6 +666,14 @@ const indexUpcomingReminders = document.getElementById("index-upcoming-reminders
 const indexRemindersEmpty = document.getElementById("index-reminders-empty");
 const indexPinnedNotes = document.getElementById("index-pinned-notes");
 const indexNotesEmpty = document.getElementById("index-notes-empty");
+const indexQuickNoteForm = document.getElementById("index-quick-note-form");
+const indexQuickNoteTitle = document.getElementById("index-quick-note-title");
+const indexQuickNoteCategory = document.getElementById("index-quick-note-category");
+const indexQuickNoteContent = document.getElementById("index-quick-note-content");
+const indexQuickNotePin = document.getElementById("index-quick-note-pin");
+const indexLatestNoteBox = document.getElementById("index-latest-note-box");
+const indexExistingNotesHeader = document.getElementById("index-existing-notes-header");
+const indexExistingNotesLabel = document.getElementById("index-existing-notes-label");
 const idxMonthTitle = document.getElementById("idx-month-title");
 const idxMonthDetail = document.getElementById("idx-month-detail");
 const idxMonthTotal = document.getElementById("idx-month-total");
@@ -727,10 +742,31 @@ const filterCategorySelect = document.getElementById("filter-category");
 
 // Form e Controlli Promemoria, Scadenze & Archivio
 const btnRemindersModeActive = document.getElementById("btn-reminders-mode-active");
+const btnRemindersModeCalendar = document.getElementById("btn-reminders-mode-calendar");
 const btnRemindersModeArchive = document.getElementById("btn-reminders-mode-archive");
 const remindersArchiveBadge = document.getElementById("reminders-archive-badge");
 const remindersActivePanel = document.getElementById("reminders-active-panel");
+const remindersCalendarPanel = document.getElementById("reminders-calendar-panel");
 const remindersArchivePanel = document.getElementById("reminders-archive-panel");
+const btnOpenRemindersCalendar = document.getElementById("btn-open-reminders-calendar");
+
+const btnCalPrevMonth = document.getElementById("btn-cal-prev-month");
+const btnCalNextMonth = document.getElementById("btn-cal-next-month");
+const btnCalToday = document.getElementById("btn-cal-today");
+const calMonthTitle = document.getElementById("cal-month-title");
+const calFilterScope = document.getElementById("cal-filter-scope");
+const calFilterType = document.getElementById("cal-filter-type");
+const calMonthSummaryText = document.getElementById("cal-month-summary-text");
+const calDaysGrid = document.getElementById("cal-days-grid");
+const calSelectedDayTitle = document.getElementById("cal-selected-day-title");
+const calSelectedDaySubtitle = document.getElementById("cal-selected-day-subtitle");
+const btnCalAddForDay = document.getElementById("btn-cal-add-for-day");
+const calDayRemindersList = document.getElementById("cal-day-reminders-list");
+const calDayEmptyState = document.getElementById("cal-day-empty-state");
+const calDayEmptyText = document.getElementById("cal-day-empty-text");
+const calNodateCard = document.getElementById("cal-nodate-card");
+const calNodateCount = document.getElementById("cal-nodate-count");
+const calNodateList = document.getElementById("cal-nodate-list");
 
 const reminderForm = document.getElementById("reminder-form");
 const reminderFormTitle = document.getElementById("reminder-form-title");
@@ -1811,16 +1847,33 @@ function saveRemindersArchive() {
 }
 
 function switchRemindersViewMode(mode) {
-  remindersViewMode = mode === "archive" ? "archive" : "active";
-  if (btnRemindersModeActive && btnRemindersModeArchive) {
+  if (mode === "archive") remindersViewMode = "archive";
+  else if (mode === "calendar") remindersViewMode = "calendar";
+  else remindersViewMode = "active";
+
+  if (btnRemindersModeActive) {
     btnRemindersModeActive.classList.toggle("active", remindersViewMode === "active");
+  }
+  if (btnRemindersModeCalendar) {
+    btnRemindersModeCalendar.classList.toggle("active", remindersViewMode === "calendar");
+  }
+  if (btnRemindersModeArchive) {
     btnRemindersModeArchive.classList.toggle("active", remindersViewMode === "archive");
   }
-  if (remindersActivePanel && remindersArchivePanel) {
+
+  if (remindersActivePanel) {
     remindersActivePanel.style.display = remindersViewMode === "active" ? "flex" : "none";
+  }
+  if (remindersCalendarPanel) {
+    remindersCalendarPanel.style.display = remindersViewMode === "calendar" ? "flex" : "none";
+  }
+  if (remindersArchivePanel) {
     remindersArchivePanel.style.display = remindersViewMode === "archive" ? "flex" : "none";
   }
-  if (remindersViewMode === "archive") {
+
+  if (remindersViewMode === "calendar") {
+    renderRemindersCalendar();
+  } else if (remindersViewMode === "archive") {
     renderRemindersArchive();
   }
 }
@@ -1828,8 +1881,14 @@ function switchRemindersViewMode(mode) {
 if (btnRemindersModeActive) {
   btnRemindersModeActive.addEventListener("click", () => switchRemindersViewMode("active"));
 }
+if (btnRemindersModeCalendar) {
+  btnRemindersModeCalendar.addEventListener("click", () => switchRemindersViewMode("calendar"));
+}
 if (btnRemindersModeArchive) {
   btnRemindersModeArchive.addEventListener("click", () => switchRemindersViewMode("archive"));
+}
+if (btnOpenRemindersCalendar) {
+  btnOpenRemindersCalendar.addEventListener("click", () => switchRemindersViewMode("calendar"));
 }
 
 function getReminderDueStatus(rem) {
@@ -2024,8 +2083,392 @@ function renderReminders() {
   }
 
   renderRemindersArchive();
+  renderRemindersCalendar();
   updateRemindersBadge();
   renderIndexOverview();
+}
+
+function formatDateYmd(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function buildCalendarDayReminderItemLi(entry) {
+  const rem = entry.item;
+  const status = entry.status;
+  const li = document.createElement("li");
+
+  let statusClass = "";
+  if (entry.isArchived || rem.completed) statusClass = "completed";
+  else if (status.code === "overdue") statusClass = "is-overdue";
+  else if (status.code === "today") statusClass = "is-today";
+
+  li.className = `reminder-item ${statusClass}`;
+
+  const timeStr = rem.dueTime ? ` alle ${escapeHtml(rem.dueTime)}` : "";
+  const amountStr = rem.amount && rem.amount > 0 ? `€ ${Number(rem.amount).toFixed(2)}` : "";
+  const recurrenceStr =
+    rem.recurrence && rem.recurrence !== "Nessuna" ? `Ricorrenza: ${escapeHtml(rem.recurrence)}` : "";
+  const statusLabel = entry.isArchived
+    ? `${rem.archiveStatus === "Completata" ? "✅ Completata" : "📦 Archiviata"}${timeStr}`
+    : `${status.label}${timeStr}`;
+
+  const metaParts = [
+    escapeHtml(rem.type || "Scadenza"),
+    escapeHtml(rem.category || "Altro"),
+    `<span class="reminder-status-label ${entry.isArchived ? "done" : status.code}">${escapeHtml(statusLabel)}</span>`,
+  ];
+  if (amountStr) metaParts.push(`<strong>${amountStr}</strong>`);
+  if (recurrenceStr) metaParts.push(recurrenceStr);
+
+  if (entry.isArchived) {
+    li.innerHTML = `
+      <div class="reminder-left">
+        <div class="reminder-info">
+          <span class="reminder-title-text">${escapeHtml(rem.title)}</span>
+          <div class="reminder-meta-line">${metaParts.join(" · ")}</div>
+          ${rem.note ? `<div class="reminder-note-text">${escapeHtml(rem.note)}</div>` : ""}
+        </div>
+      </div>
+      <div class="reminder-right">
+        <button type="button" class="btn-outline btn-sm-export" onclick="restoreArchivedReminder(${rem.id})" title="Riattiva tra le scadenze">↩️ Ripristina</button>
+        <button type="button" class="btn-delete" onclick="deleteArchivedReminder(${rem.id})" title="Elimina dall'archivio">✕</button>
+      </div>
+    `;
+  } else {
+    li.innerHTML = `
+      <div class="reminder-left">
+        <input type="checkbox" class="reminder-checkbox" ${rem.completed ? "checked" : ""} onchange="toggleReminder(${rem.id})" aria-label="Segna completato e archivia">
+        <div class="reminder-info">
+          <span class="reminder-title-text">${escapeHtml(rem.title)}</span>
+          <div class="reminder-meta-line">${metaParts.join(" · ")}</div>
+          ${rem.note ? `<div class="reminder-note-text">${escapeHtml(rem.note)}</div>` : ""}
+        </div>
+      </div>
+      <div class="reminder-right">
+        <button type="button" class="btn-convert-expense" title="Registra nelle spese" onclick="convertReminderToExpense(${rem.id})">💰 Registra</button>
+        <button type="button" class="btn-icon-action" title="Sposta in archivio" onclick="archiveReminder(${rem.id})">📦</button>
+        <button type="button" class="btn-icon-action" title="Modifica" onclick="editReminder(${rem.id})">✏️</button>
+        <button type="button" class="btn-delete" title="Elimina" onclick="deleteReminder(${rem.id})">✕</button>
+      </div>
+    `;
+  }
+
+  return li;
+}
+
+function selectCalendarDate(dateStr, allowNavigateMonth = false) {
+  if (!dateStr) return;
+  calendarSelectedDateStr = dateStr;
+  if (allowNavigateMonth) {
+    const dt = parseLocalDate(dateStr);
+    if (
+      dt &&
+      (dt.getFullYear() !== calendarCursorDate.getFullYear() ||
+        dt.getMonth() !== calendarCursorDate.getMonth())
+    ) {
+      calendarCursorDate = new Date(dt.getFullYear(), dt.getMonth(), 1);
+    }
+  }
+  renderRemindersCalendar();
+}
+
+function renderRemindersCalendar() {
+  if (!calDaysGrid || !calMonthTitle) return;
+
+  const year = calendarCursorDate.getFullYear();
+  const month = calendarCursorDate.getMonth();
+  const monthKeyPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const todayStr = getTodayDateString();
+
+  calMonthTitle.textContent = `${MONTH_NAMES[month]} ${year}`;
+
+  const entriesByDate = new Map();
+  const undatedActive = [];
+
+  const pushDateEntry = (dateStr, entry) => {
+    if (!entriesByDate.has(dateStr)) entriesByDate.set(dateStr, []);
+    entriesByDate.get(dateStr).push(entry);
+  };
+
+  remindersList.forEach((rem) => {
+    if (rem.completed) return;
+    if (calendarFilterType !== "ALL" && rem.type !== calendarFilterType) return;
+    const status = getReminderDueStatus(rem);
+    if (rem.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(rem.dueDate)) {
+      pushDateEntry(rem.dueDate, { item: rem, isArchived: false, status });
+    } else {
+      undatedActive.push({ item: rem, isArchived: false, status });
+    }
+  });
+
+  if (calendarFilterScope === "ALL") {
+    remindersArchive.forEach((arch) => {
+      if (calendarFilterType !== "ALL" && arch.type !== calendarFilterType) return;
+      if (arch.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(arch.dueDate)) {
+        pushDateEntry(arch.dueDate, {
+          item: arch,
+          isArchived: true,
+          status: { code: "done", label: "Completato", sortRank: 4, isUrgent: false },
+        });
+      }
+    });
+  }
+
+  let monthCount = 0;
+  let monthActiveCount = 0;
+  let monthAmount = 0;
+
+  entriesByDate.forEach((list, dateKey) => {
+    list.sort((a, b) => {
+      if (a.isArchived !== b.isArchived) return a.isArchived ? 1 : -1;
+      const tA = a.item.dueTime || "99:99";
+      const tB = b.item.dueTime || "99:99";
+      if (tA !== tB) return tA.localeCompare(tB);
+      return Number(b.item.id || 0) - Number(a.item.id || 0);
+    });
+    if (dateKey.startsWith(monthKeyPrefix)) {
+      list.forEach((entry) => {
+        monthCount += 1;
+        if (!entry.isArchived) {
+          monthActiveCount += 1;
+          if (entry.item.amount && Number(entry.item.amount) > 0) {
+            monthAmount += Number(entry.item.amount);
+          }
+        }
+      });
+    }
+  });
+
+  if (calMonthSummaryText) {
+    const countLabel =
+      monthCount === 1 ? "1 voce programmata" : `${monthCount} voci programmate`;
+    const amountSuffix =
+      monthAmount > 0 ? ` · Importo attivo previsto: € ${monthAmount.toFixed(2)}` : "";
+    const activeSuffix =
+      calendarFilterScope === "ALL" && monthCount > monthActiveCount
+        ? ` (${monthActiveCount} attive)`
+        : "";
+    calMonthSummaryText.textContent = `${countLabel}${activeSuffix} in ${MONTH_NAMES[month]} ${year}${amountSuffix}`;
+  }
+
+  // Costruzione griglia lunedì -> domenica
+  const firstDayOfMonth = new Date(year, month, 1);
+  const lastDayOfMonth = new Date(year, month + 1, 0);
+  const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // 0 = Lunedì
+  const totalDays = lastDayOfMonth.getDate();
+  const totalCells = Math.ceil((startOffset + totalDays) / 7) * 7;
+
+  calDaysGrid.innerHTML = "";
+  const gridStartDate = new Date(year, month, 1 - startOffset);
+
+  for (let i = 0; i < totalCells; i += 1) {
+    const cellDate = new Date(
+      gridStartDate.getFullYear(),
+      gridStartDate.getMonth(),
+      gridStartDate.getDate() + i
+    );
+    const dateStr = formatDateYmd(cellDate);
+    const isOutside = cellDate.getMonth() !== month;
+    const isToday = dateStr === todayStr;
+    const isSelected = dateStr === calendarSelectedDateStr;
+    const dayItems = entriesByDate.get(dateStr) || [];
+
+    const cellEl = document.createElement("div");
+    cellEl.className = `cal-day-cell${isOutside ? " is-outside-month" : ""}${
+      isToday ? " is-today" : ""
+    }${isSelected ? " is-selected" : ""}`;
+    cellEl.setAttribute("role", "button");
+    cellEl.setAttribute("tabindex", "0");
+    cellEl.dataset.date = dateStr;
+
+    const italianDayLabel = cellDate.toLocaleDateString("it-IT", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    cellEl.setAttribute(
+      "aria-label",
+      `${italianDayLabel}${dayItems.length > 0 ? `, ${dayItems.length} elementi` : ""}`
+    );
+
+    const overflowCount = dayItems.length > 2 ? dayItems.length - 2 : 0;
+
+    const chipsHtml = dayItems
+      .slice(0, 2)
+      .map((entry) => {
+        const chipClass = entry.isArchived
+          ? "is-done"
+          : entry.status.code === "overdue"
+          ? "is-overdue"
+          : entry.status.code === "today"
+          ? "is-today"
+          : entry.status.code === "soon"
+          ? "is-soon"
+          : "";
+        const timePrefix = entry.item.dueTime ? `${entry.item.dueTime} ` : "";
+        const amtSuffix =
+          entry.item.amount && Number(entry.item.amount) > 0
+            ? ` · €${Math.round(Number(entry.item.amount))}`
+            : "";
+        return `<div class="cal-day-chip ${chipClass}" title="${escapeHtml(entry.item.title)}">${escapeHtml(
+          `${timePrefix}${entry.item.title}${amtSuffix}`
+        )}</div>`;
+      })
+      .join("");
+
+    const dotsHtml = dayItems
+      .slice(0, 4)
+      .map((entry) => {
+        const dotClass = entry.isArchived
+          ? "is-done"
+          : entry.status.code === "overdue"
+          ? "is-overdue"
+          : entry.status.code === "today"
+          ? "is-today"
+          : "is-scheduled";
+        return `<span class="cal-legend-dot ${dotClass}"></span>`;
+      })
+      .join("");
+
+    cellEl.innerHTML = `
+      <div class="cal-day-top">
+        <span class="cal-day-num">${cellDate.getDate()}</span>
+        ${overflowCount > 0 ? `<span class="cal-day-more-badge">+${overflowCount}</span>` : ""}
+      </div>
+      ${dayItems.length > 0 ? `<div class="cal-day-events">${chipsHtml}</div>` : ""}
+      ${dayItems.length > 0 ? `<div class="cal-day-dots">${dotsHtml}</div>` : ""}
+    `;
+
+    cellEl.addEventListener("click", () => selectCalendarDate(dateStr, isOutside));
+    cellEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectCalendarDate(dateStr, isOutside);
+      }
+    });
+
+    calDaysGrid.appendChild(cellEl);
+  }
+
+  // Dettaglio giorno selezionato
+  const selectedDt = parseLocalDate(calendarSelectedDateStr) || new Date();
+  const formattedSelectedDay = selectedDt.toLocaleDateString("it-IT", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const selectedEntries = entriesByDate.get(calendarSelectedDateStr) || [];
+
+  if (calSelectedDayTitle) {
+    const cap = formattedSelectedDay.charAt(0).toUpperCase() + formattedSelectedDay.slice(1);
+    calSelectedDayTitle.textContent =
+      calendarSelectedDateStr === todayStr ? `📅 Oggi — ${cap}` : `📅 ${cap}`;
+  }
+  if (calSelectedDaySubtitle) {
+    calSelectedDaySubtitle.textContent =
+      selectedEntries.length === 0
+        ? "Nessuna attività programmata per questa data."
+        : selectedEntries.length === 1
+        ? "1 attività prevista in questa data."
+        : `${selectedEntries.length} attività previste in questa data.`;
+  }
+
+  if (calDayRemindersList && calDayEmptyState) {
+    calDayRemindersList.innerHTML = "";
+    if (selectedEntries.length === 0) {
+      calDayEmptyState.style.display = "block";
+      if (calDayEmptyText) {
+        calDayEmptyText.textContent = "Nessuna scadenza o promemoria per questa giornata.";
+      }
+    } else {
+      calDayEmptyState.style.display = "none";
+      selectedEntries.forEach((entry) => {
+        calDayRemindersList.appendChild(buildCalendarDayReminderItemLi(entry));
+      });
+    }
+  }
+
+  // Sezione senza data
+  if (calNodateCard && calNodateList && calNodateCount) {
+    calNodateList.innerHTML = "";
+    if (undatedActive.length === 0) {
+      calNodateCard.style.display = "none";
+    } else {
+      calNodateCard.style.display = "block";
+      calNodateCount.textContent = String(undatedActive.length);
+      undatedActive.forEach((entry) => {
+        calNodateList.appendChild(buildCalendarDayReminderItemLi(entry));
+      });
+    }
+  }
+}
+
+if (btnCalPrevMonth) {
+  btnCalPrevMonth.addEventListener("click", () => {
+    calendarCursorDate = new Date(
+      calendarCursorDate.getFullYear(),
+      calendarCursorDate.getMonth() - 1,
+      1
+    );
+    calendarSelectedDateStr = formatDateYmd(calendarCursorDate);
+    renderRemindersCalendar();
+  });
+}
+
+if (btnCalNextMonth) {
+  btnCalNextMonth.addEventListener("click", () => {
+    calendarCursorDate = new Date(
+      calendarCursorDate.getFullYear(),
+      calendarCursorDate.getMonth() + 1,
+      1
+    );
+    calendarSelectedDateStr = formatDateYmd(calendarCursorDate);
+    renderRemindersCalendar();
+  });
+}
+
+if (btnCalToday) {
+  btnCalToday.addEventListener("click", () => {
+    const now = new Date();
+    calendarCursorDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    calendarSelectedDateStr = getTodayDateString();
+    renderRemindersCalendar();
+  });
+}
+
+if (calFilterScope) {
+  calFilterScope.addEventListener("change", (e) => {
+    calendarFilterScope = e.target.value === "ALL" ? "ALL" : "ACTIVE";
+    renderRemindersCalendar();
+  });
+}
+
+if (calFilterType) {
+  calFilterType.addEventListener("change", (e) => {
+    calendarFilterType = e.target.value || "ALL";
+    renderRemindersCalendar();
+  });
+}
+
+if (btnCalAddForDay) {
+  btnCalAddForDay.addEventListener("click", () => {
+    resetReminderFormMode();
+    if (reminderDateInput && calendarSelectedDateStr) {
+      reminderDateInput.value = calendarSelectedDateStr;
+    }
+    switchRemindersViewMode("active");
+    if (reminderForm && typeof reminderForm.scrollIntoView === "function") {
+      reminderForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    setTimeout(() => {
+      if (reminderTitleInput) reminderTitleInput.focus();
+    }, 120);
+  });
 }
 
 function getArchiveItemYear(item) {
@@ -2430,7 +2873,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v24";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v26";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -3575,27 +4018,104 @@ function renderIndexOverview() {
     });
   }
 
-  // 6. Note in Evidenza nel pannello Indice
+  // 6. Widget Note Rapide, Ultima Nota Creata & Note Esistenti nel pannello Indice
+  const latestCreatedNote = getLatestCreatedNote(notesList);
   indexPinnedNotes.innerHTML = "";
-  const featuredNotes = (pinnedNotes.length > 0 ? pinnedNotes : notesList).slice(0, 5);
-  if (featuredNotes.length === 0) {
+
+  if (!latestCreatedNote) {
+    if (indexLatestNoteBox) {
+      indexLatestNoteBox.style.display = "none";
+      indexLatestNoteBox.innerHTML = "";
+    }
+    if (indexExistingNotesHeader) {
+      indexExistingNotesHeader.style.display = "none";
+    }
     indexNotesEmpty.style.display = "block";
   } else {
     indexNotesEmpty.style.display = "none";
-    featuredNotes.forEach((note) => {
-      const li = document.createElement("li");
-      li.className = "compact-item";
-      const shortSnippet = getNoteSummarySnippet(note);
 
-      li.innerHTML = `
-        <div class="compact-item-main">
-          <div class="compact-item-title">${note.pinned ? "📌 " : ""}${escapeHtml(note.title)}</div>
-          <div class="compact-item-meta">${escapeHtml(note.category)} · ${escapeHtml(shortSnippet)}</div>
+    if (indexLatestNoteBox) {
+      const latestIdKey = String(latestCreatedNote.id);
+      const isLatestExpanded = expandedIndexNoteIds.has(latestIdKey);
+      const createdTs = Number(latestCreatedNote.createdAt || latestCreatedNote.id || Date.now());
+      const latestDateLabel = new Date(createdTs).toLocaleString("it-IT", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const latestPreviewText = getNoteSummarySnippet(latestCreatedNote);
+      const latestExpandedHtml = isLatestExpanded ? buildIndexNoteExpandedHtml(latestCreatedNote) : "";
+
+      indexLatestNoteBox.style.display = "flex";
+      indexLatestNoteBox.innerHTML = `
+        <div class="index-latest-note-header">
+          <span class="index-latest-badge">🆕 Ultima nota creata</span>
+          <span class="index-latest-note-meta">${latestCreatedNote.pinned ? "📌 Fissata · " : ""}${escapeHtml(latestCreatedNote.category || "Generale")} · ${escapeHtml(latestDateLabel)}</span>
         </div>
-        <button type="button" class="compact-action-btn" onclick="editNote(${note.id})">Apri</button>
+        <div class="index-latest-note-title">${escapeHtml(latestCreatedNote.title)}</div>
+        ${!isLatestExpanded ? `<div class="index-latest-note-preview">${escapeHtml(latestPreviewText)}</div>` : ""}
+        <div class="index-latest-note-actions">
+          <button type="button" class="compact-action-btn" onclick="toggleExpandIndexNote(${latestCreatedNote.id})">
+            ${isLatestExpanded ? "🔼 Riduci" : "📖 Espandi"}
+          </button>
+          <button type="button" class="btn-outline-primary btn-sm-export" onclick="editNote(${latestCreatedNote.id})">
+            ✏️ Modifica
+          </button>
+          <button type="button" class="compact-action-btn" onclick="togglePinNote(${latestCreatedNote.id})" title="${latestCreatedNote.pinned ? "Rimuovi fissaggio" : "Fissa in alto"}">
+            ${latestCreatedNote.pinned ? "📌 Fissata" : "📌 Fissa"}
+          </button>
+        </div>
+        ${latestExpandedHtml}
       `;
-      indexPinnedNotes.appendChild(li);
-    });
+    }
+
+    const otherSortedNotes = [...notesList]
+      .filter((n) => String(n.id) !== String(latestCreatedNote.id))
+      .sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        return Number(b.updatedAt || b.createdAt || b.id || 0) - Number(a.updatedAt || a.createdAt || a.id || 0);
+      });
+
+    const featuredOtherNotes = otherSortedNotes.slice(0, 5);
+    if (featuredOtherNotes.length > 0) {
+      if (indexExistingNotesHeader) {
+        indexExistingNotesHeader.style.display = "flex";
+      }
+      if (indexExistingNotesLabel) {
+        indexExistingNotesLabel.textContent =
+          otherSortedNotes.length > featuredOtherNotes.length
+            ? `Note esistenti (${featuredOtherNotes.length} di ${otherSortedNotes.length})`
+            : `Note esistenti (${otherSortedNotes.length})`;
+      }
+
+      featuredOtherNotes.forEach((note) => {
+        const li = document.createElement("li");
+        li.className = "compact-item is-expandable-note";
+        const shortSnippet = getNoteSummarySnippet(note);
+        const isExpanded = expandedIndexNoteIds.has(String(note.id));
+        const expandedHtml = isExpanded ? buildIndexNoteExpandedHtml(note) : "";
+
+        li.innerHTML = `
+          <div class="compact-item-main-row">
+            <div class="compact-item-main">
+              <div class="compact-item-title">${note.pinned ? "📌 " : ""}${escapeHtml(note.title)}</div>
+              <div class="compact-item-meta">${escapeHtml(note.category || "Generale")} · ${escapeHtml(shortSnippet)}</div>
+            </div>
+            <div class="compact-item-actions">
+              <button type="button" class="compact-action-btn" onclick="toggleExpandIndexNote(${note.id})">
+                ${isExpanded ? "🔼 Riduci" : "📖 Espandi"}
+              </button>
+              <button type="button" class="compact-action-btn" onclick="editNote(${note.id})">✏️ Modifica</button>
+            </div>
+          </div>
+          ${expandedHtml}
+        `;
+        indexPinnedNotes.appendChild(li);
+      });
+    } else if (indexExistingNotesHeader) {
+      indexExistingNotesHeader.style.display = "none";
+    }
   }
 
   // 7. Riepilogo Mese Corrente nello Storico
@@ -3754,6 +4274,163 @@ indexGlobalSearch.addEventListener("input", function () {
     indexSearchResults.appendChild(btn);
   });
 });
+
+// Helper Widget Note Rapide nell'Indice Generale
+const expandedIndexNoteIds = new Set();
+
+function getLatestCreatedNote(list) {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  return [...list].sort((a, b) => {
+    const aCreated = Number(a.createdAt || a.id || 0);
+    const bCreated = Number(b.createdAt || b.id || 0);
+    if (bCreated !== aCreated) return bCreated - aCreated;
+    return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+  })[0];
+}
+
+function buildIndexNoteExpandedHtml(note) {
+  if (!note) return "";
+  const parts = [];
+
+  if (note.content && note.content.trim()) {
+    parts.push(`<div class="index-note-full-text">${escapeHtml(note.content)}</div>`);
+  }
+
+  if (Array.isArray(note.checklist) && note.checklist.length > 0) {
+    parts.push(`
+      <ul class="note-checklist-view">
+        ${note.checklist
+          .map(
+            (item, idx) => `
+            <li>
+              <label class="note-checklist-row ${item.done ? "is-done" : ""}">
+                <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleNoteChecklistItem(${note.id}, ${idx})">
+                <span>${escapeHtml(item.text)}</span>
+              </label>
+            </li>`
+          )
+          .join("")}
+      </ul>
+    `);
+  }
+
+  if (note.audioData) {
+    parts.push(`<audio class="note-audio-player" controls src="${escapeHtml(note.audioData)}"></audio>`);
+  }
+
+  const mediaBtns = [];
+  if (note.drawingData) {
+    mediaBtns.push(`
+      <button type="button" class="compact-action-btn" onclick="openMediaLightbox(${note.id}, 'drawing')">
+        🎨 Vedi Disegno
+      </button>
+    `);
+  }
+  if (note.imageData) {
+    mediaBtns.push(`
+      <button type="button" class="compact-action-btn" onclick="openMediaLightbox(${note.id}, 'image')">
+        🖼️ Vedi Immagine
+      </button>
+    `);
+  }
+
+  const updatedDateLabel = new Date(note.updatedAt || note.createdAt || note.id || Date.now()).toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return `
+    <div class="index-note-expanded-body">
+      ${parts.join("") || '<div class="section-hint">Nota multimediale o senza testo aggiuntivo.</div>'}
+      <div class="index-note-expanded-footer">
+        <span class="section-hint" style="margin-right: auto;">Aggiornata: ${escapeHtml(updatedDateLabel)}</span>
+        ${mediaBtns.join("")}
+        <button type="button" class="btn-outline-primary btn-sm-export" onclick="editNote(${note.id})">
+          ✏️ Modifica completa
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+window.toggleExpandIndexNote = function (noteId) {
+  const key = String(noteId);
+  if (expandedIndexNoteIds.has(key)) {
+    expandedIndexNoteIds.delete(key);
+  } else {
+    expandedIndexNoteIds.add(key);
+  }
+  renderIndexOverview();
+};
+
+function deriveQuickNoteTitle(rawTitle, rawContent) {
+  const cleanTitle = (rawTitle || "").trim();
+  if (cleanTitle) return cleanTitle.slice(0, 80);
+  const firstLine = (rawContent || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find(Boolean);
+  if (!firstLine) return "Nota rapida";
+  return firstLine.length > 42 ? `${firstLine.slice(0, 42)}…` : firstLine;
+}
+
+if (indexQuickNoteForm && indexQuickNoteContent) {
+  indexQuickNoteForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const content = indexQuickNoteContent.value.trim();
+    if (!content) {
+      showToast("Scrivi il testo della nota rapida prima di salvare.");
+      indexQuickNoteContent.focus();
+      return;
+    }
+
+    const title = deriveQuickNoteTitle(indexQuickNoteTitle ? indexQuickNoteTitle.value : "", content);
+    const category = indexQuickNoteCategory ? indexQuickNoteCategory.value || "Generale" : "Generale";
+    const pinned = indexQuickNotePin ? indexQuickNotePin.checked : false;
+    const now = Date.now();
+    const prevList = [...notesList];
+
+    const savedNoteObj = {
+      id: now + Math.floor(Math.random() * 1000),
+      title,
+      category,
+      content,
+      checklist: [],
+      audioData: "",
+      drawingData: "",
+      imageData: "",
+      pinned,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    notesList.unshift(savedNoteObj);
+    if (!saveNotes("upsert", savedNoteObj)) {
+      notesList = prevList;
+      return;
+    }
+
+    indexQuickNoteForm.reset();
+    if (indexQuickNoteCategory) indexQuickNoteCategory.value = category;
+    expandedIndexNoteIds.add(String(savedNoteObj.id));
+    renderNotes();
+    showToast("Nota rapida salvata!");
+  });
+
+  indexQuickNoteContent.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      if (typeof indexQuickNoteForm.requestSubmit === "function") {
+        indexQuickNoteForm.requestSubmit();
+      } else {
+        indexQuickNoteForm.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+    }
+  });
+}
 
 // ==============================================================================
 // 10B. CONFIGURAZIONE BLOCCHI INDICE GENERALE (RIORDINO DRAG & DROP + VISIBILITÀ)
@@ -7046,9 +7723,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=24.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=24.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=24.0", false),
+    fetchLocalAssetTextWithCacheFallback("style.css?v=26.0", false),
+    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=26.0", false),
+    fetchLocalAssetTextWithCacheFallback("app.js?v=26.0", false),
   ]);
 
   let htmlText = htmlTextRaw;

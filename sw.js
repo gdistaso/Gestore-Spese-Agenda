@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v24";
+const CACHE_VERSION = "v26";
 const CACHE_PREFIX = "gestore-spese-";
 
 const CACHES = {
@@ -12,9 +12,9 @@ const SHELL_CORE_URLS = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/style.css?v=24.0",
-  "/app.js?v=24.0",
-  "/reports-chart.bundle.js?v=24.0",
+  "/style.css?v=26.0",
+  "/app.js?v=26.0",
+  "/reports-chart.bundle.js?v=26.0",
 ];
 
 const SHELL_CANONICAL_PATHS = new Set([

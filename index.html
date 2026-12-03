@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=24.0">
+  <link rel="stylesheet" href="style.css?v=26.0">
 </head>
 <body>
   <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
@@ -348,15 +348,58 @@
         </div>
       </section>
 
-      <!-- Note fissate / in evidenza -->
-      <section class="list-section is-half-col" id="index-notes-card" data-index-block="notes">
+      <!-- Widget Note Rapide, Ultima Nota & Note in Evidenza -->
+      <section class="list-section is-half-col index-notes-widget" id="index-notes-card" data-index-block="notes" aria-label="Widget Note rapide e in evidenza">
         <div class="list-header">
-          <h2>Note in Evidenza</h2>
-          <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte</button>
+          <h2>📝 Note Rapide &amp; in Evidenza</h2>
+          <button type="button" class="btn-link" data-nav-target="notes">Vedi tutte →</button>
         </div>
-        <ul id="index-pinned-notes" class="compact-list"></ul>
+
+        <form id="index-quick-note-form" class="index-quick-note-form">
+          <div class="index-quick-note-top">
+            <input
+              type="text"
+              id="index-quick-note-title"
+              placeholder="Titolo breve (opzionale)"
+              maxlength="80"
+              autocomplete="off"
+              aria-label="Titolo nota rapida"
+            >
+            <select id="index-quick-note-category" aria-label="Cartella nota rapida">
+              <option value="Generale">Generale</option>
+              <option value="Spese e Budget">Spese e Budget</option>
+              <option value="Casa">Casa</option>
+              <option value="Lavoro">Lavoro</option>
+              <option value="Personale">Personale</option>
+              <option value="Idee">Idee</option>
+            </select>
+          </div>
+          <textarea
+            id="index-quick-note-content"
+            rows="2"
+            placeholder="Scrivi subito una nota di testo rapida... (Ctrl+Invio per salvare)"
+            required
+            aria-label="Testo nota rapida"
+          ></textarea>
+          <div class="index-quick-note-actions">
+            <label class="checkbox-inline index-quick-note-pin" for="index-quick-note-pin">
+              <input type="checkbox" id="index-quick-note-pin">
+              <span>📌 Fissa</span>
+            </label>
+            <button type="submit" id="btn-index-quick-note-save" class="btn-outline-primary btn-sm-export">
+              💾 Salva nota rapida
+            </button>
+          </div>
+        </form>
+
+        <div id="index-latest-note-box" class="index-latest-note-box" style="display: none;"></div>
+
+        <div id="index-existing-notes-header" class="index-existing-notes-header" style="display: none;">
+          <span class="index-existing-notes-label" id="index-existing-notes-label">Note esistenti</span>
+        </div>
+        <ul id="index-pinned-notes" class="compact-list index-notes-compact-list"></ul>
         <div id="index-notes-empty" class="empty-state">
-          <p>Nessuna nota salvata. Fissa le note importanti per trovarle subito qui.</p>
+          <p>Nessuna nota salvata. Scrivi qui sopra la tua prima nota rapida!</p>
         </div>
       </section>
       </div>
@@ -672,11 +715,12 @@
     <!-- SCHEDA 3: PROMEMORIA, SCADENZE & ARCHIVIO                             -->
     <!-- ===================================================================== -->
     <main id="tab-reminders-view" class="tab-view">
-      <!-- Selettore vista: Attive vs Archivio -->
+      <!-- Selettore vista: Elenco Attive vs Calendario Mensile vs Archivio -->
       <section class="form-section" style="padding: 12px;">
-        <div class="report-mode-toggle">
+        <div class="report-mode-toggle reminders-mode-toggle-3">
           <button type="button" class="btn-mode active" id="btn-reminders-mode-active">⏰ Scadenze Attive</button>
-          <button type="button" class="btn-mode" id="btn-reminders-mode-archive">🗄️ Archivio Scadenze (<span id="reminders-archive-badge">0</span>)</button>
+          <button type="button" class="btn-mode" id="btn-reminders-mode-calendar">📆 Calendario Mensile</button>
+          <button type="button" class="btn-mode" id="btn-reminders-mode-archive">🗄️ Archivio (<span id="reminders-archive-badge">0</span>)</button>
         </div>
       </section>
 
@@ -812,6 +856,7 @@
           <div class="list-header">
             <h2>Elenco Scadenze &amp; Promemoria</h2>
             <div class="list-controls">
+              <button type="button" id="btn-open-reminders-calendar" class="btn-outline btn-sm-export">📆 Vista Calendario</button>
               <select id="reminder-filter-status" class="filter-select" title="Filtra per stato">
                 <option value="PENDING">Da completare</option>
                 <option value="URGENT">Scaduti / Imminenti</option>
@@ -830,6 +875,83 @@
           <div id="reminders-empty-state" class="empty-state">
             <p id="reminders-empty-text">Nessun promemoria o scadenza attiva. Aggiungine una sopra!</p>
           </div>
+        </section>
+      </div>
+
+      <!-- Sotto-pannello: VISTA CALENDARIO MENSILE -->
+      <div id="reminders-calendar-panel" class="tab-subpanel" style="display: none;">
+        <section class="list-section reminders-calendar-card" aria-label="Calendario mensile scadenze e promemoria">
+          <div class="cal-toolbar">
+            <div class="cal-nav-group">
+              <button type="button" id="btn-cal-prev-month" class="btn-outline btn-sm-export cal-nav-btn" aria-label="Mese precedente" title="Mese precedente">‹</button>
+              <h2 id="cal-month-title" class="cal-month-title">Dicembre 2026</h2>
+              <button type="button" id="btn-cal-next-month" class="btn-outline btn-sm-export cal-nav-btn" aria-label="Mese successivo" title="Mese successivo">›</button>
+              <button type="button" id="btn-cal-today" class="btn-outline-primary btn-sm-export">Oggi</button>
+            </div>
+            <div class="cal-filter-group">
+              <select id="cal-filter-scope" class="filter-select" aria-label="Filtra scadenze nel calendario">
+                <option value="ACTIVE">Solo da completare</option>
+                <option value="ALL">Attive + Completate</option>
+              </select>
+              <select id="cal-filter-type" class="filter-select" aria-label="Filtra tipo nel calendario">
+                <option value="ALL">Tutti i tipi</option>
+                <option value="Scadenza">Solo Scadenze</option>
+                <option value="Promemoria">Solo Promemoria</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="cal-month-summary" class="cal-month-summary">
+            <span id="cal-month-summary-text" class="cal-month-summary-text">0 scadenze in questo mese</span>
+            <div class="cal-legend" aria-label="Legenda stati">
+              <span class="cal-legend-item"><span class="cal-legend-dot is-overdue"></span>Scaduto</span>
+              <span class="cal-legend-item"><span class="cal-legend-dot is-today"></span>Oggi</span>
+              <span class="cal-legend-item"><span class="cal-legend-dot is-scheduled"></span>Programmato</span>
+              <span class="cal-legend-item"><span class="cal-legend-dot is-done"></span>Completato</span>
+            </div>
+          </div>
+
+          <div class="cal-weekdays-row" aria-hidden="true">
+            <div class="cal-weekday-cell">Lun</div>
+            <div class="cal-weekday-cell">Mar</div>
+            <div class="cal-weekday-cell">Mer</div>
+            <div class="cal-weekday-cell">Gio</div>
+            <div class="cal-weekday-cell">Ven</div>
+            <div class="cal-weekday-cell">Sab</div>
+            <div class="cal-weekday-cell">Dom</div>
+          </div>
+
+          <div id="cal-days-grid" class="cal-days-grid" role="grid" aria-label="Griglia giorni del mese"></div>
+        </section>
+
+        <!-- Dettaglio del giorno selezionato -->
+        <section class="list-section cal-day-detail-card" id="cal-day-detail-card" aria-label="Dettaglio giorno selezionato">
+          <div class="list-header">
+            <div>
+              <h2 id="cal-selected-day-title">📅 Giorno selezionato</h2>
+              <p class="section-hint" id="cal-selected-day-subtitle">Tocca un giorno del calendario per gestire le sue scadenze.</p>
+            </div>
+            <button type="button" id="btn-cal-add-for-day" class="btn-outline-primary btn-sm-export">
+              ➕ Aggiungi per questo giorno
+            </button>
+          </div>
+
+          <ul id="cal-day-reminders-list" class="reminders-list"></ul>
+
+          <div id="cal-day-empty-state" class="empty-state">
+            <p id="cal-day-empty-text">Nessuna scadenza o promemoria per questa giornata.</p>
+          </div>
+        </section>
+
+        <!-- Promemoria/scadenze senza data -->
+        <section class="list-section" id="cal-nodate-card" style="display: none;">
+          <div class="list-header">
+            <div>
+              <h2>📌 Senza data programmata (<span id="cal-nodate-count">0</span>)</h2>
+              <p class="section-hint">Modifica una voce per assegnarle una data sul calendario.</p>
+            </div>
+          </div>
+          <ul id="cal-nodate-list" class="reminders-list"></ul>
         </section>
       </div>
 
@@ -1741,7 +1863,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=24.0"></script>
-  <script src="app.js?v=24.0"></script>
+  <script src="reports-chart.bundle.js?v=26.0"></script>
+  <script src="app.js?v=26.0"></script>
 </body>
 </html>
