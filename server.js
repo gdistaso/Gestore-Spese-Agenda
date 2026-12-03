@@ -144,8 +144,15 @@ function mapProductCategoriesToExpenseCategory(categoriesTags = [], productName 
   return "Alimentari";
 }
 
+app.options("/api/health", (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.setHeader("Vary", "Origin");
+  return res.status(204).end();
+});
+
 app.get("/api/health", (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.setHeader("Vary", "Origin");
   return res.json({
     ok: true,
     service: "gestore-spese",

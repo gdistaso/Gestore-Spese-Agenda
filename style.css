@@ -1685,6 +1685,12 @@ button {
   background-color: #16a34a;
 }
 
+.cal-legend-dot.is-holiday {
+  background-color: #fee2e2;
+  border: 1.5px solid #dc2626;
+  border-radius: 3px;
+}
+
 .cal-weekdays-row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1700,6 +1706,10 @@ button {
   letter-spacing: 0.04em;
   color: #64748b;
   padding: 4px 0;
+}
+
+.cal-weekday-cell.is-holiday-col {
+  color: #dc2626;
 }
 
 .cal-days-grid {
@@ -1737,6 +1747,26 @@ button {
   opacity: 0.56;
 }
 
+.cal-day-cell.is-red-day {
+  background: #fff5f5;
+  border-color: #fecaca;
+}
+
+.cal-day-cell.is-red-day:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.cal-day-cell.is-holiday {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.cal-day-cell.is-outside-month.is-red-day {
+  background: #fdf2f2;
+  opacity: 0.6;
+}
+
 .cal-day-cell.is-today {
   border-color: #2563eb;
   background: #eff6ff;
@@ -1761,6 +1791,10 @@ button {
   line-height: 1.2;
 }
 
+.cal-day-cell.is-red-day .cal-day-num {
+  color: #dc2626;
+}
+
 .cal-day-cell.is-today .cal-day-num {
   display: inline-flex;
   align-items: center;
@@ -1771,6 +1805,24 @@ button {
   border-radius: 999px;
   background: #2563eb;
   color: #ffffff;
+}
+
+.cal-day-cell.is-today.is-red-day .cal-day-num {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.cal-holiday-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #b91c1c;
+  background: rgba(254, 202, 202, 0.65);
+  border-radius: 4px;
+  padding: 1px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
 }
 
 .cal-day-more-badge {
@@ -1849,6 +1901,11 @@ button {
 
   .cal-day-events {
     display: none;
+  }
+
+  .cal-holiday-label {
+    font-size: 0.56rem;
+    padding: 1px 2px;
   }
 
   .cal-day-dots {
@@ -5279,6 +5336,15 @@ button {
   color: var(--text-muted);
 }
 
+:root[data-theme="dark"] .cal-weekday-cell.is-holiday-col {
+  color: #f87171;
+}
+
+:root[data-theme="dark"] .cal-legend-dot.is-holiday {
+  background-color: rgba(239, 68, 68, 0.25);
+  border-color: #f87171;
+}
+
 :root[data-theme="dark"] .cal-day-cell {
   background-color: var(--bg-surface);
   border-color: var(--border-subtle);
@@ -5294,6 +5360,26 @@ button {
   opacity: 0.5;
 }
 
+:root[data-theme="dark"] .cal-day-cell.is-red-day {
+  background-color: rgba(127, 29, 29, 0.24);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+:root[data-theme="dark"] .cal-day-cell.is-red-day:hover {
+  background-color: rgba(153, 27, 27, 0.36);
+  border-color: rgba(248, 113, 113, 0.62);
+}
+
+:root[data-theme="dark"] .cal-day-cell.is-holiday {
+  background-color: rgba(153, 27, 27, 0.32);
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+:root[data-theme="dark"] .cal-day-cell.is-outside-month.is-red-day {
+  background-color: rgba(127, 29, 29, 0.14);
+  opacity: 0.5;
+}
+
 :root[data-theme="dark"] .cal-day-cell.is-today {
   background-color: var(--bg-accent-soft);
   border-color: var(--border-accent);
@@ -5306,6 +5392,20 @@ button {
 
 :root[data-theme="dark"] .cal-day-num {
   color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .cal-day-cell.is-red-day .cal-day-num {
+  color: #f87171;
+}
+
+:root[data-theme="dark"] .cal-day-cell.is-today.is-red-day .cal-day-num {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .cal-holiday-label {
+  background-color: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
 }
 
 :root[data-theme="dark"] .cal-day-more-badge {

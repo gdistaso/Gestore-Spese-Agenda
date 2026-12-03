@@ -2095,6 +2095,77 @@ function formatDateYmd(dateObj) {
   return `${y}-${m}-${d}`;
 }
 
+const ITALIAN_FIXED_HOLIDAYS = {
+  "01-01": { shortName: "Capodanno", fullName: "Capodanno" },
+  "01-06": { shortName: "Epifania", fullName: "Epifania" },
+  "04-25": { shortName: "Liberazione", fullName: "Festa della Liberazione (25 Aprile)" },
+  "05-01": { shortName: "1° Maggio", fullName: "Festa del Lavoro (1° Maggio)" },
+  "06-02": { shortName: "Repubblica", fullName: "Festa della Repubblica (2 Giugno)" },
+  "08-15": { shortName: "Ferragosto", fullName: "Assunzione / Ferragosto" },
+  "11-01": { shortName: "Tutti i Santi", fullName: "Tutti i Santi" },
+  "12-08": { shortName: "Immacolata", fullName: "Immacolata Concezione" },
+  "12-25": { shortName: "Natale", fullName: "Natale" },
+  "12-26": { shortName: "S. Stefano", fullName: "Santo Stefano" },
+};
+
+const italianEasterByYearCache = new Map();
+
+function getEasterSundayDate(year) {
+  const safeYear = Number(year);
+  if (!Number.isInteger(safeYear) || safeYear < 1583) return null;
+  const a = safeYear % 19;
+  const b = Math.floor(safeYear / 100);
+  const c = safeYear % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(safeYear, month - 1, day);
+}
+
+function getItalianHolidaysMapForYear(year) {
+  if (italianEasterByYearCache.has(year)) {
+    return italianEasterByYearCache.get(year);
+  }
+  const map = new Map();
+  Object.entries(ITALIAN_FIXED_HOLIDAYS).forEach(([mmdd, info]) => {
+    map.set(`${year}-${mmdd}`, info);
+  });
+  const easter = getEasterSundayDate(year);
+  if (easter) {
+    const easterYmd = formatDateYmd(easter);
+    const pasquetta = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + 1);
+    const pasquettaYmd = formatDateYmd(pasquetta);
+    map.set(easterYmd, { shortName: "Pasqua", fullName: "Domenica di Pasqua" });
+    map.set(pasquettaYmd, {
+      shortName: "Pasquetta",
+      fullName: "Lunedì dell'Angelo (Pasquetta)",
+    });
+  }
+  italianEasterByYearCache.set(year, map);
+  return map;
+}
+
+function getItalianHolidayInfo(dateObjOrStr) {
+  let dt = null;
+  if (dateObjOrStr instanceof Date) {
+    dt = dateObjOrStr;
+  } else if (typeof dateObjOrStr === "string") {
+    dt = parseLocalDate(dateObjOrStr);
+  }
+  if (!dt || Number.isNaN(dt.getTime())) return null;
+  const ymd = formatDateYmd(dt);
+  const yearMap = getItalianHolidaysMapForYear(dt.getFullYear());
+  return yearMap.get(ymd) || null;
+}
+
 function buildCalendarDayReminderItemLi(entry) {
   const rem = entry.item;
   const status = entry.status;
@@ -2274,15 +2345,24 @@ function renderRemindersCalendar() {
     const isOutside = cellDate.getMonth() !== month;
     const isToday = dateStr === todayStr;
     const isSelected = dateStr === calendarSelectedDateStr;
+    const isSunday = cellDate.getDay() === 0;
+    const holidayInfo = getItalianHolidayInfo(cellDate);
+    const isHoliday = Boolean(holidayInfo);
+    const isRedDay = isSunday || isHoliday;
     const dayItems = entriesByDate.get(dateStr) || [];
 
     const cellEl = document.createElement("div");
     cellEl.className = `cal-day-cell${isOutside ? " is-outside-month" : ""}${
       isToday ? " is-today" : ""
-    }${isSelected ? " is-selected" : ""}`;
+    }${isSelected ? " is-selected" : ""}${isSunday ? " is-sunday" : ""}${
+      isHoliday ? " is-holiday" : ""
+    }${isRedDay ? " is-red-day" : ""}`;
     cellEl.setAttribute("role", "button");
     cellEl.setAttribute("tabindex", "0");
     cellEl.dataset.date = dateStr;
+    if (holidayInfo) {
+      cellEl.title = holidayInfo.fullName;
+    }
 
     const italianDayLabel = cellDate.toLocaleDateString("it-IT", {
       weekday: "long",
@@ -2290,9 +2370,10 @@ function renderRemindersCalendar() {
       month: "long",
       year: "numeric",
     });
+    const holidayAria = holidayInfo ? `, ${holidayInfo.fullName}` : isSunday ? ", domenica" : "";
     cellEl.setAttribute(
       "aria-label",
-      `${italianDayLabel}${dayItems.length > 0 ? `, ${dayItems.length} elementi` : ""}`
+      `${italianDayLabel}${holidayAria}${dayItems.length > 0 ? `, ${dayItems.length} elementi` : ""}`
     );
 
     const overflowCount = dayItems.length > 2 ? dayItems.length - 2 : 0;
@@ -2339,6 +2420,13 @@ function renderRemindersCalendar() {
         <span class="cal-day-num">${cellDate.getDate()}</span>
         ${overflowCount > 0 ? `<span class="cal-day-more-badge">+${overflowCount}</span>` : ""}
       </div>
+      ${
+        holidayInfo
+          ? `<div class="cal-holiday-label" title="${escapeHtml(holidayInfo.fullName)}">${escapeHtml(
+              holidayInfo.shortName
+            )}</div>`
+          : ""
+      }
       ${dayItems.length > 0 ? `<div class="cal-day-events">${chipsHtml}</div>` : ""}
       ${dayItems.length > 0 ? `<div class="cal-day-dots">${dotsHtml}</div>` : ""}
     `;
@@ -2363,19 +2451,31 @@ function renderRemindersCalendar() {
     year: "numeric",
   });
   const selectedEntries = entriesByDate.get(calendarSelectedDateStr) || [];
+  const selectedHoliday = getItalianHolidayInfo(selectedDt);
+  const selectedIsSunday = selectedDt.getDay() === 0;
 
   if (calSelectedDayTitle) {
     const cap = formattedSelectedDay.charAt(0).toUpperCase() + formattedSelectedDay.slice(1);
+    const holidayBadge = selectedHoliday ? ` — 🔴 ${selectedHoliday.shortName}` : "";
     calSelectedDayTitle.textContent =
-      calendarSelectedDateStr === todayStr ? `📅 Oggi — ${cap}` : `📅 ${cap}`;
+      calendarSelectedDateStr === todayStr
+        ? `📅 Oggi — ${cap}${holidayBadge}`
+        : `📅 ${cap}${holidayBadge}`;
   }
   if (calSelectedDaySubtitle) {
-    calSelectedDaySubtitle.textContent =
+    const activitySummary =
       selectedEntries.length === 0
         ? "Nessuna attività programmata per questa data."
         : selectedEntries.length === 1
         ? "1 attività prevista in questa data."
         : `${selectedEntries.length} attività previste in questa data.`;
+    if (selectedHoliday) {
+      calSelectedDaySubtitle.textContent = `🇮🇹 Festivo: ${selectedHoliday.fullName} · ${activitySummary}`;
+    } else if (selectedIsSunday) {
+      calSelectedDaySubtitle.textContent = `🔴 Domenica · ${activitySummary}`;
+    } else {
+      calSelectedDaySubtitle.textContent = activitySummary;
+    }
   }
 
   if (calDayRemindersList && calDayEmptyState) {
@@ -2873,7 +2973,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v26";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v27";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -7723,9 +7823,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=26.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=26.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=26.0", false),
+    fetchLocalAssetTextWithCacheFallback("style.css?v=27.0", false),
+    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=27.0", false),
+    fetchLocalAssetTextWithCacheFallback("app.js?v=27.0", false),
   ]);
 
   let htmlText = htmlTextRaw;
@@ -9097,21 +9197,31 @@ function testBrowserCookieAndStorage() {
   };
 }
 
-async function pingLocalEndpoint(url, method = "GET", timeoutMs = 8000, expectJson = false) {
+async function singlePingAttempt(url, method, timeoutMs, expectJson, credentialsMode, cacheBust) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const reqUrl = cacheBust
+    ? `${url}${url.includes("?") ? "&" : "?"}_ts=${Date.now()}`
+    : url;
+
   try {
-    const res = await fetch(url, {
+    const res = await fetch(reqUrl, {
       method,
       cache: "no-store",
-      credentials: "same-origin",
+      credentials: credentialsMode,
       redirect: "manual",
+      headers: expectJson ? { Accept: "application/json" } : undefined,
       signal: controller ? controller.signal : undefined,
     });
     if (timer) clearTimeout(timer);
 
     if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) {
-      return { reachable: false, authBlocked: true, status: res.status || 302 };
+      return {
+        reachable: false,
+        authBlocked: true,
+        status: res.status || 302,
+        reason: res.status ? `HTTP ${res.status}` : "redirect di autenticazione proxy",
+      };
     }
 
     const contentType = (res.headers.get("content-type") || "").toLowerCase();
@@ -9120,26 +9230,90 @@ async function pingLocalEndpoint(url, method = "GET", timeoutMs = 8000, expectJs
         reachable: false,
         authBlocked: contentType.includes("text/html"),
         status: res.status,
+        reason: contentType.includes("text/html")
+          ? "pagina HTML ricevuta al posto di JSON"
+          : `content-type inatteso (${contentType || "sconosciuto"})`,
       };
     }
 
     if (expectJson && res.ok) {
       const payload = await res.json().catch(() => null);
       if (!payload || payload.ok === false) {
-        return { reachable: false, authBlocked: false, status: res.status };
+        return {
+          reachable: false,
+          authBlocked: false,
+          status: res.status,
+          reason: "risposta JSON non valida",
+        };
       }
     }
 
-    return { reachable: res.ok, authBlocked: false, status: res.status };
+    if (!res.ok) {
+      return {
+        reachable: false,
+        authBlocked: false,
+        status: res.status,
+        reason: `HTTP ${res.status}`,
+      };
+    }
+
+    return { reachable: true, authBlocked: false, status: res.status, reason: "OK" };
   } catch (err) {
     if (timer) clearTimeout(timer);
+    const isTimeout = Boolean(err && err.name === "AbortError");
+    const errText = err && err.message ? String(err.message).slice(0, 80) : "errore di rete";
     return {
       reachable: false,
       authBlocked: false,
-      timedOut: Boolean(err && err.name === "AbortError"),
+      timedOut: isTimeout,
       status: 0,
+      reason: isTimeout ? "timeout richiesta" : errText,
     };
   }
+}
+
+async function pingLocalEndpoint(
+  url,
+  method = "GET",
+  timeoutMs = 8000,
+  expectJson = false,
+  options = {}
+) {
+  const { retryOnce = false, tryIncludeCredentials = false, cacheBust = false } = options || {};
+  let result = await singlePingAttempt(
+    url,
+    method,
+    timeoutMs,
+    expectJson,
+    "same-origin",
+    cacheBust
+  );
+
+  if (!result.reachable && retryOnce && !result.authBlocked) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    result = await singlePingAttempt(
+      url,
+      method,
+      timeoutMs,
+      expectJson,
+      tryIncludeCredentials ? "include" : "same-origin",
+      true
+    );
+  } else if (!result.reachable && tryIncludeCredentials && result.authBlocked) {
+    const includeRes = await singlePingAttempt(
+      url,
+      method,
+      timeoutMs,
+      expectJson,
+      "include",
+      true
+    );
+    if (includeRes.reachable) {
+      return includeRes;
+    }
+  }
+
+  return result;
 }
 
 function renderCheckItemsIntoList(listEl, checks) {
@@ -9218,9 +9392,13 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
     warnings.push("Sei offline: alcuni servizi locali e il cambio valuta live non sono raggiungibili.");
   } else {
     const [healthRes, speseRes, fxRes] = await Promise.all([
-      pingLocalEndpoint("/api/health", "GET", 8000, true),
-      pingLocalEndpoint("/spese.html", "HEAD", 8000, false),
-      pingLocalEndpoint("/api/exchange-rates", "GET", 8000, true),
+      pingLocalEndpoint("/api/health", "GET", 8000, true, {
+        retryOnce: true,
+        tryIncludeCredentials: true,
+        cacheBust: true,
+      }),
+      pingLocalEndpoint("/spese.html", "HEAD", 8000, false, { cacheBust: true }),
+      pingLocalEndpoint("/api/exchange-rates", "GET", 8000, true, { cacheBust: true }),
     ]);
 
     if (healthRes.reachable) {
@@ -9235,22 +9413,53 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
       checks.push({
         level: "warn",
         label: "Servizi locali app",
-        detail:
-          "Il proxy Google/cookie del browser mobile sta bloccando le chiamate al server in background. Spese, lista, note, scadenze e meteo diretto funzionano comunque in locale.",
+        detail: `Il proxy Google/cookie del browser mobile sta filtrando le chiamate al server in background (${healthRes.reason}). Spese, lista, note, scadenze e meteo diretto funzionano comunque in locale.`,
       });
       warnings.push(
         "Sul browser attuale i servizi server sono limitati dai cookie/sessione Google (normale su smartphone senza login o con blocco cookie): le funzioni locali e il meteo diretto restano attive."
       );
     } else {
-      hasCriticalFailure = true;
-      checks.push({
-        level: "fail",
-        label: "Servizi locali app",
-        detail: healthRes.timedOut
-          ? "Timeout nella risposta del server locale (/api/health)."
-          : "Impossibile contattare il server locale (/api/health).",
+      const manifestProbe = await pingLocalEndpoint("/manifest.json", "HEAD", 6000, false, {
+        cacheBust: true,
       });
-      warnings.push("I servizi locali dell'app non rispondono al momento.");
+      const hasSwController = Boolean(
+        typeof navigator !== "undefined" &&
+          navigator.serviceWorker &&
+          navigator.serviceWorker.controller
+      );
+      const reasonText = healthRes.reason ? ` (${healthRes.reason})` : "";
+
+      if (manifestProbe.reachable) {
+        checks.push({
+          level: "warn",
+          label: "Servizi locali app",
+          detail: `Il server statico risponde ma /api/health è filtrato o non disponibile${reasonText}. Spese, lista, note, scadenze e meteo diretto continuano a funzionare in locale.`,
+        });
+        warnings.push(
+          "L'endpoint /api/health è filtrato dal proxy o non raggiungibile da questo browser, ma le funzioni locali dell'app restano attive."
+        );
+      } else if (hasSwController) {
+        checks.push({
+          level: "warn",
+          label: "Servizi locali app",
+          detail: healthRes.timedOut
+            ? `Timeout verso il server di anteprima${reasonText}. Modalità offline PWA attiva: spese, lista, note, scadenze e meteo diretto funzionano comunque in locale.`
+            : `Server di anteprima non raggiungibile dal telefono${reasonText}. Normale se apri la PWA salvata quando l'anteprima su PC è chiusa/in pausa o senza sessione Google attiva: tutte le funzioni locali restano operative.`,
+        });
+        warnings.push(
+          "Il server di anteprima non risponde su questo dispositivo (normale fuori sessione Google o a server in pausa): la modalità locale/offline è comunque attiva."
+        );
+      } else {
+        hasCriticalFailure = true;
+        checks.push({
+          level: "fail",
+          label: "Servizi locali app",
+          detail: healthRes.timedOut
+            ? `Timeout nella risposta del server locale (/api/health)${reasonText}.`
+            : `Impossibile contattare il server locale (/api/health)${reasonText}.`,
+        });
+        warnings.push("I servizi locali dell'app non rispondono al momento.");
+      }
     }
 
     if (speseRes.reachable) {
@@ -9482,7 +9691,9 @@ function initConnectionMonitor() {
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
-      runConnectionDiagnostics(false).catch(() => {});
+      setTimeout(() => {
+        runConnectionDiagnostics(false).catch(() => {});
+      }, 800);
     }
   });
 }

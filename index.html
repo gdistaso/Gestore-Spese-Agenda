@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=26.0">
+  <link rel="stylesheet" href="style.css?v=27.0">
 </head>
 <body>
   <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
@@ -908,6 +908,7 @@
               <span class="cal-legend-item"><span class="cal-legend-dot is-today"></span>Oggi</span>
               <span class="cal-legend-item"><span class="cal-legend-dot is-scheduled"></span>Programmato</span>
               <span class="cal-legend-item"><span class="cal-legend-dot is-done"></span>Completato</span>
+              <span class="cal-legend-item"><span class="cal-legend-dot is-holiday"></span>Dom / Festivo</span>
             </div>
           </div>
 
@@ -918,7 +919,7 @@
             <div class="cal-weekday-cell">Gio</div>
             <div class="cal-weekday-cell">Ven</div>
             <div class="cal-weekday-cell">Sab</div>
-            <div class="cal-weekday-cell">Dom</div>
+            <div class="cal-weekday-cell is-holiday-col">Dom</div>
           </div>
 
           <div id="cal-days-grid" class="cal-days-grid" role="grid" aria-label="Griglia giorni del mese"></div>
@@ -1863,7 +1864,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=26.0"></script>
-  <script src="app.js?v=26.0"></script>
+  <script src="reports-chart.bundle.js?v=27.0"></script>
+  <script src="app.js?v=27.0"></script>
 </body>
 </html>
