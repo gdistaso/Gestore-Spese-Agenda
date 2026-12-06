@@ -5631,11 +5631,389 @@ button {
   border-top-color: var(--border-subtle);
 }
 
+/* ==============================================================================
+   CLOUD SYNC BUTTON & MODAL
+   ============================================================================== */
+.btn-cloud-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-input);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--theme-transition);
+}
 
+.btn-cloud-sync:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-accent);
+}
 
+.btn-cloud-sync.is-synced {
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
 
+.btn-cloud-sync.is-syncing {
+  background-color: var(--bg-accent-soft);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
 
+.btn-cloud-sync.is-error {
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
 
+.cloud-sync-status-card {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-sync-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cloud-sync-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cloud-sync-pill.is-local {
+  background-color: var(--bg-nav);
+  color: var(--text-secondary);
+}
+
+.cloud-sync-pill.is-synced {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+}
+
+.cloud-sync-pill.is-syncing {
+  background-color: var(--bg-accent-soft);
+  color: var(--text-accent);
+}
+
+.cloud-sync-pill.is-error {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.cloud-sync-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.cloud-sync-error-box {
+  background-color: var(--danger-bg-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  word-break: break-word;
+}
+
+.cloud-sync-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* ==============================================================================
+   SPESE RAPIDE 1-TAP (INDICE)
+   ============================================================================== */
+.quick-presets-wrapper {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-presets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quick-presets-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.index-quick-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-preset-tap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-accent-soft);
+  background-color: var(--bg-accent-soft);
+  color: var(--text-accent-strong);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.quick-preset-tap-btn:hover {
+  background-color: var(--bg-accent-softer);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card);
+}
+
+.quick-preset-tap-btn:active {
+  transform: scale(0.97);
+}
+
+.quick-preset-amount {
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.quick-presets-editor {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-preset-form-grid {
+  display: grid;
+  grid-template-columns: 56px 1fr 100px 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .quick-preset-form-grid {
+    grid-template-columns: 56px 1fr 1fr;
+  }
+}
+
+.quick-preset-form-grid input,
+.quick-preset-form-grid select {
+  padding: 8px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.qp-icon-input {
+  text-align: center;
+}
+
+.quick-presets-manage-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-preset-manage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.84rem;
+}
+
+.quick-presets-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==============================================================================
+   BUDGET MENSILI PER CATEGORIA
+   ============================================================================== */
+.category-budgets-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.category-budget-row {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.category-budget-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.category-budget-amounts {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.category-budget-amounts.is-warning {
+  color: var(--warn-text);
+}
+
+.category-budget-amounts.is-exceeded {
+  color: var(--danger-text);
+}
+
+.category-budget-track {
+  height: 8px;
+  background-color: var(--bg-nav);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.category-budget-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+  background-color: #10b981;
+}
+
+.category-budget-fill.is-warning {
+  background-color: #f59e0b;
+}
+
+.category-budget-fill.is-exceeded {
+  background-color: #ef4444;
+}
+
+.category-budgets-form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.category-budgets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.category-budgets-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==============================================================================
+   SPESE RICORRENTI AUTOMATICHE
+   ============================================================================== */
+.recurring-expense-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.recurring-form-3col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.recurring-expenses-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recurring-expense-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.recurring-expense-item.is-paused {
+  opacity: 0.65;
+}
+
+.recurring-expense-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.recurring-expense-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+
+.recurring-expense-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.recurring-expense-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.recurring-expense-amount {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
 
 </style>
 </head>
@@ -5658,6 +6036,16 @@ button {
         <p class="subtitle">Indice generale, lista della spesa, spese, promemoria, scadenze e note</p>
       </div>
       <div class="header-actions">
+        <button
+          type="button"
+          id="btn-cloud-sync"
+          class="btn-cloud-sync"
+          aria-label="Sincronizzazione Cloud"
+          title="Sincronizza dati tra PC e Telefonino con Google"
+        >
+          <span class="cloud-sync-icon" aria-hidden="true">☁️</span>
+          <span class="cloud-sync-label" id="cloud-sync-btn-label">Sync</span>
+        </button>
         <button
           type="button"
           id="btn-theme-toggle"
@@ -5955,6 +6343,43 @@ button {
           <button type="button" class="quick-action-btn" id="qa-add-note">
             + Nuova Nota
           </button>
+        </div>
+
+        <div class="quick-presets-wrapper">
+          <div class="quick-presets-header">
+            <span class="quick-presets-title">⚡ Spese Rapide (1-Tap)</span>
+            <button
+              type="button"
+              id="btn-toggle-quick-presets-editor"
+              class="btn-outline btn-sm-export"
+              aria-expanded="false"
+              aria-controls="quick-presets-editor"
+            >
+              ⚙️ Personalizza
+            </button>
+          </div>
+          <div id="index-quick-presets-bar" class="index-quick-presets-bar" aria-label="Pulsanti spesa rapida 1-tap"></div>
+          <form id="quick-presets-editor" class="quick-presets-editor" style="display: none;">
+            <p class="section-hint">Aggiungi un pulsante rapido per registrare spese ricorrenti con un solo tocco.</p>
+            <div class="quick-preset-form-grid">
+              <input type="text" id="qp-icon" value="⚡" maxlength="4" placeholder="Icona" aria-label="Icona pulsante" class="qp-icon-input">
+              <input type="text" id="qp-label" placeholder="Etichetta (es. Pizza)" maxlength="40" required aria-label="Etichetta">
+              <input type="number" id="qp-amount" step="0.01" min="0.01" placeholder="Importo €" required aria-label="Importo Euro">
+              <select id="qp-category" aria-label="Categoria">
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Trasporti">🚗 Trasporti</option>
+                <option value="Casa">🏠 Casa</option>
+                <option value="Altro">✨ Altro</option>
+              </select>
+              <input type="text" id="qp-store" placeholder="Negozio (opz.)" maxlength="60" aria-label="Negozio opzionale">
+              <button type="submit" class="btn-outline-primary btn-sm-export">+ Aggiungi</button>
+            </div>
+            <ul id="quick-presets-manage-list" class="quick-presets-manage-list"></ul>
+            <div class="quick-presets-editor-footer">
+              <button type="button" id="btn-reset-quick-presets" class="btn-outline btn-sm-export">↺ Ripristina predefiniti</button>
+            </div>
+          </form>
         </div>
       </section>
 
@@ -6329,6 +6754,113 @@ button {
 
         <div id="empty-state" class="empty-state">
           <p id="empty-state-text">Nessuna spesa registrata. Aggiungine una dal modulo sopra!</p>
+        </div>
+      </section>
+
+      <!-- Budget Mensili per Categoria -->
+      <section class="list-section category-budgets-section" id="category-budgets-section" aria-label="Budget mensili per categoria">
+        <div class="list-header">
+          <div>
+            <h2>🎯 Budget Mensile per Categoria</h2>
+            <p class="section-hint" id="category-budgets-subtitle">Imposta limiti mensili per monitorare le spese in tempo reale</p>
+          </div>
+          <button
+            type="button"
+            id="btn-toggle-budget-editor"
+            class="btn-outline btn-sm-export"
+            aria-expanded="false"
+            aria-controls="category-budgets-form"
+          >
+            ✏️ Imposta Budget
+          </button>
+        </div>
+        <div id="category-budgets-bars" class="category-budgets-bars"></div>
+        <form id="category-budgets-form" class="category-budgets-form" style="display: none;">
+          <p class="section-hint">Inserisci <code>0</code> o lascia vuoto per non impostare un limite sulla categoria.</p>
+          <div class="category-budgets-grid">
+            <div class="form-group">
+              <label for="budget-input-Alimentari">🛒 Alimentari (€/mese)</label>
+              <input type="number" id="budget-input-Alimentari" min="0" step="10" placeholder="Es. 400">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Trasporti">🚗 Trasporti (€/mese)</label>
+              <input type="number" id="budget-input-Trasporti" min="0" step="10" placeholder="Es. 150">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Svago">🍿 Svago (€/mese)</label>
+              <input type="number" id="budget-input-Svago" min="0" step="10" placeholder="Es. 120">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Casa">🏠 Casa (€/mese)</label>
+              <input type="number" id="budget-input-Casa" min="0" step="10" placeholder="Es. 500">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Altro">✨ Altro (€/mese)</label>
+              <input type="number" id="budget-input-Altro" min="0" step="10" placeholder="Es. 100">
+            </div>
+          </div>
+          <div class="category-budgets-form-actions">
+            <button type="submit" id="btn-save-category-budgets" class="btn-primary">💾 Salva Budget Mensili</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Spese Ricorrenti Automatiche -->
+      <section class="list-section recurring-expenses-section" id="recurring-expenses-section" aria-label="Spese ricorrenti automatiche">
+        <div class="list-header">
+          <div>
+            <h2>🔁 Spese Ricorrenti Automatiche</h2>
+            <p class="section-hint">Le spese fisse vengono registrate automaticamente alla scadenza prevista</p>
+          </div>
+          <button type="button" id="btn-run-recurring-now" class="btn-outline-primary btn-sm-export" title="Verifica e registra le spese ricorrenti dovute oggi">
+            ▶ Applica dovute
+          </button>
+        </div>
+
+        <form id="recurring-expense-form" class="recurring-expense-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-exp-desc">Descrizione spesa fissa</label>
+              <input type="text" id="rec-exp-desc" placeholder="Es. Affitto, Fibra, Abbonamento..." required autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-store">Fornitore / Beneficiario (opz.)</label>
+              <input type="text" id="rec-exp-store" placeholder="Es. TIM, Enel, Palestra..." autocomplete="off">
+            </div>
+          </div>
+          <div class="form-row recurring-form-3col">
+            <div class="form-group">
+              <label for="rec-exp-amount">Importo (€)</label>
+              <input type="number" id="rec-exp-amount" step="0.01" min="0.01" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-category">Categoria</label>
+              <select id="rec-exp-category">
+                <option value="Casa">🏠 Casa</option>
+                <option value="Trasporti">🚗 Trasporti</option>
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Altro">✨ Altro</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-frequency">Frequenza</label>
+              <select id="rec-exp-frequency">
+                <option value="Mensile">Mensile</option>
+                <option value="Settimanale">Settimanale</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-day" id="rec-exp-day-label">Giorno del mese (1-31)</label>
+              <input type="number" id="rec-exp-day" min="1" max="31" value="1" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-outline-primary" id="btn-add-recurring-expense">+ Aggiungi Spesa Ricorrente</button>
+        </form>
+
+        <ul id="recurring-expenses-list" class="recurring-expenses-list"></ul>
+        <div id="recurring-expenses-empty" class="empty-state">
+          <p>Nessuna spesa ricorrente impostata. Aggiungi affitto, bollette o abbonamenti fissi qui sopra.</p>
         </div>
       </section>
     </main>
@@ -7327,6 +7859,58 @@ button {
     </div>
   </div>
 
+  <!-- Modale Sincronizzazione Cloud Firebase (Google Auth + Firestore) -->
+  <div id="cloud-sync-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cloud-sync-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="cloud-sync-title">☁️ Sincronizzazione Cloud (PC &amp; Telefonino)</h2>
+        <button type="button" id="cloud-sync-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+
+      <p class="section-hint" style="font-size: 0.9rem; line-height: 1.5;">
+        Accedi con lo stesso account <strong>Google</strong> su PC e smartphone per mantenere sincronizzati automaticamente lista della spesa, spese, storico, budget, ricorrenze, scadenze e note.
+      </p>
+
+      <div class="cloud-sync-status-card" id="cloud-sync-status-card">
+        <div class="cloud-sync-status-row">
+          <div>
+            <strong id="cloud-sync-account-title">Modalità solo locale</strong>
+            <p class="section-hint" id="cloud-sync-account-subtitle">I dati vengono salvati localmente nel browser (IndexedDB).</p>
+          </div>
+          <span class="cloud-sync-pill is-local" id="cloud-sync-state-badge">Solo Locale</span>
+        </div>
+        <div class="cloud-sync-meta" id="cloud-sync-last-sync">Nessuna sincronizzazione cloud attiva.</div>
+        <div class="cloud-sync-error-box" id="cloud-sync-error-box" style="display: none;"></div>
+      </div>
+
+      <div class="cloud-sync-actions-row">
+        <button type="button" id="btn-cloud-google-signin" class="btn-primary">
+          🔐 Accedi con Google per Sincronizzare
+        </button>
+        <button type="button" id="btn-cloud-sync-now" class="btn-outline-primary" style="display: none;">
+          🔄 Sincronizza ora
+        </button>
+        <button type="button" id="btn-cloud-signout" class="btn-outline" style="display: none;">
+          🚪 Disconnetti account
+        </button>
+      </div>
+
+      <div class="download-guide-box" style="margin-top: 12px;">
+        <strong>Cosa viene sincronizzato nel Cloud:</strong>
+        <ul>
+          <li>✅ Lista della spesa, spese correnti e storico completo</li>
+          <li>✅ Scadenze, promemoria, archivio, spese ricorrenti e preset rapidi</li>
+          <li>✅ Budget mensili, obiettivi di risparmio, tema e configurazione Indice</li>
+          <li>✅ Note testuali e checklist (eventuali audio, foto o disegni pesanti restano in locale sul dispositivo)</li>
+        </ul>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="cloud-sync-done-btn" class="btn-modal-cancel">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale Guida Troubleshooting Connessione, Cookie & Download -->
   <div id="troubleshooting-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="troubleshooting-title" style="display: none;">
     <div class="modal-box modal-box-wide">
@@ -7486,7 +8070,12 @@ button {
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script>(()=>{var ide=Object.create;var zT=Object.defineProperty;var ade=Object.getOwnPropertyDescriptor;var ode=Object.getOwnPropertyNames;var Ade=Object.getPrototypeOf,sde=Object.prototype.hasOwnProperty;var Rc=(e,t,r)=>()=>{if(r)throw r[0];try{return e&&(t=e(e=0)),t}catch(n){throw r=[n],n}};var _e=(e,t)=>()=>{try{return t||e((t={exports:{}}).exports,t),t.exports}catch(r){throw t=0,r}},KT=(e,t)=>{for(var r in t)zT(e,r,{get:t[r],enumerable:!0})},lde=(e,t,r,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of ode(t))!sde.call(e,i)&&i!==r&&zT(e,i,{get:()=>t[i],enumerable:!(n=ade(t,i))||n.enumerable});return e};var ke=(e,t,r)=>(r=e!=null?ide(Ade(e)):{},lde(t||!e||!e.__esModule?zT(r,"default",{value:e,enumerable:!0}):r,e));var Z6=_e(ar=>{"use strict";var GT=Symbol.for("react.transitional.element"),ude=Symbol.for("react.portal"),cde=Symbol.for("react.fragment"),fde=Symbol.for("react.strict_mode"),hde=Symbol.for("react.profiler"),dde=Symbol.for("react.consumer"),pde=Symbol.for("react.context"),gde=Symbol.for("react.forward_ref"),vde=Symbol.for("react.suspense"),mde=Symbol.for("react.memo"),z6=Symbol.for("react.lazy"),yde=Symbol.for("react.activity"),wde=Symbol.for("react.view_transition"),M6=Symbol.iterator;function bde(e){return e===null||typeof e!="object"?null:(e=M6&&e[M6]||e["@@iterator"],typeof e=="function"?e:null)}var K6={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},q6=Object.assign,V6={};function mv(e,t,r){this.props=e,this.context=t,this.refs=V6,this.updater=r||K6}mv.prototype.isReactComponent={};mv.prototype.setState=function(e,t){if(typeof e!="object"&&typeof e!="function"&&e!=null)throw Error("takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,e,t,"setState")};mv.prototype.forceUpdate=function(e){this.updater.enqueueForceUpdate(this,e,"forceUpdate")};function G6(){}G6.prototype=mv.prototype;function YT(e,t,r){this.props=e,this.context=t,this.refs=V6,this.updater=r||K6}var XT=YT.prototype=new G6;XT.constructor=YT;q6(XT,mv.prototype);XT.isPureReactComponent=!0;var k6=Array.isArray;function VT(){}var Un={H:null,A:null,T:null,S:null},Y6=Object.prototype.hasOwnProperty;function WT(e,t,r){var n=r.ref;return{$$typeof:GT,type:e,key:t,ref:n!==void 0?n:null,props:r}}function xde(e,t){return WT(e.type,t,e.props)}function ZT(e){return typeof e=="object"&&e!==null&&e.$$typeof===GT}function Bde(e){var t={"=":"=0",":":"=2"};return"$"+e.replace(/[=:]/g,function(r){return t[r]})}var H6=/\/+/g;function qT(e,t){return typeof e=="object"&&e!==null&&e.key!=null?Bde(""+e.key):t.toString(36)}function Cde(e){switch(e.status){case"fulfilled":return e.value;case"rejected":throw e.reason;default:switch(typeof e.status=="string"?e.then(VT,VT):(e.status="pending",e.then(function(t){e.status==="pending"&&(e.status="fulfilled",e.value=t)},function(t){e.status==="pending"&&(e.status="rejected",e.reason=t)})),e.status){case"fulfilled":return e.value;case"rejected":throw e.reason}}throw e}function vv(e,t,r,n,i){var a=typeof e;(a==="undefined"||a==="boolean")&&(e=null);var o=!1;if(e===null)o=!0;else switch(a){case"bigint":case"string":case"number":o=!0;break;case"object":switch(e.$$typeof){case GT:case ude:o=!0;break;case z6:return o=e._init,vv(o(e._payload),t,r,n,i)}}if(o)return i=i(e),o=n===""?"."+qT(e,0):n,k6(i)?(r="",o!=null&&(r=o.replace(H6,"$&/")+"/"),vv(i,t,r,"",function(l){return l})):i!=null&&(ZT(i)&&(i=xde(i,r+(i.key==null||e&&e.key===i.key?"":(""+i.key).replace(H6,"$&/")+"/")+o)),t.push(i)),1;o=0;var A=n===""?".":n+":";if(k6(e))for(var s=0;s<e.length;s++)n=e[s],a=A+qT(n,s),o+=vv(n,t,r,a,i);else if(s=bde(e),typeof s=="function")for(e=s.call(e),s=0;!(n=e.next()).done;)n=n.value,a=A+qT(n,s++),o+=vv(n,t,r,a,i);else if(a==="object"){if(typeof e.then=="function")return vv(Cde(e),t,r,n,i);throw t=String(e),Error("Objects are not valid as a React child (found: "+(t==="[object Object]"?"object with keys {"+Object.keys(e).join(", ")+"}":t)+"). If you meant to render a collection of children, use an array instead.")}return o}function Fx(e,t,r){if(e==null)return e;var n=[],i=0;return vv(e,n,"","",function(a){return t.call(r,a,i++)}),n}function Ede(e){if(e._status===-1){var t=e._result,r=t();r.then(function(n){(e._status===0||e._status===-1)&&(e._status=1,e._result=n,r.status===void 0&&(r.status="fulfilled",r.value=n))},function(n){(e._status===0||e._status===-1)&&(e._status=2,e._result=n,r.status===void 0&&(r.status="rejected",r.reason=n))}),e._status===-1&&(e._status=0,e._result=r)}if(e._status===1)return e._result.default;throw e._result}var j6=typeof reportError=="function"?reportError:function(e){if(typeof window=="object"&&typeof window.ErrorEvent=="function"){var t=new window.ErrorEvent("error",{bubbles:!0,cancelable:!0,message:typeof e=="object"&&e!==null&&typeof e.message=="string"?String(e.message):String(e),error:e});if(!window.dispatchEvent(t))return}else if(typeof process=="object"&&typeof process.emit=="function"){process.emit("uncaughtException",e);return}console.error(e)};function X6(e){var t=Un.T,r={};r.types=t!==null?t.types:null,Un.T=r;try{var n=e(),i=Un.S;i!==null&&i(r,n),typeof n=="object"&&n!==null&&typeof n.then=="function"&&n.then(VT,j6)}catch(a){j6(a)}finally{t!==null&&r.types!==null&&(t.types=r.types),Un.T=t}}function W6(e){var t=Un.T;if(t!==null){var r=t.types;r===null?t.types=[e]:r.indexOf(e)===-1&&r.push(e)}else X6(W6.bind(null,e))}var Sde={map:Fx,forEach:function(e,t,r){Fx(e,function(){t.apply(this,arguments)},r)},count:function(e){var t=0;return Fx(e,function(){t++}),t},toArray:function(e){return Fx(e,function(t){return t})||[]},only:function(e){if(!ZT(e))throw Error("React.Children.only expected to receive a single React element child.");return e}};ar.Activity=yde;ar.Children=Sde;ar.Component=mv;ar.Fragment=cde;ar.Profiler=hde;ar.PureComponent=YT;ar.StrictMode=fde;ar.Suspense=vde;ar.ViewTransition=wde;ar.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=Un;ar.__COMPILER_RUNTIME={__proto__:null,c:function(e){return Un.H.useMemoCache(e)}};ar.addTransitionType=W6;ar.cache=function(e){return function(){return e.apply(null,arguments)}};ar.cacheSignal=function(){return null};ar.cloneElement=function(e,t,r){if(e==null)throw Error("The argument must be a React element, but you passed "+e+".");var n=q6({},e.props),i=e.key;if(t!=null)for(a in t.key!==void 0&&(i=""+t.key),t)!Y6.call(t,a)||a==="key"||a==="__self"||a==="__source"||a==="ref"&&t.ref===void 0||(n[a]=t[a]);var a=arguments.length-2;if(a===1)n.children=r;else if(1<a){for(var o=Array(a),A=0;A<a;A++)o[A]=arguments[A+2];n.children=o}return WT(e.type,i,n)};ar.createContext=function(e){return e={$$typeof:pde,_currentValue:e,_currentValue2:e,_threadCount:0,Provider:null,Consumer:null},e.Provider=e,e.Consumer={$$typeof:dde,_context:e},e};ar.createElement=function(e,t,r){var n,i={},a=null;if(t!=null)for(n in t.key!==void 0&&(a=""+t.key),t)Y6.call(t,n)&&n!=="key"&&n!=="__self"&&n!=="__source"&&(i[n]=t[n]);var o=arguments.length-2;if(o===1)i.children=r;else if(1<o){for(var A=Array(o),s=0;s<o;s++)A[s]=arguments[s+2];i.children=A}if(e&&e.defaultProps)for(n in o=e.defaultProps,o)i[n]===void 0&&(i[n]=o[n]);return WT(e,a,i)};ar.createRef=function(){return{current:null}};ar.forwardRef=function(e){return{$$typeof:gde,render:e}};ar.isValidElement=ZT;ar.lazy=function(e){return{$$typeof:z6,_payload:{_status:-1,_result:e},_init:Ede}};ar.memo=function(e,t){return{$$typeof:mde,type:e,compare:t===void 0?null:t}};ar.startTransition=X6;ar.unstable_useCacheRefresh=function(){return Un.H.useCacheRefresh()};ar.use=function(e){return Un.H.use(e)};ar.useActionState=function(e,t,r){return Un.H.useActionState(e,t,r)};ar.useCallback=function(e,t){return Un.H.useCallback(e,t)};ar.useContext=function(e){return Un.H.useContext(e)};ar.useDebugValue=function(){};ar.useDeferredValue=function(e,t){return Un.H.useDeferredValue(e,t)};ar.useEffect=function(e,t){return Un.H.useEffect(e,t)};ar.useEffectEvent=function(e){return Un.H.useEffectEvent(e)};ar.useId=function(){return Un.H.useId()};ar.useImperativeHandle=function(e,t,r){return Un.H.useImperativeHandle(e,t,r)};ar.useInsertionEffect=function(e,t){return Un.H.useInsertionEffect(e,t)};ar.useLayoutEffect=function(e,t){return Un.H.useLayoutEffect(e,t)};ar.useMemo=function(e,t){return Un.H.useMemo(e,t)};ar.useOptimistic=function(e,t){return Un.H.useOptimistic(e,t)};ar.useReducer=function(e,t,r){return Un.H.useReducer(e,t,r)};ar.useRef=function(e){return Un.H.useRef(e)};ar.useState=function(e){return Un.H.useState(e)};ar.useSyncExternalStore=function(e,t,r){return Un.H.useSyncExternalStore(e,t,r)};ar.useTransition=function(){return Un.H.useTransition()};ar.version="19.3.1"});var Xe=_e((dKe,$6)=>{"use strict";$6.exports=Z6()});var s8=_e(ei=>{"use strict";function t3(e,t){var r=e.length;e.push(t);e:for(;0<r;){var n=r-1>>>1,i=e[n];if(0<Nx(i,t))e[n]=t,e[r]=i,r=n;else break e}}function Qu(e){return e.length===0?null:e[0]}function Dx(e){if(e.length===0)return null;var t=e[0],r=e.pop();if(r!==t){e[0]=r;e:for(var n=0,i=e.length,a=i>>>1;n<a;){var o=2*(n+1)-1,A=e[o],s=o+1,l=e[s];if(0>Nx(A,r))s<i&&0>Nx(l,A)?(e[n]=l,e[s]=r,n=s):(e[n]=A,e[o]=r,n=o);else if(s<i&&0>Nx(l,r))e[n]=l,e[s]=r,n=s;else break e}}return t}function Nx(e,t){var r=e.sortIndex-t.sortIndex;return r!==0?r:e.id-t.id}ei.unstable_now=void 0;typeof performance=="object"&&typeof performance.now=="function"?(J6=performance,ei.unstable_now=function(){return J6.now()}):($T=Date,e8=$T.now(),ei.unstable_now=function(){return $T.now()-e8});var J6,$T,e8,Pc=[],lh=[],_de=1,Gs=null,Oo=3,r3=!1,jy=!1,zy=!1,n3=!1,n8=typeof setTimeout=="function"?setTimeout:null,i8=typeof clearTimeout=="function"?clearTimeout:null,t8=typeof setImmediate<"u"?setImmediate:null;function Lx(e){for(var t=Qu(lh);t!==null;){if(t.callback===null)Dx(lh);else if(t.startTime<=e)Dx(lh),t.sortIndex=t.expirationTime,t3(Pc,t);else break;t=Qu(lh)}}function i3(e){if(zy=!1,Lx(e),!jy)if(Qu(Pc)!==null)jy=!0,wv||(wv=!0,yv());else{var t=Qu(lh);t!==null&&a3(i3,t.startTime-e)}}var wv=!1,Ky=-1,a8=5,o8=-1;function A8(){return n3?!0:!(ei.unstable_now()-o8<a8)}function JT(){if(n3=!1,wv){var e=ei.unstable_now();o8=e;var t=!0;try{e:{jy=!1,zy&&(zy=!1,i8(Ky),Ky=-1),r3=!0;var r=Oo;try{t:{for(Lx(e),Gs=Qu(Pc);Gs!==null&&!(Gs.expirationTime>e&&A8());){var n=Gs.callback;if(typeof n=="function"){Gs.callback=null,Oo=Gs.priorityLevel;var i=n(Gs.expirationTime<=e);if(e=ei.unstable_now(),typeof i=="function"){Gs.callback=i,Lx(e),t=!0;break t}Gs===Qu(Pc)&&Dx(Pc),Lx(e)}else Dx(Pc);Gs=Qu(Pc)}if(Gs!==null)t=!0;else{var a=Qu(lh);a!==null&&a3(i3,a.startTime-e),t=!1}}break e}finally{Gs=null,Oo=r,r3=!1}t=void 0}}finally{t?yv():wv=!1}}}var yv;typeof t8=="function"?yv=function(){t8(JT)}:typeof MessageChannel<"u"?(e3=new MessageChannel,r8=e3.port2,e3.port1.onmessage=JT,yv=function(){r8.postMessage(null)}):yv=function(){n8(JT,0)};var e3,r8;function a3(e,t){Ky=n8(function(){e(ei.unstable_now())},t)}ei.unstable_IdlePriority=5;ei.unstable_ImmediatePriority=1;ei.unstable_LowPriority=4;ei.unstable_NormalPriority=3;ei.unstable_Profiling=null;ei.unstable_UserBlockingPriority=2;ei.unstable_cancelCallback=function(e){e.callback=null};ei.unstable_forceFrameRate=function(e){0>e||125<e?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):a8=0<e?Math.floor(1e3/e):5};ei.unstable_getCurrentPriorityLevel=function(){return Oo};ei.unstable_next=function(e){switch(Oo){case 1:case 2:case 3:var t=3;break;default:t=Oo}var r=Oo;Oo=t;try{return e()}finally{Oo=r}};ei.unstable_requestPaint=function(){n3=!0};ei.unstable_runWithPriority=function(e,t){switch(e){case 1:case 2:case 3:case 4:case 5:break;default:e=3}var r=Oo;Oo=e;try{return t()}finally{Oo=r}};ei.unstable_scheduleCallback=function(e,t,r){var n=ei.unstable_now();switch(typeof r=="object"&&r!==null?(r=r.delay,r=typeof r=="number"&&0<r?n+r:n):r=n,e){case 1:var i=-1;break;case 2:i=250;break;case 5:i=1073741823;break;case 4:i=1e4;break;default:i=5e3}return i=r+i,e={id:_de++,callback:t,priorityLevel:e,startTime:r,expirationTime:i,sortIndex:-1},r>n?(e.sortIndex=r,t3(lh,e),Qu(Pc)===null&&e===Qu(lh)&&(zy?(i8(Ky),Ky=-1):zy=!0,a3(i3,r-n))):(e.sortIndex=i,t3(Pc,e),jy||r3||(jy=!0,wv||(wv=!0,yv()))),e};ei.unstable_shouldYield=A8;ei.unstable_wrapCallback=function(e){var t=Oo;return function(){var r=Oo;Oo=t;try{return e.apply(this,arguments)}finally{Oo=r}}}});var u8=_e((gKe,l8)=>{"use strict";l8.exports=s8()});var h8=_e(To=>{"use strict";var Ode=Xe();function f8(e){var t="https://react.dev/errors/"+e;if(1<arguments.length){t+="?args[]="+encodeURIComponent(arguments[1]);for(var r=2;r<arguments.length;r++)t+="&args[]="+encodeURIComponent(arguments[r])}return"Minified React error #"+e+"; visit "+t+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function uh(){}var iA={d:{f:uh,r:function(){throw Error(f8(522))},D:uh,C:uh,L:uh,m:uh,X:uh,S:uh,M:uh},p:0,findDOMNode:null},Tde=Symbol.for("react.portal"),Ide=Symbol.for("react.recoverable"),c8=Symbol.for("react.optimistic_key");function Ude(e,t,r){var n=3<arguments.length&&arguments[3]!==void 0?arguments[3]:null;return{$$typeof:Tde,key:n==null?null:n===c8?c8:""+n,children:e,containerInfo:t,implementation:r}}var qy=Ode.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;function Qx(e,t){if(e==="font")return"";if(typeof t=="string")return t==="use-credentials"?t:""}To.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=iA;To.browser=function(e){return{$$typeof:Ide,_reason:e}};To.createPortal=function(e,t){var r=2<arguments.length&&arguments[2]!==void 0?arguments[2]:null;if(!t||t.nodeType!==1&&t.nodeType!==9&&t.nodeType!==11)throw Error(f8(299));return Ude(e,t,null,r)};To.flushSync=function(e){var t=qy.T,r=iA.p;try{if(qy.T=null,iA.p=2,e)return e()}finally{qy.T=t,iA.p=r,iA.d.f()}};To.preconnect=function(e,t){typeof e=="string"&&(t?(t=t.crossOrigin,t=typeof t=="string"?t==="use-credentials"?t:"":void 0):t=null,iA.d.C(e,t))};To.prefetchDNS=function(e){typeof e=="string"&&iA.d.D(e)};To.preinit=function(e,t){if(typeof e=="string"&&t&&typeof t.as=="string"){var r=t.as,n=Qx(r,t.crossOrigin),i=typeof t.integrity=="string"?t.integrity:void 0,a=typeof t.fetchPriority=="string"?t.fetchPriority:void 0;r==="style"?iA.d.S(e,typeof t.precedence=="string"?t.precedence:void 0,{crossOrigin:n,integrity:i,fetchPriority:a}):r==="script"&&iA.d.X(e,{crossOrigin:n,integrity:i,fetchPriority:a,nonce:typeof t.nonce=="string"?t.nonce:void 0})}};To.preinitModule=function(e,t){if(typeof e=="string")if(typeof t=="object"&&t!==null){if(t.as==null||t.as==="script"){var r=Qx(t.as,t.crossOrigin);iA.d.M(e,{crossOrigin:r,integrity:typeof t.integrity=="string"?t.integrity:void 0,nonce:typeof t.nonce=="string"?t.nonce:void 0,fetchPriority:typeof t.fetchPriority=="string"?t.fetchPriority:void 0})}}else t==null&&iA.d.M(e)};To.preload=function(e,t){if(typeof e=="string"&&typeof t=="object"&&t!==null&&typeof t.as=="string"){var r=t.as,n=Qx(r,t.crossOrigin);iA.d.L(e,r,{crossOrigin:n,integrity:typeof t.integrity=="string"?t.integrity:void 0,nonce:typeof t.nonce=="string"?t.nonce:void 0,type:typeof t.type=="string"?t.type:void 0,fetchPriority:typeof t.fetchPriority=="string"?t.fetchPriority:void 0,referrerPolicy:typeof t.referrerPolicy=="string"?t.referrerPolicy:void 0,imageSrcSet:typeof t.imageSrcSet=="string"?t.imageSrcSet:void 0,imageSizes:typeof t.imageSizes=="string"?t.imageSizes:void 0,media:typeof t.media=="string"?t.media:void 0})}};To.preloadModule=function(e,t){if(typeof e=="string")if(t){var r=Qx(t.as,t.crossOrigin);iA.d.m(e,{as:typeof t.as=="string"&&t.as!=="script"?t.as:void 0,crossOrigin:r,integrity:typeof t.integrity=="string"?t.integrity:void 0,nonce:typeof t.nonce=="string"?t.nonce:void 0,fetchPriority:typeof t.fetchPriority=="string"?t.fetchPriority:void 0})}else iA.d.m(e)};To.requestFormReset=function(e){iA.d.r(e)};To.unstable_batchedUpdates=function(e,t){return e(t)};To.useFormState=function(e,t,r){return qy.H.useFormState(e,t,r)};To.useFormStatus=function(){return qy.H.useHostTransitionStatus()};To.version="19.3.1"});var Vy=_e((mKe,p8)=>{"use strict";function d8(){if(!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__>"u"||typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE!="function"))try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(d8)}catch(e){console.error(e)}}d8(),p8.exports=h8()});var tz=_e(v5=>{"use strict";var ca=u8(),eH=Xe(),Fde=Vy();function ze(e){var t="https://react.dev/errors/"+e;if(1<arguments.length){t+="?args[]="+encodeURIComponent(arguments[1]);for(var r=2;r<arguments.length;r++)t+="&args[]="+encodeURIComponent(arguments[r])}return"Minified React error #"+e+"; visit "+t+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function tH(e){return!(!e||e.nodeType!==1&&e.nodeType!==9&&e.nodeType!==11)}function N1(e){for(var t=e,r=t;r&&!r.alternate;)t=r,(t.flags&4098)!==0&&(e=t.return),r=t.return;for(;t.return;)t=t.return;return t.tag===3?e:null}function rH(e){if(e.tag===13){var t=e.memoizedState;if(t===null&&(e=e.alternate,e!==null&&(t=e.memoizedState)),t!==null)return t.dehydrated}return null}function nH(e){if(e.tag===31){var t=e.memoizedState;if(t===null&&(e=e.alternate,e!==null&&(t=e.memoizedState)),t!==null)return t.dehydrated}return null}function g8(e){if(N1(e)!==e)throw Error(ze(188))}function Nde(e){var t=e.alternate;if(!t){if(t=N1(e),t===null)throw Error(ze(188));return t!==e?null:e}for(var r=e,n=t;;){var i=r.return;if(i===null)break;var a=i.alternate;if(a===null){if(n=i.return,n!==null){r=n;continue}break}if(i.child===a.child){for(a=i.child;a;){if(a===r)return g8(i),e;if(a===n)return g8(i),t;a=a.sibling}throw Error(ze(188))}if(r.return!==n.return)r=i,n=a;else{for(var o=!1,A=i.child;A;){if(A===r){o=!0,r=i,n=a;break}if(A===n){o=!0,n=i,r=a;break}A=A.sibling}if(!o){for(A=a.child;A;){if(A===r){o=!0,r=a,n=i;break}if(A===n){o=!0,n=a,r=i;break}A=A.sibling}if(!o)throw Error(ze(189))}}if(r.alternate!==n)throw Error(ze(190))}if(r.tag!==3)throw Error(ze(188));return r.stateNode.current===r?e:t}function iH(e){var t=e.tag;if(t===5||t===26||t===27||t===6)return e;for(e=e.child;e!==null;){if(t=iH(e),t!==null)return t;e=e.sibling}return null}function PA(e,t,r,n,i,a){for(;e!==null;){if((e.tag===5||e.tag===27||e.tag===6)&&r(e,n,i,a)||(e.tag!==22||e.memoizedState===null)&&(t||e.tag!==5&&e.tag!==27)&&PA(e.child,t,r,n,i,a))return!0;e=e.sibling}return!1}function mp(e){for(e=e.return;e!==null;){if(e.tag===3||e.tag===5||e.tag===27)return e;e=e.return}return null}function v8(e){var t=!1;for(e=e.return;e!==null&&(e.tag===4&&(t=!0),!(e.tag===3||e.tag===5||e.tag===27));)e=e.return;return t}function aH(e){var t=[null,null],r=mp(e);return r===null||oH(t,e,r.child,{foundSelf:!1}),t}function oH(e,t,r,n){for(;r!==null;){if(r===t)n.foundSelf=!0;else if(r.tag===5||r.tag===27||r.tag===6){if(n.foundSelf)return e[1]=r,!0;e[0]=r}else if((r.tag!==22||r.memoizedState===null)&&oH(e,t,r.child,n))return!0;r=r.sibling}return!1}function ua(e){switch(e.tag){case 5:case 27:case 6:return e.stateNode;case 3:return e.stateNode.containerInfo;default:throw Error(ze(559))}}var _v=null,R3=null;function Lde(e,t,r){return e===r?!0:e===t?(_v=e,!0):!1}function Dde(e,t,r){return e===r?(R3=e,!1):e===t?(R3!==null&&(_v=e),!0):!1}function m8(e){if(e===null)return null;do e=e===null?null:e.return;while(e&&e.tag!==5&&e.tag!==27&&e.tag!==3);return e||null}function P3(e,t,r){for(var n=0,i=e;i;i=r(i))n++;i=0;for(var a=t;a;a=r(a))i++;for(;0<n-i;)e=r(e),n--;for(;0<i-n;)t=r(t),i--;for(;n--;){if(e===t||t!==null&&e===t.alternate)return e;e=r(e),t=r(t)}return null}var En=Object.assign,Qde=Symbol.for("react.element"),Rx=Symbol.for("react.transitional.element"),Jy=Symbol.for("react.portal"),Ov=Symbol.for("react.fragment"),AH=Symbol.for("react.strict_mode"),M3=Symbol.for("react.profiler"),sH=Symbol.for("react.consumer"),ju=Symbol.for("react.context"),YI=Symbol.for("react.forward_ref"),k3=Symbol.for("react.suspense"),H3=Symbol.for("react.suspense_list"),XI=Symbol.for("react.memo"),dh=Symbol.for("react.lazy"),j3=Symbol.for("react.activity"),Rde=Symbol.for("react.legacy_hidden"),Pde=Symbol.for("react.memo_cache_sentinel"),z3=Symbol.for("react.view_transition"),Mde=Symbol.for("react.recoverable"),y8=Symbol.iterator;function Gy(e){return e===null||typeof e!="object"?null:(e=y8&&e[y8]||e["@@iterator"],typeof e=="function"?e:null)}var kde=Symbol.for("react.client.reference");function K3(e){if(e==null)return null;if(typeof e=="function")return e.$$typeof===kde?null:e.displayName||e.name||null;if(typeof e=="string")return e;switch(e){case Ov:return"Fragment";case M3:return"Profiler";case AH:return"StrictMode";case k3:return"Suspense";case H3:return"SuspenseList";case j3:return"Activity";case z3:return"ViewTransition"}if(typeof e=="object")switch(e.$$typeof){case Jy:return"Portal";case ju:return e.displayName||"Context";case sH:return(e._context.displayName||"Context")+".Consumer";case YI:var t=e.render;return e=e.displayName,e||(e=t.displayName||t.name||"",e=e!==""?"ForwardRef("+e+")":"ForwardRef"),e;case XI:return t=e.displayName||null,t!==null?t:K3(e.type)||"Memo";case dh:t=e._payload,e=e._init;try{return K3(e(t))}catch{}}return null}var e1=Array.isArray,Wt=eH.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,Xr=Fde.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,ap={pending:!1,data:null,method:null,action:null},q3=[],Tv=-1;function Xu(e){return{current:e}}function Ja(e){0>Tv||(e.current=q3[Tv],q3[Tv]=null,Tv--)}function Ln(e,t){Tv++,q3[Tv]=e.current,e.current=t}var Vu=Xu(null),v1=Xu(null),Bh=Xu(null),BB=Xu(null);function CB(e,t){switch(Ln(Bh,t),Ln(v1,e),Ln(Vu,null),t.nodeType){case 9:case 11:e=(e=t.documentElement)&&(e=e.namespaceURI)?Nk(e):0;break;default:if(e=t.tagName,t=t.namespaceURI)t=Nk(t),e=Ij(t,e);else switch(e){case"svg":e=1;break;case"math":e=2;break;default:e=0}}Ja(Vu),Ln(Vu,e)}function Xv(){Ja(Vu),Ja(v1),Ja(Bh)}function V3(e){var t=e.memoizedState;t!==null&&(a0._currentValue=t.memoizedState,Ln(BB,e)),t=Vu.current;var r=Ij(t,e.type);t!==r&&(Ln(v1,e),Ln(Vu,r))}function EB(e){v1.current===e&&(Ja(Vu),Ja(v1)),BB.current===e&&(Ja(BB),a0._currentValue=ap)}var o3,w8;function fh(e){if(o3===void 0)try{throw Error()}catch(r){var t=r.stack.trim().match(/\n( *(at )?)/);o3=t&&t[1]||"",w8=-1<r.stack.indexOf(`
+  <script>
+(()=>{var O="GestoreSpeseDB";var l=null;function y(){return typeof indexedDB>"u"?Promise.reject(new Error("IndexedDB non supportato")):l||(l=new Promise((t,e)=>{try{let n=indexedDB.open(O,1);n.onupgradeneeded=a=>{let r=a.target.result;r.objectStoreNames.contains("kv")||r.createObjectStore("kv",{keyPath:"key"})},n.onsuccess=()=>t(n.result),n.onerror=()=>{l=null,e(n.error||new Error("Errore apertura IndexedDB"))}}catch(n){l=null,e(n)}}),l)}async function E(t){let e=await y();return new Promise((n,a)=>{let i=e.transaction("kv","readonly").objectStore("kv").get(String(t));i.onsuccess=()=>n(i.result?i.result.value:void 0),i.onerror=()=>a(i.error)})}async function K(t,e){let n=await y();return new Promise((a,r)=>{let s=n.transaction("kv","readwrite").objectStore("kv").put({key:String(t),value:e,updatedAt:Date.now()});s.onsuccess=()=>a(!0),s.onerror=()=>r(s.error)})}async function h(t){let e=await y();return new Promise((n,a)=>{let r=e.transaction("kv","readonly"),o=r.objectStore("kv"),i={},s=t.length;if(s===0){n(i);return}t.forEach(u=>{let d=o.get(String(u));d.onsuccess=()=>{d.result&&d.result.value!==void 0&&(i[u]=d.result.value),s-=1,s===0&&n(i)},d.onerror=()=>{s-=1,s===0&&n(i)}}),r.onerror=()=>a(r.error)})}async function A(t){let e=Object.keys(t||{});if(e.length===0)return!0;let n=await y();return new Promise((a,r)=>{let o=n.transaction("kv","readwrite"),i=o.objectStore("kv"),s=Date.now();e.forEach(u=>{i.put({key:String(u),value:t[u],updatedAt:s})}),o.oncomplete=()=>a(!0),o.onerror=()=>r(o.error)})}async function B(t){try{let e=await E("__migrated_from_ls_v1"),n=await h(t),a={};return t.forEach(r=>{if(n[r]===void 0)try{let o=localStorage.getItem(r);if(o!==null)try{a[r]=JSON.parse(o)}catch{a[r]=o}}catch{}}),(Object.keys(a).length>0||!e)&&(a.__migrated_from_ls_v1=!0,await A(a)),await h(t)}catch{return null}}var v={isAvailable(){return typeof indexedDB<"u"},get:E,set:K,getMany:h,setMany:A,migrateAndHydrate:B};typeof window<"u"&&(window.AppLocalDB=v);var p=["Alimentari","Trasporti","Svago","Casa","Altro"],T={Alimentari:0,Trasporti:0,Svago:0,Casa:0,Altro:0},I=[{id:9001,icon:"\u2615",label:"Caff\xE8",description:"Caff\xE8 al bar",store:"Bar",category:"Svago",amount:1.5},{id:9002,icon:"\u{1F950}",label:"Colazione",description:"Colazione",store:"Bar",category:"Alimentari",amount:3.5},{id:9003,icon:"\u26FD",label:"Carburante",description:"Rifornimento carburante",store:"Stazione di servizio",category:"Trasporti",amount:30},{id:9004,icon:"\u{1F6D2}",label:"Spesa veloce",description:"Spesa alimentare veloce",store:"Supermercato",category:"Alimentari",amount:25}];function N(t,e=180){let n=null;return function(...r){n&&clearTimeout(n),n=setTimeout(()=>{n=null,t.apply(this,r)},e)}}function M(t){let e={...T};return!t||typeof t!="object"||p.forEach(n=>{let a=Number(t[n]);e[n]=Number.isFinite(a)&&a>0?Math.round(a*100)/100:0}),e}function P(t,e){let n=M(t),a={};return p.forEach(r=>{a[r]=0}),(Array.isArray(e)?e:[]).forEach(r=>{let o=p.includes(r?.category)?r.category:"Altro";a[o]=Math.round((a[o]+Number(r?.amount||0))*100)/100}),p.map(r=>{let o=n[r]||0,i=a[r]||0,s=o>0?i/o:0,u=o>0?Math.min(100,Math.round(s*100)):0,d="unset";return o>0&&(s>=1?d="exceeded":s>=.8?d="warning":d="ok"),{category:r,budget:o,spent:i,remaining:o>0?Math.round((o-i)*100)/100:0,pct:u,rawPct:o>0?Math.round(s*100):0,status:d}})}function V(t){let e=new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())),n=e.getUTCDay()||7;e.setUTCDate(e.getUTCDate()+4-n);let a=new Date(Date.UTC(e.getUTCFullYear(),0,1)),r=Math.ceil(((e-a)/864e5+1)/7);return`${e.getUTCFullYear()}-W${String(r).padStart(2,"0")}`}function F(t,e=new Date){if(!Array.isArray(t)||t.length===0)return{updatedList:[],generatedExpenses:[]};let n=e.getFullYear(),a=e.getMonth()+1,r=e.getDate(),o=`${n}-${String(a).padStart(2,"0")}`,i=V(e),s=new Date(n,a,0).getDate(),u=e.toLocaleDateString("it-IT"),d=e.getTime(),b=[];return{updatedList:t.map((c,D)=>{if(!c||c.active===!1)return c;let g=Number(c.amount||0);if(!Number.isFinite(g)||g<=0)return c;let _=c.frequency==="Settimanale"?"Settimanale":"Mensile",w=!1,f="";if(_==="Mensile"){let S=Math.min(Math.max(1,parseInt(c.dayOfMonth,10)||1),s);f=o,w=r>=S&&c.lastAppliedKey!==f}else{let S=e.getDay()===0?7:e.getDay(),R=Math.min(7,Math.max(1,parseInt(c.dayOfMonth,10)||1));f=i,w=S>=R&&c.lastAppliedKey!==f}if(!w)return c;let C={id:d+D*17+Math.floor(Math.random()*15),description:`${String(c.description||"Spesa fissa").trim()} (Ricorrente)`,quantity:1,store:String(c.store||"").trim(),amount:Math.round(g*100)/100,category:p.includes(c.category)?c.category:"Casa",tags:["#ricorrente"],date:u,updatedAt:d};return b.push(C),{...c,lastAppliedKey:f,updatedAt:d}}),generatedExpenses:b}}var m=new Map;function x(t){if(!t||typeof document>"u")return Promise.reject(new Error("Ambiente DOM non disponibile"));if(m.has(t))return m.get(t);let e=new Promise((n,a)=>{let r=Array.from(document.querySelectorAll("script[src]")).find(i=>i.getAttribute("src")===t);if(r&&r.dataset.loaded==="true"){n(!0);return}let o=document.createElement("script");o.src=t,o.async=!0,o.onload=()=>{o.dataset.loaded="true",n(!0)},o.onerror=()=>{m.delete(t),a(new Error(`Impossibile caricare modulo: ${t}`))},document.body.appendChild(o)});return m.set(t,e),e}async function j(t="29.1"){return typeof window.renderReportsChart=="function"&&typeof window.generateMonthlyPdfReport=="function"?!0:typeof window<"u"&&window.location.protocol!=="http:"&&window.location.protocol!=="https:"?typeof window.renderReportsChart=="function":(await x(`reports-chart.bundle.js?v=${t}`),!0)}async function L(t="29.1"){return window.AppFirebaseSync?window.AppFirebaseSync:typeof window<"u"&&window.location.protocol!=="http:"&&window.location.protocol!=="https:"?null:(await x(`firebase-sync.bundle.js?v=${t}`),window.AppFirebaseSync||null)}var U={EXPENSE_CATEGORIES:p,DEFAULT_CATEGORY_BUDGETS:T,DEFAULT_QUICK_PRESETS:I,debounce:N,normalizeCategoryBudgets:M,computeCategoryBudgetStats:P,evaluateDueRecurringExpenses:F,ensureReportsBundleLoaded:j,ensureFirebaseSyncLoaded:L};typeof window<"u"&&(window.AppEnhancements=U);})();
+
+</script>
+  <script>
+(()=>{var ide=Object.create;var zT=Object.defineProperty;var ade=Object.getOwnPropertyDescriptor;var ode=Object.getOwnPropertyNames;var Ade=Object.getPrototypeOf,sde=Object.prototype.hasOwnProperty;var Rc=(e,t,r)=>()=>{if(r)throw r[0];try{return e&&(t=e(e=0)),t}catch(n){throw r=[n],n}};var _e=(e,t)=>()=>{try{return t||e((t={exports:{}}).exports,t),t.exports}catch(r){throw t=0,r}},KT=(e,t)=>{for(var r in t)zT(e,r,{get:t[r],enumerable:!0})},lde=(e,t,r,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of ode(t))!sde.call(e,i)&&i!==r&&zT(e,i,{get:()=>t[i],enumerable:!(n=ade(t,i))||n.enumerable});return e};var ke=(e,t,r)=>(r=e!=null?ide(Ade(e)):{},lde(t||!e||!e.__esModule?zT(r,"default",{value:e,enumerable:!0}):r,e));var Z6=_e(ar=>{"use strict";var GT=Symbol.for("react.transitional.element"),ude=Symbol.for("react.portal"),cde=Symbol.for("react.fragment"),fde=Symbol.for("react.strict_mode"),hde=Symbol.for("react.profiler"),dde=Symbol.for("react.consumer"),pde=Symbol.for("react.context"),gde=Symbol.for("react.forward_ref"),vde=Symbol.for("react.suspense"),mde=Symbol.for("react.memo"),z6=Symbol.for("react.lazy"),yde=Symbol.for("react.activity"),wde=Symbol.for("react.view_transition"),M6=Symbol.iterator;function bde(e){return e===null||typeof e!="object"?null:(e=M6&&e[M6]||e["@@iterator"],typeof e=="function"?e:null)}var K6={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},q6=Object.assign,V6={};function mv(e,t,r){this.props=e,this.context=t,this.refs=V6,this.updater=r||K6}mv.prototype.isReactComponent={};mv.prototype.setState=function(e,t){if(typeof e!="object"&&typeof e!="function"&&e!=null)throw Error("takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,e,t,"setState")};mv.prototype.forceUpdate=function(e){this.updater.enqueueForceUpdate(this,e,"forceUpdate")};function G6(){}G6.prototype=mv.prototype;function YT(e,t,r){this.props=e,this.context=t,this.refs=V6,this.updater=r||K6}var XT=YT.prototype=new G6;XT.constructor=YT;q6(XT,mv.prototype);XT.isPureReactComponent=!0;var k6=Array.isArray;function VT(){}var Un={H:null,A:null,T:null,S:null},Y6=Object.prototype.hasOwnProperty;function WT(e,t,r){var n=r.ref;return{$$typeof:GT,type:e,key:t,ref:n!==void 0?n:null,props:r}}function xde(e,t){return WT(e.type,t,e.props)}function ZT(e){return typeof e=="object"&&e!==null&&e.$$typeof===GT}function Bde(e){var t={"=":"=0",":":"=2"};return"$"+e.replace(/[=:]/g,function(r){return t[r]})}var H6=/\/+/g;function qT(e,t){return typeof e=="object"&&e!==null&&e.key!=null?Bde(""+e.key):t.toString(36)}function Cde(e){switch(e.status){case"fulfilled":return e.value;case"rejected":throw e.reason;default:switch(typeof e.status=="string"?e.then(VT,VT):(e.status="pending",e.then(function(t){e.status==="pending"&&(e.status="fulfilled",e.value=t)},function(t){e.status==="pending"&&(e.status="rejected",e.reason=t)})),e.status){case"fulfilled":return e.value;case"rejected":throw e.reason}}throw e}function vv(e,t,r,n,i){var a=typeof e;(a==="undefined"||a==="boolean")&&(e=null);var o=!1;if(e===null)o=!0;else switch(a){case"bigint":case"string":case"number":o=!0;break;case"object":switch(e.$$typeof){case GT:case ude:o=!0;break;case z6:return o=e._init,vv(o(e._payload),t,r,n,i)}}if(o)return i=i(e),o=n===""?"."+qT(e,0):n,k6(i)?(r="",o!=null&&(r=o.replace(H6,"$&/")+"/"),vv(i,t,r,"",function(l){return l})):i!=null&&(ZT(i)&&(i=xde(i,r+(i.key==null||e&&e.key===i.key?"":(""+i.key).replace(H6,"$&/")+"/")+o)),t.push(i)),1;o=0;var A=n===""?".":n+":";if(k6(e))for(var s=0;s<e.length;s++)n=e[s],a=A+qT(n,s),o+=vv(n,t,r,a,i);else if(s=bde(e),typeof s=="function")for(e=s.call(e),s=0;!(n=e.next()).done;)n=n.value,a=A+qT(n,s++),o+=vv(n,t,r,a,i);else if(a==="object"){if(typeof e.then=="function")return vv(Cde(e),t,r,n,i);throw t=String(e),Error("Objects are not valid as a React child (found: "+(t==="[object Object]"?"object with keys {"+Object.keys(e).join(", ")+"}":t)+"). If you meant to render a collection of children, use an array instead.")}return o}function Fx(e,t,r){if(e==null)return e;var n=[],i=0;return vv(e,n,"","",function(a){return t.call(r,a,i++)}),n}function Ede(e){if(e._status===-1){var t=e._result,r=t();r.then(function(n){(e._status===0||e._status===-1)&&(e._status=1,e._result=n,r.status===void 0&&(r.status="fulfilled",r.value=n))},function(n){(e._status===0||e._status===-1)&&(e._status=2,e._result=n,r.status===void 0&&(r.status="rejected",r.reason=n))}),e._status===-1&&(e._status=0,e._result=r)}if(e._status===1)return e._result.default;throw e._result}var j6=typeof reportError=="function"?reportError:function(e){if(typeof window=="object"&&typeof window.ErrorEvent=="function"){var t=new window.ErrorEvent("error",{bubbles:!0,cancelable:!0,message:typeof e=="object"&&e!==null&&typeof e.message=="string"?String(e.message):String(e),error:e});if(!window.dispatchEvent(t))return}else if(typeof process=="object"&&typeof process.emit=="function"){process.emit("uncaughtException",e);return}console.error(e)};function X6(e){var t=Un.T,r={};r.types=t!==null?t.types:null,Un.T=r;try{var n=e(),i=Un.S;i!==null&&i(r,n),typeof n=="object"&&n!==null&&typeof n.then=="function"&&n.then(VT,j6)}catch(a){j6(a)}finally{t!==null&&r.types!==null&&(t.types=r.types),Un.T=t}}function W6(e){var t=Un.T;if(t!==null){var r=t.types;r===null?t.types=[e]:r.indexOf(e)===-1&&r.push(e)}else X6(W6.bind(null,e))}var Sde={map:Fx,forEach:function(e,t,r){Fx(e,function(){t.apply(this,arguments)},r)},count:function(e){var t=0;return Fx(e,function(){t++}),t},toArray:function(e){return Fx(e,function(t){return t})||[]},only:function(e){if(!ZT(e))throw Error("React.Children.only expected to receive a single React element child.");return e}};ar.Activity=yde;ar.Children=Sde;ar.Component=mv;ar.Fragment=cde;ar.Profiler=hde;ar.PureComponent=YT;ar.StrictMode=fde;ar.Suspense=vde;ar.ViewTransition=wde;ar.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=Un;ar.__COMPILER_RUNTIME={__proto__:null,c:function(e){return Un.H.useMemoCache(e)}};ar.addTransitionType=W6;ar.cache=function(e){return function(){return e.apply(null,arguments)}};ar.cacheSignal=function(){return null};ar.cloneElement=function(e,t,r){if(e==null)throw Error("The argument must be a React element, but you passed "+e+".");var n=q6({},e.props),i=e.key;if(t!=null)for(a in t.key!==void 0&&(i=""+t.key),t)!Y6.call(t,a)||a==="key"||a==="__self"||a==="__source"||a==="ref"&&t.ref===void 0||(n[a]=t[a]);var a=arguments.length-2;if(a===1)n.children=r;else if(1<a){for(var o=Array(a),A=0;A<a;A++)o[A]=arguments[A+2];n.children=o}return WT(e.type,i,n)};ar.createContext=function(e){return e={$$typeof:pde,_currentValue:e,_currentValue2:e,_threadCount:0,Provider:null,Consumer:null},e.Provider=e,e.Consumer={$$typeof:dde,_context:e},e};ar.createElement=function(e,t,r){var n,i={},a=null;if(t!=null)for(n in t.key!==void 0&&(a=""+t.key),t)Y6.call(t,n)&&n!=="key"&&n!=="__self"&&n!=="__source"&&(i[n]=t[n]);var o=arguments.length-2;if(o===1)i.children=r;else if(1<o){for(var A=Array(o),s=0;s<o;s++)A[s]=arguments[s+2];i.children=A}if(e&&e.defaultProps)for(n in o=e.defaultProps,o)i[n]===void 0&&(i[n]=o[n]);return WT(e,a,i)};ar.createRef=function(){return{current:null}};ar.forwardRef=function(e){return{$$typeof:gde,render:e}};ar.isValidElement=ZT;ar.lazy=function(e){return{$$typeof:z6,_payload:{_status:-1,_result:e},_init:Ede}};ar.memo=function(e,t){return{$$typeof:mde,type:e,compare:t===void 0?null:t}};ar.startTransition=X6;ar.unstable_useCacheRefresh=function(){return Un.H.useCacheRefresh()};ar.use=function(e){return Un.H.use(e)};ar.useActionState=function(e,t,r){return Un.H.useActionState(e,t,r)};ar.useCallback=function(e,t){return Un.H.useCallback(e,t)};ar.useContext=function(e){return Un.H.useContext(e)};ar.useDebugValue=function(){};ar.useDeferredValue=function(e,t){return Un.H.useDeferredValue(e,t)};ar.useEffect=function(e,t){return Un.H.useEffect(e,t)};ar.useEffectEvent=function(e){return Un.H.useEffectEvent(e)};ar.useId=function(){return Un.H.useId()};ar.useImperativeHandle=function(e,t,r){return Un.H.useImperativeHandle(e,t,r)};ar.useInsertionEffect=function(e,t){return Un.H.useInsertionEffect(e,t)};ar.useLayoutEffect=function(e,t){return Un.H.useLayoutEffect(e,t)};ar.useMemo=function(e,t){return Un.H.useMemo(e,t)};ar.useOptimistic=function(e,t){return Un.H.useOptimistic(e,t)};ar.useReducer=function(e,t,r){return Un.H.useReducer(e,t,r)};ar.useRef=function(e){return Un.H.useRef(e)};ar.useState=function(e){return Un.H.useState(e)};ar.useSyncExternalStore=function(e,t,r){return Un.H.useSyncExternalStore(e,t,r)};ar.useTransition=function(){return Un.H.useTransition()};ar.version="19.3.1"});var Xe=_e((dKe,$6)=>{"use strict";$6.exports=Z6()});var s8=_e(ei=>{"use strict";function t3(e,t){var r=e.length;e.push(t);e:for(;0<r;){var n=r-1>>>1,i=e[n];if(0<Nx(i,t))e[n]=t,e[r]=i,r=n;else break e}}function Qu(e){return e.length===0?null:e[0]}function Dx(e){if(e.length===0)return null;var t=e[0],r=e.pop();if(r!==t){e[0]=r;e:for(var n=0,i=e.length,a=i>>>1;n<a;){var o=2*(n+1)-1,A=e[o],s=o+1,l=e[s];if(0>Nx(A,r))s<i&&0>Nx(l,A)?(e[n]=l,e[s]=r,n=s):(e[n]=A,e[o]=r,n=o);else if(s<i&&0>Nx(l,r))e[n]=l,e[s]=r,n=s;else break e}}return t}function Nx(e,t){var r=e.sortIndex-t.sortIndex;return r!==0?r:e.id-t.id}ei.unstable_now=void 0;typeof performance=="object"&&typeof performance.now=="function"?(J6=performance,ei.unstable_now=function(){return J6.now()}):($T=Date,e8=$T.now(),ei.unstable_now=function(){return $T.now()-e8});var J6,$T,e8,Pc=[],lh=[],_de=1,Gs=null,Oo=3,r3=!1,jy=!1,zy=!1,n3=!1,n8=typeof setTimeout=="function"?setTimeout:null,i8=typeof clearTimeout=="function"?clearTimeout:null,t8=typeof setImmediate<"u"?setImmediate:null;function Lx(e){for(var t=Qu(lh);t!==null;){if(t.callback===null)Dx(lh);else if(t.startTime<=e)Dx(lh),t.sortIndex=t.expirationTime,t3(Pc,t);else break;t=Qu(lh)}}function i3(e){if(zy=!1,Lx(e),!jy)if(Qu(Pc)!==null)jy=!0,wv||(wv=!0,yv());else{var t=Qu(lh);t!==null&&a3(i3,t.startTime-e)}}var wv=!1,Ky=-1,a8=5,o8=-1;function A8(){return n3?!0:!(ei.unstable_now()-o8<a8)}function JT(){if(n3=!1,wv){var e=ei.unstable_now();o8=e;var t=!0;try{e:{jy=!1,zy&&(zy=!1,i8(Ky),Ky=-1),r3=!0;var r=Oo;try{t:{for(Lx(e),Gs=Qu(Pc);Gs!==null&&!(Gs.expirationTime>e&&A8());){var n=Gs.callback;if(typeof n=="function"){Gs.callback=null,Oo=Gs.priorityLevel;var i=n(Gs.expirationTime<=e);if(e=ei.unstable_now(),typeof i=="function"){Gs.callback=i,Lx(e),t=!0;break t}Gs===Qu(Pc)&&Dx(Pc),Lx(e)}else Dx(Pc);Gs=Qu(Pc)}if(Gs!==null)t=!0;else{var a=Qu(lh);a!==null&&a3(i3,a.startTime-e),t=!1}}break e}finally{Gs=null,Oo=r,r3=!1}t=void 0}}finally{t?yv():wv=!1}}}var yv;typeof t8=="function"?yv=function(){t8(JT)}:typeof MessageChannel<"u"?(e3=new MessageChannel,r8=e3.port2,e3.port1.onmessage=JT,yv=function(){r8.postMessage(null)}):yv=function(){n8(JT,0)};var e3,r8;function a3(e,t){Ky=n8(function(){e(ei.unstable_now())},t)}ei.unstable_IdlePriority=5;ei.unstable_ImmediatePriority=1;ei.unstable_LowPriority=4;ei.unstable_NormalPriority=3;ei.unstable_Profiling=null;ei.unstable_UserBlockingPriority=2;ei.unstable_cancelCallback=function(e){e.callback=null};ei.unstable_forceFrameRate=function(e){0>e||125<e?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):a8=0<e?Math.floor(1e3/e):5};ei.unstable_getCurrentPriorityLevel=function(){return Oo};ei.unstable_next=function(e){switch(Oo){case 1:case 2:case 3:var t=3;break;default:t=Oo}var r=Oo;Oo=t;try{return e()}finally{Oo=r}};ei.unstable_requestPaint=function(){n3=!0};ei.unstable_runWithPriority=function(e,t){switch(e){case 1:case 2:case 3:case 4:case 5:break;default:e=3}var r=Oo;Oo=e;try{return t()}finally{Oo=r}};ei.unstable_scheduleCallback=function(e,t,r){var n=ei.unstable_now();switch(typeof r=="object"&&r!==null?(r=r.delay,r=typeof r=="number"&&0<r?n+r:n):r=n,e){case 1:var i=-1;break;case 2:i=250;break;case 5:i=1073741823;break;case 4:i=1e4;break;default:i=5e3}return i=r+i,e={id:_de++,callback:t,priorityLevel:e,startTime:r,expirationTime:i,sortIndex:-1},r>n?(e.sortIndex=r,t3(lh,e),Qu(Pc)===null&&e===Qu(lh)&&(zy?(i8(Ky),Ky=-1):zy=!0,a3(i3,r-n))):(e.sortIndex=i,t3(Pc,e),jy||r3||(jy=!0,wv||(wv=!0,yv()))),e};ei.unstable_shouldYield=A8;ei.unstable_wrapCallback=function(e){var t=Oo;return function(){var r=Oo;Oo=t;try{return e.apply(this,arguments)}finally{Oo=r}}}});var u8=_e((gKe,l8)=>{"use strict";l8.exports=s8()});var h8=_e(To=>{"use strict";var Ode=Xe();function f8(e){var t="https://react.dev/errors/"+e;if(1<arguments.length){t+="?args[]="+encodeURIComponent(arguments[1]);for(var r=2;r<arguments.length;r++)t+="&args[]="+encodeURIComponent(arguments[r])}return"Minified React error #"+e+"; visit "+t+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function uh(){}var iA={d:{f:uh,r:function(){throw Error(f8(522))},D:uh,C:uh,L:uh,m:uh,X:uh,S:uh,M:uh},p:0,findDOMNode:null},Tde=Symbol.for("react.portal"),Ide=Symbol.for("react.recoverable"),c8=Symbol.for("react.optimistic_key");function Ude(e,t,r){var n=3<arguments.length&&arguments[3]!==void 0?arguments[3]:null;return{$$typeof:Tde,key:n==null?null:n===c8?c8:""+n,children:e,containerInfo:t,implementation:r}}var qy=Ode.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;function Qx(e,t){if(e==="font")return"";if(typeof t=="string")return t==="use-credentials"?t:""}To.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=iA;To.browser=function(e){return{$$typeof:Ide,_reason:e}};To.createPortal=function(e,t){var r=2<arguments.length&&arguments[2]!==void 0?arguments[2]:null;if(!t||t.nodeType!==1&&t.nodeType!==9&&t.nodeType!==11)throw Error(f8(299));return Ude(e,t,null,r)};To.flushSync=function(e){var t=qy.T,r=iA.p;try{if(qy.T=null,iA.p=2,e)return e()}finally{qy.T=t,iA.p=r,iA.d.f()}};To.preconnect=function(e,t){typeof e=="string"&&(t?(t=t.crossOrigin,t=typeof t=="string"?t==="use-credentials"?t:"":void 0):t=null,iA.d.C(e,t))};To.prefetchDNS=function(e){typeof e=="string"&&iA.d.D(e)};To.preinit=function(e,t){if(typeof e=="string"&&t&&typeof t.as=="string"){var r=t.as,n=Qx(r,t.crossOrigin),i=typeof t.integrity=="string"?t.integrity:void 0,a=typeof t.fetchPriority=="string"?t.fetchPriority:void 0;r==="style"?iA.d.S(e,typeof t.precedence=="string"?t.precedence:void 0,{crossOrigin:n,integrity:i,fetchPriority:a}):r==="script"&&iA.d.X(e,{crossOrigin:n,integrity:i,fetchPriority:a,nonce:typeof t.nonce=="string"?t.nonce:void 0})}};To.preinitModule=function(e,t){if(typeof e=="string")if(typeof t=="object"&&t!==null){if(t.as==null||t.as==="script"){var r=Qx(t.as,t.crossOrigin);iA.d.M(e,{crossOrigin:r,integrity:typeof t.integrity=="string"?t.integrity:void 0,nonce:typeof t.nonce=="string"?t.nonce:void 0,fetchPriority:typeof t.fetchPriority=="string"?t.fetchPriority:void 0})}}else t==null&&iA.d.M(e)};To.preload=function(e,t){if(typeof e=="string"&&typeof t=="object"&&t!==null&&typeof t.as=="string"){var r=t.as,n=Qx(r,t.crossOrigin);iA.d.L(e,r,{crossOrigin:n,integrity:typeof t.integrity=="string"?t.integrity:void 0,nonce:typeof t.nonce=="string"?t.nonce:void 0,type:typeof t.type=="string"?t.type:void 0,fetchPriority:typeof t.fetchPriority=="string"?t.fetchPriority:void 0,referrerPolicy:typeof t.referrerPolicy=="string"?t.referrerPolicy:void 0,imageSrcSet:typeof t.imageSrcSet=="string"?t.imageSrcSet:void 0,imageSizes:typeof t.imageSizes=="string"?t.imageSizes:void 0,media:typeof t.media=="string"?t.media:void 0})}};To.preloadModule=function(e,t){if(typeof e=="string")if(t){var r=Qx(t.as,t.crossOrigin);iA.d.m(e,{as:typeof t.as=="string"&&t.as!=="script"?t.as:void 0,crossOrigin:r,integrity:typeof t.integrity=="string"?t.integrity:void 0,nonce:typeof t.nonce=="string"?t.nonce:void 0,fetchPriority:typeof t.fetchPriority=="string"?t.fetchPriority:void 0})}else iA.d.m(e)};To.requestFormReset=function(e){iA.d.r(e)};To.unstable_batchedUpdates=function(e,t){return e(t)};To.useFormState=function(e,t,r){return qy.H.useFormState(e,t,r)};To.useFormStatus=function(){return qy.H.useHostTransitionStatus()};To.version="19.3.1"});var Vy=_e((mKe,p8)=>{"use strict";function d8(){if(!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__>"u"||typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE!="function"))try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(d8)}catch(e){console.error(e)}}d8(),p8.exports=h8()});var tz=_e(v5=>{"use strict";var ca=u8(),eH=Xe(),Fde=Vy();function ze(e){var t="https://react.dev/errors/"+e;if(1<arguments.length){t+="?args[]="+encodeURIComponent(arguments[1]);for(var r=2;r<arguments.length;r++)t+="&args[]="+encodeURIComponent(arguments[r])}return"Minified React error #"+e+"; visit "+t+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function tH(e){return!(!e||e.nodeType!==1&&e.nodeType!==9&&e.nodeType!==11)}function N1(e){for(var t=e,r=t;r&&!r.alternate;)t=r,(t.flags&4098)!==0&&(e=t.return),r=t.return;for(;t.return;)t=t.return;return t.tag===3?e:null}function rH(e){if(e.tag===13){var t=e.memoizedState;if(t===null&&(e=e.alternate,e!==null&&(t=e.memoizedState)),t!==null)return t.dehydrated}return null}function nH(e){if(e.tag===31){var t=e.memoizedState;if(t===null&&(e=e.alternate,e!==null&&(t=e.memoizedState)),t!==null)return t.dehydrated}return null}function g8(e){if(N1(e)!==e)throw Error(ze(188))}function Nde(e){var t=e.alternate;if(!t){if(t=N1(e),t===null)throw Error(ze(188));return t!==e?null:e}for(var r=e,n=t;;){var i=r.return;if(i===null)break;var a=i.alternate;if(a===null){if(n=i.return,n!==null){r=n;continue}break}if(i.child===a.child){for(a=i.child;a;){if(a===r)return g8(i),e;if(a===n)return g8(i),t;a=a.sibling}throw Error(ze(188))}if(r.return!==n.return)r=i,n=a;else{for(var o=!1,A=i.child;A;){if(A===r){o=!0,r=i,n=a;break}if(A===n){o=!0,n=i,r=a;break}A=A.sibling}if(!o){for(A=a.child;A;){if(A===r){o=!0,r=a,n=i;break}if(A===n){o=!0,n=a,r=i;break}A=A.sibling}if(!o)throw Error(ze(189))}}if(r.alternate!==n)throw Error(ze(190))}if(r.tag!==3)throw Error(ze(188));return r.stateNode.current===r?e:t}function iH(e){var t=e.tag;if(t===5||t===26||t===27||t===6)return e;for(e=e.child;e!==null;){if(t=iH(e),t!==null)return t;e=e.sibling}return null}function PA(e,t,r,n,i,a){for(;e!==null;){if((e.tag===5||e.tag===27||e.tag===6)&&r(e,n,i,a)||(e.tag!==22||e.memoizedState===null)&&(t||e.tag!==5&&e.tag!==27)&&PA(e.child,t,r,n,i,a))return!0;e=e.sibling}return!1}function mp(e){for(e=e.return;e!==null;){if(e.tag===3||e.tag===5||e.tag===27)return e;e=e.return}return null}function v8(e){var t=!1;for(e=e.return;e!==null&&(e.tag===4&&(t=!0),!(e.tag===3||e.tag===5||e.tag===27));)e=e.return;return t}function aH(e){var t=[null,null],r=mp(e);return r===null||oH(t,e,r.child,{foundSelf:!1}),t}function oH(e,t,r,n){for(;r!==null;){if(r===t)n.foundSelf=!0;else if(r.tag===5||r.tag===27||r.tag===6){if(n.foundSelf)return e[1]=r,!0;e[0]=r}else if((r.tag!==22||r.memoizedState===null)&&oH(e,t,r.child,n))return!0;r=r.sibling}return!1}function ua(e){switch(e.tag){case 5:case 27:case 6:return e.stateNode;case 3:return e.stateNode.containerInfo;default:throw Error(ze(559))}}var _v=null,R3=null;function Lde(e,t,r){return e===r?!0:e===t?(_v=e,!0):!1}function Dde(e,t,r){return e===r?(R3=e,!1):e===t?(R3!==null&&(_v=e),!0):!1}function m8(e){if(e===null)return null;do e=e===null?null:e.return;while(e&&e.tag!==5&&e.tag!==27&&e.tag!==3);return e||null}function P3(e,t,r){for(var n=0,i=e;i;i=r(i))n++;i=0;for(var a=t;a;a=r(a))i++;for(;0<n-i;)e=r(e),n--;for(;0<i-n;)t=r(t),i--;for(;n--;){if(e===t||t!==null&&e===t.alternate)return e;e=r(e),t=r(t)}return null}var En=Object.assign,Qde=Symbol.for("react.element"),Rx=Symbol.for("react.transitional.element"),Jy=Symbol.for("react.portal"),Ov=Symbol.for("react.fragment"),AH=Symbol.for("react.strict_mode"),M3=Symbol.for("react.profiler"),sH=Symbol.for("react.consumer"),ju=Symbol.for("react.context"),YI=Symbol.for("react.forward_ref"),k3=Symbol.for("react.suspense"),H3=Symbol.for("react.suspense_list"),XI=Symbol.for("react.memo"),dh=Symbol.for("react.lazy"),j3=Symbol.for("react.activity"),Rde=Symbol.for("react.legacy_hidden"),Pde=Symbol.for("react.memo_cache_sentinel"),z3=Symbol.for("react.view_transition"),Mde=Symbol.for("react.recoverable"),y8=Symbol.iterator;function Gy(e){return e===null||typeof e!="object"?null:(e=y8&&e[y8]||e["@@iterator"],typeof e=="function"?e:null)}var kde=Symbol.for("react.client.reference");function K3(e){if(e==null)return null;if(typeof e=="function")return e.$$typeof===kde?null:e.displayName||e.name||null;if(typeof e=="string")return e;switch(e){case Ov:return"Fragment";case M3:return"Profiler";case AH:return"StrictMode";case k3:return"Suspense";case H3:return"SuspenseList";case j3:return"Activity";case z3:return"ViewTransition"}if(typeof e=="object")switch(e.$$typeof){case Jy:return"Portal";case ju:return e.displayName||"Context";case sH:return(e._context.displayName||"Context")+".Consumer";case YI:var t=e.render;return e=e.displayName,e||(e=t.displayName||t.name||"",e=e!==""?"ForwardRef("+e+")":"ForwardRef"),e;case XI:return t=e.displayName||null,t!==null?t:K3(e.type)||"Memo";case dh:t=e._payload,e=e._init;try{return K3(e(t))}catch{}}return null}var e1=Array.isArray,Wt=eH.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,Xr=Fde.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,ap={pending:!1,data:null,method:null,action:null},q3=[],Tv=-1;function Xu(e){return{current:e}}function Ja(e){0>Tv||(e.current=q3[Tv],q3[Tv]=null,Tv--)}function Ln(e,t){Tv++,q3[Tv]=e.current,e.current=t}var Vu=Xu(null),v1=Xu(null),Bh=Xu(null),BB=Xu(null);function CB(e,t){switch(Ln(Bh,t),Ln(v1,e),Ln(Vu,null),t.nodeType){case 9:case 11:e=(e=t.documentElement)&&(e=e.namespaceURI)?Nk(e):0;break;default:if(e=t.tagName,t=t.namespaceURI)t=Nk(t),e=Ij(t,e);else switch(e){case"svg":e=1;break;case"math":e=2;break;default:e=0}}Ja(Vu),Ln(Vu,e)}function Xv(){Ja(Vu),Ja(v1),Ja(Bh)}function V3(e){var t=e.memoizedState;t!==null&&(a0._currentValue=t.memoizedState,Ln(BB,e)),t=Vu.current;var r=Ij(t,e.type);t!==r&&(Ln(v1,e),Ln(Vu,r))}function EB(e){v1.current===e&&(Ja(Vu),Ja(v1)),BB.current===e&&(Ja(BB),a0._currentValue=ap)}var o3,w8;function fh(e){if(o3===void 0)try{throw Error()}catch(r){var t=r.stack.trim().match(/\n( *(at )?)/);o3=t&&t[1]||"",w8=-1<r.stack.indexOf(`
     at`)?" (<anonymous>)":-1<r.stack.indexOf("@")?"@unknown:0:0":""}return`
 `+o3+e+w8}var A3=!1;function s3(e,t){if(!e||A3)return"";A3=!0;var r=Error.prepareStackTrace;Error.prepareStackTrace=void 0;try{var n={DetermineComponentFrameRoot:function(){try{if(t){var h=function(){throw Error()};if(Object.defineProperty(h.prototype,"props",{set:function(){throw Error()}}),typeof Reflect=="object"&&Reflect.construct){try{Reflect.construct(h,[])}catch(w){var c=w}Reflect.construct(e,[],h)}else{try{h.call()}catch(w){c=w}h=!1;try{var f=Object.getOwnPropertyDescriptor(e.prototype,"props");Object.defineProperty(e.prototype,"props",{configurable:!0,set:function(){throw Error()}}),h=!0,new e}finally{h&&(f!==void 0?Object.defineProperty(e.prototype,"props",f):delete e.prototype.props)}}}else{try{throw Error()}catch(w){c=w}(h=e())&&typeof h.catch=="function"&&h.catch(function(){})}}catch(w){if(w&&c&&typeof w.stack=="string")return[w.stack,c.stack]}return[null,null]}};n.DetermineComponentFrameRoot.displayName="DetermineComponentFrameRoot";var i=Object.getOwnPropertyDescriptor(n.DetermineComponentFrameRoot,"name");i&&i.configurable&&Object.defineProperty(n.DetermineComponentFrameRoot,"name",{value:"DetermineComponentFrameRoot"});var a=n.DetermineComponentFrameRoot(),o=a[0],A=a[1];if(o&&A){var s=o.split(`
 `),l=A.split(`
@@ -7930,8 +8519,10 @@ jspdf/dist/jspdf.es.min.js:
    * ====================================================================
    *)
 */
+
 </script>
-  <script>// ==============================================================================
+  <script>
+// ==============================================================================
 // 0. UTILITÀ SICUREZZA, MODALE CONFERMA E TOAST
 // ==============================================================================
 function escapeHtml(str) {
@@ -7945,9 +8536,86 @@ function escapeHtml(str) {
 }
 
 // ==============================================================================
-// 0B. TEMA CHIARO / SCURO (DARK MODE CON VARIABILI CSS + LOCALSTORAGE)
+// 0B. VERSIONE ASSET, PERSISTENZA INDEXEDDB, SYNC CLOUD & DARK MODE
 // ==============================================================================
+const APP_ASSET_VERSION = "29.1";
 const THEME_STORAGE_KEY = "app_theme_preference";
+const PREFS_UPDATED_AT_KEY = "app_preferences_updated_at";
+const CATEGORY_BUDGETS_KEY = "category_budgets";
+const CATEGORY_BUDGETS_UPDATED_AT_KEY = "category_budgets_updated_at";
+const RECURRING_EXPENSES_KEY = "recurring_expenses";
+const QUICK_PRESETS_KEY = "quick_presets";
+
+const ALL_IDB_SYNC_KEYS = [
+  "current_expenses",
+  "expenses",
+  "expense_history",
+  "shopping_list",
+  "reminders_list",
+  "reminders_archive",
+  "notes_list",
+  "savings_plan",
+  "index_layout_config",
+  "app_theme_preference",
+  PREFS_UPDATED_AT_KEY,
+  CATEGORY_BUDGETS_KEY,
+  CATEGORY_BUDGETS_UPDATED_AT_KEY,
+  RECURRING_EXPENSES_KEY,
+  QUICK_PRESETS_KEY,
+  "expense_tags",
+  "frequent_items",
+  "frequent_stores",
+  "weather_widget_settings",
+  "weather_widget_location",
+];
+
+let preferencesUpdatedAt = Number(localStorage.getItem(PREFS_UPDATED_AT_KEY) || 0) || 0;
+let categoryBudgetsUpdatedAt = Number(localStorage.getItem(CATEGORY_BUDGETS_UPDATED_AT_KEY) || 0) || 0;
+let suppressCloudSyncPush = false;
+
+function uiDebounce(fn, delayMs = 180) {
+  if (typeof window !== "undefined" && window.AppEnhancements?.debounce) {
+    return window.AppEnhancements.debounce(fn, delayMs);
+  }
+  let t = null;
+  return function (...args) {
+    if (t) clearTimeout(t);
+    t = setTimeout(() => {
+      t = null;
+      fn.apply(this, args);
+    }, delayMs);
+  };
+}
+
+function scheduleCloudSyncPush() {
+  if (suppressCloudSyncPush) return;
+  if (typeof window !== "undefined" && window.AppFirebaseSync?.schedulePushSync) {
+    window.AppFirebaseSync.schedulePushSync();
+  }
+}
+
+function notifyCloudDelete(subcollectionName, itemId) {
+  if (suppressCloudSyncPush || !itemId) return;
+  if (typeof window !== "undefined" && window.AppFirebaseSync?.deleteRemoteItem) {
+    window.AppFirebaseSync.deleteRemoteItem(subcollectionName, itemId).catch(() => {});
+  }
+}
+
+function persistAppKey(key, value, options = {}) {
+  const { syncCloud = true, localStorageValue = undefined } = options;
+  if (typeof window !== "undefined" && window.AppLocalDB?.set) {
+    window.AppLocalDB.set(key, value).catch(() => {});
+  }
+  try {
+    const lsVal = localStorageValue !== undefined ? localStorageValue : value;
+    const serialized = typeof lsVal === "string" ? lsVal : JSON.stringify(lsVal);
+    localStorage.setItem(key, serialized);
+  } catch {}
+  if (syncCloud) {
+    scheduleCloudSyncPush();
+  }
+}
+
 const btnThemeToggle = document.getElementById("btn-theme-toggle");
 
 function getInitialThemePreference() {
@@ -7989,9 +8657,9 @@ function applyThemePreference(theme, persist = false) {
   }
 
   if (persist) {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, normalized);
-    } catch {}
+    preferencesUpdatedAt = Date.now();
+    persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+    persistAppKey(THEME_STORAGE_KEY, normalized, { syncCloud: true });
   }
 
   if (typeof window !== "undefined") {
@@ -8553,11 +9221,9 @@ let savingsPlan = (() => {
 })();
 
 function saveSavingsPlan() {
-  try {
-    localStorage.setItem("savings_plan", JSON.stringify(savingsPlan));
-  } catch {
-    // ignore storage errors
-  }
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey("savings_plan", savingsPlan, { syncCloud: true });
 }
 
 // ==============================================================================
@@ -8860,6 +9526,18 @@ function switchTab(target) {
     tabReportsBtn.classList.add("active");
     tabReportsView.classList.add("active");
     renderReports();
+    if (
+      typeof window.renderReportsChart !== "function" &&
+      window.AppEnhancements?.ensureReportsBundleLoaded
+    ) {
+      window.AppEnhancements.ensureReportsBundleLoaded(APP_ASSET_VERSION)
+        .then(() => {
+          if (tabReportsView.classList.contains("active")) {
+            renderReportsData();
+          }
+        })
+        .catch(() => {});
+    }
   } else if (target === "savings" && tabSavingsBtn && tabSavingsView) {
     tabSavingsBtn.classList.add("active");
     tabSavingsView.classList.add("active");
@@ -9014,7 +9692,7 @@ function addRecurrenceToDate(dateStr, recurrence) {
 // 5. GESTIONE DELLA LISTA DELLA SPESA (SCHEDA 1)
 // ==============================================================================
 function saveShoppingList() {
-  localStorage.setItem("shopping_list", JSON.stringify(shoppingList));
+  persistAppKey("shopping_list", shoppingList, { syncCloud: true });
 }
 
 function updateShoppingBadge() {
@@ -9101,9 +9779,10 @@ shoppingForm.addEventListener("submit", function (e) {
 });
 
 window.toggleShoppingItem = function (id) {
+  const now = Date.now();
   shoppingList = shoppingList.map((item) => {
     if (item.id === id) {
-      return { ...item, checked: !item.checked };
+      return { ...item, checked: !item.checked, updatedAt: now };
     }
     return item;
   });
@@ -9114,12 +9793,15 @@ window.toggleShoppingItem = function (id) {
 window.deleteShoppingItem = function (id) {
   shoppingList = shoppingList.filter((item) => item.id !== id);
   saveShoppingList();
+  notifyCloudDelete("shopping", id);
   renderShoppingList();
 };
 
 clearCheckedShoppingBtn.addEventListener("click", function () {
+  const removedIds = shoppingList.filter((item) => item.checked).map((item) => item.id);
   shoppingList = shoppingList.filter((item) => !item.checked);
   saveShoppingList();
+  removedIds.forEach((id) => notifyCloudDelete("shopping", id));
   renderShoppingList();
   showToast("Articoli spuntati rimossi.");
 });
@@ -9428,12 +10110,12 @@ if (deleteStoreBtn && storeSelect) {
 // 7. GESTIONE REGISTRO SPESE (SCHEDA 2)
 // ==============================================================================
 function saveExpenses() {
-  localStorage.setItem("current_expenses", JSON.stringify(expenses));
-  localStorage.setItem("expenses", JSON.stringify(expenses));
+  persistAppKey("current_expenses", expenses, { syncCloud: false });
+  persistAppKey("expenses", expenses, { syncCloud: true });
 }
 
 function saveExpenseHistory() {
-  localStorage.setItem("expense_history", JSON.stringify(expenseHistory));
+  persistAppKey("expense_history", expenseHistory, { syncCloud: true });
 }
 
 function createExpenseTagPicker({ selectedEl, inputEl, addBtnEl, suggestionsEl }) {
@@ -9623,6 +10305,9 @@ function renderExpenses() {
   });
 
   renderIndexOverview();
+  if (typeof renderCategoryBudgets === "function") {
+    renderCategoryBudgets();
+  }
   if (typeof renderSavingsCalculator === "function") {
     renderSavingsCalculator();
   }
@@ -9715,10 +10400,15 @@ expenseForm.addEventListener("submit", function (event) {
   const scanStatusBoxEl = document.getElementById("scan-result-status");
   if (scanStatusBoxEl) scanStatusBoxEl.style.display = "none";
   descriptionInput.focus();
+  const budgetWarningMsg =
+    typeof getCategoryBudgetAlertMessage === "function"
+      ? getCategoryBudgetAlertMessage(category)
+      : "";
   showToast(
-    fxPayload && fxPayload.originalCurrency !== "EUR"
-      ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
-      : "Spesa salvata nel registro."
+    budgetWarningMsg ||
+      (fxPayload && fxPayload.originalCurrency !== "EUR"
+        ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
+        : "Spesa salvata nel registro.")
   );
 });
 
@@ -9730,6 +10420,7 @@ window.deleteExpense = function (id) {
       expenseHistory = expenseHistory.filter((expense) => expense.id !== id);
       saveExpenses();
       saveExpenseHistory();
+      notifyCloudDelete("expenses", id);
       renderExpenses();
       if (tabReportsView.classList.contains("active")) {
         renderReports();
@@ -9761,6 +10452,7 @@ window.deleteHistoryExpense = function (id) {
       expenses = expenses.filter((e) => e.id !== id);
       saveExpenseHistory();
       saveExpenses();
+      notifyCloudDelete("expenses", id);
       renderReports();
       renderExpenses();
       showToast("Spesa eliminata dallo storico.");
@@ -9772,11 +10464,11 @@ window.deleteHistoryExpense = function (id) {
 // 8. GESTIONE PROMEMORIA, SCADENZE & ARCHIVIO (SCHEDA 3)
 // ==============================================================================
 function saveReminders() {
-  localStorage.setItem("reminders_list", JSON.stringify(remindersList));
+  persistAppKey("reminders_list", remindersList, { syncCloud: true });
 }
 
 function saveRemindersArchive() {
-  localStorage.setItem("reminders_archive", JSON.stringify(remindersArchive));
+  persistAppKey("reminders_archive", remindersArchive, { syncCloud: true });
 }
 
 function switchRemindersViewMode(mode) {
@@ -10642,8 +11334,9 @@ reminderForm.addEventListener("submit", function (e) {
   };
 
   if (editId) {
+    const now = Date.now();
     remindersList = remindersList.map((r) =>
-      r.id === editId ? { ...r, ...payload } : r
+      r.id === editId ? { ...r, ...payload, updatedAt: now } : r
     );
     showToast("Promemoria aggiornato.");
   } else {
@@ -10652,6 +11345,7 @@ reminderForm.addEventListener("submit", function (e) {
       ...payload,
       completed: false,
       createdAt: Date.now(),
+      updatedAt: Date.now(),
     };
     remindersList.unshift(newReminder);
     showToast(`${payload.type} salvata.`);
@@ -10719,6 +11413,7 @@ window.restoreArchivedReminder = function (id) {
     ...item,
     completed: false,
     nextSpawned: false,
+    updatedAt: Date.now(),
   };
   delete restored.archivedAt;
   delete restored.completedAt;
@@ -10735,6 +11430,7 @@ window.deleteArchivedReminder = function (id) {
   showConfirm("Vuoi eliminare definitivamente questa scadenza dall'archivio?", () => {
     remindersArchive = remindersArchive.filter((a) => a.id !== id);
     saveRemindersArchive();
+    notifyCloudDelete("reminders", id);
     renderReminders();
     showToast("Voce rimossa dall'archivio.");
   });
@@ -10787,6 +11483,7 @@ window.deleteReminder = function (id) {
       resetReminderFormMode();
     }
     saveReminders();
+    notifyCloudDelete("reminders", id);
     renderReminders();
     showToast("Elemento eliminato.");
   });
@@ -10823,10 +11520,13 @@ reminderFilterTypeSelect.addEventListener("change", (e) => {
 });
 
 if (archiveSearchInput) {
-  archiveSearchInput.addEventListener("input", (e) => {
-    archiveSearchQuery = e.target.value;
-    renderRemindersArchive();
-  });
+  archiveSearchInput.addEventListener(
+    "input",
+    uiDebounce((e) => {
+      archiveSearchQuery = e.target.value;
+      renderRemindersArchive();
+    }, 180)
+  );
 }
 
 if (archiveFilterCategorySelect) {
@@ -10847,8 +11547,10 @@ if (clearArchiveRemindersBtn) {
   clearArchiveRemindersBtn.addEventListener("click", () => {
     if (remindersArchive.length === 0) return;
     showConfirm("Vuoi svuotare definitivamente tutto l'archivio scadenze?", () => {
+      const removedIds = remindersArchive.map((a) => a.id);
       remindersArchive = [];
       saveRemindersArchive();
+      removedIds.forEach((id) => notifyCloudDelete("reminders", id));
       renderReminders();
       showToast("Archivio scadenze svuotato.");
     });
@@ -11105,14 +11807,19 @@ async function hydrateNotesFromServiceWorkerCache() {
 
 function saveNotes(syncMode = "sync", targetPayload = null) {
   syncNotesWithServiceWorker(syncMode, targetPayload);
+  if (typeof window !== "undefined" && window.AppLocalDB?.set) {
+    window.AppLocalDB.set("notes_list", notesList).catch(() => {});
+  }
   try {
     localStorage.setItem("notes_list", JSON.stringify(notesList));
+    scheduleCloudSyncPush();
     return true;
   } catch (err) {
-    if (isHttpProtocol() && ("serviceWorker" in navigator || "caches" in window)) {
+    if (isHttpProtocol() && ("serviceWorker" in navigator || "caches" in window || window.AppLocalDB)) {
       try {
         const compacted = compactNotesForLocalStorage(notesList);
         localStorage.setItem("notes_list", JSON.stringify(compacted));
+        scheduleCloudSyncPush();
         return true;
       } catch {}
     }
@@ -12149,15 +12856,19 @@ window.deleteNote = function (id) {
       resetNoteFormMode();
     }
     saveNotes("delete", id);
+    notifyCloudDelete("notes", id);
     renderNotes();
     showToast("Nota eliminata.");
   });
 };
 
-noteSearchInput.addEventListener("input", (e) => {
-  noteSearchQuery = e.target.value;
-  renderNotes();
-});
+noteSearchInput.addEventListener(
+  "input",
+  uiDebounce((e) => {
+    noteSearchQuery = e.target.value;
+    renderNotes();
+  }, 180)
+);
 
 noteFilterCategorySelect.addEventListener("change", (e) => {
   noteCategoryFilter = e.target.value;
@@ -12397,119 +13108,123 @@ function renderIndexOverview() {
   }
 }
 
-// Ricerca globale nell'Indice Generale
-indexGlobalSearch.addEventListener("input", function () {
-  const query = this.value.trim().toLowerCase();
-  if (!query) {
-    indexSearchResults.style.display = "none";
-    indexSearchResults.innerHTML = "";
-    return;
-  }
-
-  const results = [];
-
-  shoppingList.forEach((item) => {
-    if (item.name.toLowerCase().includes(query) || (item.category || "").toLowerCase().includes(query)) {
-      results.push({
-        title: item.name,
-        meta: `${item.category}${item.quantity ? ` · ${item.quantity}` : ""}${item.checked ? " · Spuntato" : ""}`,
-        section: "🛒 Lista",
-        target: "shopping",
-      });
+// Ricerca globale nell'Indice Generale (con debounce mobile)
+indexGlobalSearch.addEventListener(
+  "input",
+  uiDebounce(function () {
+    const rawVal = indexGlobalSearch.value;
+    const query = rawVal.trim().toLowerCase();
+    if (!query) {
+      indexSearchResults.style.display = "none";
+      indexSearchResults.innerHTML = "";
+      return;
     }
-  });
 
-  remindersList.forEach((rem) => {
-    if (
-      rem.title.toLowerCase().includes(query) ||
-      (rem.note || "").toLowerCase().includes(query) ||
-      (rem.category || "").toLowerCase().includes(query)
-    ) {
-      const st = getReminderDueStatus(rem);
-      results.push({
-        title: rem.title,
-        meta: `${rem.type} · ${st.label}`,
-        section: "⏰ Scadenze",
-        target: "reminders",
-      });
-    }
-  });
+    const results = [];
 
-  remindersArchive.forEach((arch) => {
-    if (
-      (arch.title || "").toLowerCase().includes(query) ||
-      (arch.note || "").toLowerCase().includes(query) ||
-      (arch.category || "").toLowerCase().includes(query)
-    ) {
-      results.push({
-        title: arch.title,
-        meta: `${arch.archiveStatus || "Archiviata"} · ${arch.dueDate ? formatItalianDate(arch.dueDate) : "Senza data"}`,
-        section: "🗄️ Archivio",
-        target: "reminders-archive",
-      });
-    }
-  });
-
-  notesList.forEach((note) => {
-    if (getNoteSearchableText(note).includes(query)) {
-      results.push({
-        title: note.title,
-        meta: `${note.category} · ${getNoteSummarySnippet(note)}`,
-        section: "📝 Note",
-        target: "notes",
-      });
-    }
-  });
-
-  expenseHistory.forEach((exp) => {
-    const expTags = normalizeExpenseTagsArray(exp.tags);
-    const tagsMatch = expTags.some((t) => t.toLowerCase().includes(query));
-    if (
-      exp.description.toLowerCase().includes(query) ||
-      (exp.store || "").toLowerCase().includes(query) ||
-      (exp.category || "").toLowerCase().includes(query) ||
-      tagsMatch
-    ) {
-      results.push({
-        title: `${exp.description} (€ ${Number(exp.amount).toFixed(2)})`,
-        meta: `${exp.category}${exp.store ? ` · ${exp.store}` : ""}${expTags.length ? ` · ${expTags.join(" ")}` : ""} · ${exp.date}`,
-        section: "📊 Storico",
-        target: "reports",
-      });
-    }
-  });
-
-  indexSearchResults.style.display = "flex";
-  indexSearchResults.innerHTML = "";
-
-  if (results.length === 0) {
-    indexSearchResults.innerHTML = `<div class="section-hint">Nessun risultato trovato per "${escapeHtml(this.value.trim())}".</div>`;
-    return;
-  }
-
-  results.slice(0, 14).forEach((res) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "search-result-item";
-    btn.innerHTML = `
-      <div>
-        <div class="search-result-title">${escapeHtml(res.title)}</div>
-        <div class="search-result-meta">${escapeHtml(res.meta)}</div>
-      </div>
-      <span class="search-result-section">${escapeHtml(res.section)} →</span>
-    `;
-    btn.addEventListener("click", () => {
-      if (res.target === "reminders-archive") {
-        switchTab("reminders");
-        switchRemindersViewMode("archive");
-      } else {
-        if (res.target === "reminders") switchRemindersViewMode("active");
-        switchTab(res.target);
+    shoppingList.forEach((item) => {
+      if (item.name.toLowerCase().includes(query) || (item.category || "").toLowerCase().includes(query)) {
+        results.push({
+          title: item.name,
+          meta: `${item.category}${item.quantity ? ` · ${item.quantity}` : ""}${item.checked ? " · Spuntato" : ""}`,
+          section: "🛒 Lista",
+          target: "shopping",
+        });
       }
     });
-    indexSearchResults.appendChild(btn);
-  });
-});
+
+    remindersList.forEach((rem) => {
+      if (
+        rem.title.toLowerCase().includes(query) ||
+        (rem.note || "").toLowerCase().includes(query) ||
+        (rem.category || "").toLowerCase().includes(query)
+      ) {
+        const st = getReminderDueStatus(rem);
+        results.push({
+          title: rem.title,
+          meta: `${rem.type} · ${st.label}`,
+          section: "⏰ Scadenze",
+          target: "reminders",
+        });
+      }
+    });
+
+    remindersArchive.forEach((arch) => {
+      if (
+        (arch.title || "").toLowerCase().includes(query) ||
+        (arch.note || "").toLowerCase().includes(query) ||
+        (arch.category || "").toLowerCase().includes(query)
+      ) {
+        results.push({
+          title: arch.title,
+          meta: `${arch.archiveStatus || "Archiviata"} · ${arch.dueDate ? formatItalianDate(arch.dueDate) : "Senza data"}`,
+          section: "🗄️ Archivio",
+          target: "reminders-archive",
+        });
+      }
+    });
+
+    notesList.forEach((note) => {
+      if (getNoteSearchableText(note).includes(query)) {
+        results.push({
+          title: note.title,
+          meta: `${note.category} · ${getNoteSummarySnippet(note)}`,
+          section: "📝 Note",
+          target: "notes",
+        });
+      }
+    });
+
+    expenseHistory.forEach((exp) => {
+      const expTags = normalizeExpenseTagsArray(exp.tags);
+      const tagsMatch = expTags.some((t) => t.toLowerCase().includes(query));
+      if (
+        exp.description.toLowerCase().includes(query) ||
+        (exp.store || "").toLowerCase().includes(query) ||
+        (exp.category || "").toLowerCase().includes(query) ||
+        tagsMatch
+      ) {
+        results.push({
+          title: `${exp.description} (€ ${Number(exp.amount).toFixed(2)})`,
+          meta: `${exp.category}${exp.store ? ` · ${exp.store}` : ""}${expTags.length ? ` · ${expTags.join(" ")}` : ""} · ${exp.date}`,
+          section: "📊 Storico",
+          target: "reports",
+        });
+      }
+    });
+
+    indexSearchResults.style.display = "flex";
+    indexSearchResults.innerHTML = "";
+
+    if (results.length === 0) {
+      indexSearchResults.innerHTML = `<div class="section-hint">Nessun risultato trovato per "${escapeHtml(rawVal.trim())}".</div>`;
+      return;
+    }
+
+    results.slice(0, 14).forEach((res) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "search-result-item";
+      btn.innerHTML = `
+        <div>
+          <div class="search-result-title">${escapeHtml(res.title)}</div>
+          <div class="search-result-meta">${escapeHtml(res.meta)}</div>
+        </div>
+        <span class="search-result-section">${escapeHtml(res.section)} →</span>
+      `;
+      btn.addEventListener("click", () => {
+        if (res.target === "reminders-archive") {
+          switchTab("reminders");
+          switchRemindersViewMode("archive");
+        } else {
+          if (res.target === "reminders") switchRemindersViewMode("active");
+          switchTab(res.target);
+        }
+      });
+      indexSearchResults.appendChild(btn);
+    });
+  }, 180)
+);
 
 // Helper Widget Note Rapide nell'Indice Generale
 const expandedIndexNoteIds = new Set();
@@ -12734,9 +13449,9 @@ let indexLayoutConfig = (() => {
 let draggedIndexBlockId = null;
 
 function saveIndexLayoutConfig() {
-  try {
-    localStorage.setItem(INDEX_LAYOUT_STORAGE_KEY, JSON.stringify(indexLayoutConfig));
-  } catch {}
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey(INDEX_LAYOUT_STORAGE_KEY, indexLayoutConfig, { syncCloud: true });
 }
 
 function applyIndexLayoutConfig() {
@@ -14578,7 +15293,16 @@ function formatMonthKeyLabel(monthKey) {
   return `${monthName} ${yr}`;
 }
 
-function exportMonthlyPdfReport(targetMonthKey) {
+async function exportMonthlyPdfReport(targetMonthKey) {
+  if (
+    typeof window.generateMonthlyPdfReport !== "function" &&
+    window.AppEnhancements?.ensureReportsBundleLoaded
+  ) {
+    try {
+      showToast("Caricamento generatore PDF...");
+      await window.AppEnhancements.ensureReportsBundleLoaded(APP_ASSET_VERSION);
+    } catch {}
+  }
   if (typeof window.generateMonthlyPdfReport !== "function") {
     showToast("Generatore PDF non disponibile. Ricarica la pagina.");
     return;
@@ -14727,7 +15451,7 @@ if (btnExportBackup) {
     );
 
     const backup = {
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       current_expenses: expenses,
       expense_history: expenseHistory,
@@ -14739,6 +15463,9 @@ if (btnExportBackup) {
       notes_list: portableNotes,
       savings_plan: savingsPlan,
       expense_tags: savedExpenseTags,
+      category_budgets: categoryBudgets,
+      recurring_expenses: recurringExpenses,
+      quick_presets: quickPresets,
     };
 
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -14818,6 +15545,19 @@ if (btnImportBackup && importBackupInput) {
               populateSavingsFormFromState();
             }
 
+            if (parsed.category_budgets && typeof parsed.category_budgets === "object") {
+              categoryBudgets = normalizeCategoryBudgetsLocal(parsed.category_budgets);
+              saveCategoryBudgets();
+            }
+            if (Array.isArray(parsed.recurring_expenses)) {
+              recurringExpenses = parsed.recurring_expenses;
+              saveRecurringExpenses();
+            }
+            if (Array.isArray(parsed.quick_presets)) {
+              quickPresets = parsed.quick_presets;
+              saveQuickPresets();
+            }
+
             if (Array.isArray(parsed.expense_tags)) {
               registerExpenseTags(parsed.expense_tags);
             }
@@ -14835,6 +15575,9 @@ if (btnImportBackup && importBackupInput) {
             renderReminders();
             renderNotes();
             renderReports();
+            renderCategoryBudgets();
+            renderRecurringExpenses();
+            renderQuickPresets();
             renderSavingsCalculator();
             renderIndexOverview();
             showToast("Backup ripristinato con successo!");
@@ -15127,10 +15870,15 @@ if (quickExpenseForm) {
     }
 
     closeQuickEntryOverlay();
+    const budgetWarningMsg =
+      typeof getCategoryBudgetAlertMessage === "function"
+        ? getCategoryBudgetAlertMessage(category)
+        : "";
     showToast(
-      fxPayload && fxPayload.originalCurrency !== "EUR"
-        ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
-        : "Spesa salvata nel registro."
+      budgetWarningMsg ||
+        (fxPayload && fxPayload.originalCurrency !== "EUR"
+          ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
+          : "Spesa salvata nel registro.")
     );
   });
 }
@@ -15943,11 +16691,12 @@ async function buildSingleFileHtmlFromPage() {
     return "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
   }
 
-  const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
+  const [htmlTextRaw, cssText, modulesBundleText, reportsBundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=28.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=28.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=28.0", false),
+    fetchLocalAssetTextWithCacheFallback(`style.css?v=${APP_ASSET_VERSION}`, false),
+    fetchLocalAssetTextWithCacheFallback(`app-modules.bundle.js?v=${APP_ASSET_VERSION}`, false),
+    fetchLocalAssetTextWithCacheFallback(`reports-chart.bundle.js?v=${APP_ASSET_VERSION}`, false),
+    fetchLocalAssetTextWithCacheFallback(`app.js?v=${APP_ASSET_VERSION}`, false),
   ]);
 
   let htmlText = htmlTextRaw;
@@ -15955,15 +16704,15 @@ async function buildSingleFileHtmlFromPage() {
 
   htmlText = htmlText.replace(
     /<link rel="stylesheet" href="style\.css[^"]*">/,
-    () => `<style>\n${cssText}\n</style>`
+    () => `<style>\n${cssText}\n<\/style>`
   );
   htmlText = htmlText.replace(
-    new RegExp(`<script src="reports-chart\\.bundle\\.js[^"]*">${closeScriptTag}`),
-    () => `<script>${bundleText}${closeScriptTag}`
+    new RegExp(`<script src="app-modules\\.bundle\\.js[^"]*">${closeScriptTag}`),
+    () => `<script>${modulesBundleText}${closeScriptTag}`
   );
   htmlText = htmlText.replace(
     new RegExp(`<script src="app\\.js[^"]*">${closeScriptTag}`),
-    () => `<script>\n${jsText}\n${closeScriptTag}`
+    () => `<script>${reportsBundleText}${closeScriptTag}\n  <script>\n${jsText}\n${closeScriptTag}`
   );
   return htmlText;
 }
@@ -16123,12 +16872,6 @@ if (btnModalCopySingleFile) {
       btnModalCopySingleFile.textContent = originalText;
     }
   });
-}
-
-if (typeof window !== "undefined") {
-  setTimeout(() => {
-    prepareSingleFileOfflinePayload().catch(() => {});
-  }, 1500);
 }
 
 if (btnTriggerPwaInstall) {
@@ -17600,14 +18343,6 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           }
         } catch {}
       }
-      if (!hasLocalOfflinePackage) {
-        try {
-          const built = await prepareSingleFileOfflinePayload();
-          if (built && built.blobUrl) {
-            hasLocalOfflinePackage = true;
-          }
-        } catch {}
-      }
 
       if (hasLocalOfflinePackage) {
         checks.push({
@@ -17615,7 +18350,7 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           label: "Pacchetto offline (spese.html)",
           detail: speseRes.authBlocked
             ? "Pronto localmente nel browser (il proxy blocca il percorso diretto, ma puoi scaricarlo dai pulsanti dell'app)."
-            : "Pacchetto offline assemblato e pronto localmente nel browser.",
+            : "Pacchetto offline pronto localmente nel browser.",
         });
       } else if (speseRes.authBlocked) {
         checks.push({
@@ -17628,13 +18363,11 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           "Il download diretto di spese.html è limitato dai cookie/proxy su questo browser: usa 'Copia file HTML' o apri in una nuova scheda."
         );
       } else {
-        hasCriticalFailure = true;
         checks.push({
-          level: "fail",
+          level: "ok",
           label: "Pacchetto offline (spese.html)",
-          detail: "File non raggiungibile dal server e non ancora in cache locale.",
+          detail: "Verrà assemblato su richiesta al clic su Scarica App.",
         });
-        warnings.push("Il file spese.html non risulta raggiungibile dal server locale.");
       }
     }
   }
@@ -17806,6 +18539,9 @@ function initConnectionMonitor() {
 
   window.addEventListener("online", () => {
     runConnectionDiagnostics(false).catch(() => {});
+    if (isHttpProtocol() && !firebaseSyncWired) {
+      ensureCloudSyncReady().catch(() => {});
+    }
   });
   window.addEventListener("offline", () => {
     connectionWarningDismissed = false;
@@ -18660,9 +19396,9 @@ function readWeatherSettings() {
 }
 
 function saveWeatherSettings(settings) {
-  try {
-    localStorage.setItem(WEATHER_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  } catch {}
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey(WEATHER_SETTINGS_STORAGE_KEY, settings, { syncCloud: true });
 }
 
 function formatWeatherTemp(tempC, settings, includeUnit = true) {
@@ -18726,9 +19462,9 @@ function readSavedWeatherLocation() {
 }
 
 function saveWeatherLocation(loc) {
-  try {
-    localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(loc));
-  } catch {}
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey(WEATHER_STORAGE_KEY, loc, { syncCloud: true });
 }
 
 function getWeatherFallbackEmoji(conditionType, isDaytime) {
@@ -19673,6 +20409,951 @@ function initIndexWeatherWidget() {
 }
 
 // ==============================================================================
+// 13F. BUDGET CATEGORIA, SPESE RICORRENTI, SPESE RAPIDE 1-TAP, INDEXEDDB & SYNC
+// ==============================================================================
+const categoryBudgetsBarsEl = document.getElementById("category-budgets-bars");
+const categoryBudgetsFormEl = document.getElementById("category-budgets-form");
+const btnToggleBudgetEditor = document.getElementById("btn-toggle-budget-editor");
+const categoryBudgetsSubtitleEl = document.getElementById("category-budgets-subtitle");
+
+const recurringExpenseFormEl = document.getElementById("recurring-expense-form");
+const recExpDescInput = document.getElementById("rec-exp-desc");
+const recExpStoreInput = document.getElementById("rec-exp-store");
+const recExpAmountInput = document.getElementById("rec-exp-amount");
+const recExpCategorySelect = document.getElementById("rec-exp-category");
+const recExpFrequencySelect = document.getElementById("rec-exp-frequency");
+const recExpDayInput = document.getElementById("rec-exp-day");
+const recExpDayLabel = document.getElementById("rec-exp-day-label");
+const recurringExpensesListEl = document.getElementById("recurring-expenses-list");
+const recurringExpensesEmptyEl = document.getElementById("recurring-expenses-empty");
+const btnRunRecurringNow = document.getElementById("btn-run-recurring-now");
+
+const indexQuickPresetsBarEl = document.getElementById("index-quick-presets-bar");
+const btnToggleQuickPresetsEditor = document.getElementById("btn-toggle-quick-presets-editor");
+const quickPresetsEditorEl = document.getElementById("quick-presets-editor");
+const quickPresetsManageListEl = document.getElementById("quick-presets-manage-list");
+const btnResetQuickPresets = document.getElementById("btn-reset-quick-presets");
+const qpIconInput = document.getElementById("qp-icon");
+const qpLabelInput = document.getElementById("qp-label");
+const qpAmountInput = document.getElementById("qp-amount");
+const qpCategorySelect = document.getElementById("qp-category");
+const qpStoreInput = document.getElementById("qp-store");
+
+const btnCloudSync = document.getElementById("btn-cloud-sync");
+const cloudSyncBtnLabel = document.getElementById("cloud-sync-btn-label");
+const cloudSyncOverlay = document.getElementById("cloud-sync-overlay");
+const cloudSyncCloseBtn = document.getElementById("cloud-sync-close-btn");
+const cloudSyncDoneBtn = document.getElementById("cloud-sync-done-btn");
+const cloudSyncAccountTitle = document.getElementById("cloud-sync-account-title");
+const cloudSyncAccountSubtitle = document.getElementById("cloud-sync-account-subtitle");
+const cloudSyncStateBadge = document.getElementById("cloud-sync-state-badge");
+const cloudSyncLastSync = document.getElementById("cloud-sync-last-sync");
+const cloudSyncErrorBox = document.getElementById("cloud-sync-error-box");
+const btnCloudGoogleSignin = document.getElementById("btn-cloud-google-signin");
+const btnCloudSyncNow = document.getElementById("btn-cloud-sync-now");
+const btnCloudSignout = document.getElementById("btn-cloud-signout");
+
+function normalizeCategoryBudgetsLocal(raw) {
+  if (typeof window !== "undefined" && window.AppEnhancements?.normalizeCategoryBudgets) {
+    return window.AppEnhancements.normalizeCategoryBudgets(raw);
+  }
+  const cats = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
+  const out = {};
+  cats.forEach((c) => {
+    const n = Number(raw?.[c]);
+    out[c] = Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+  });
+  return out;
+}
+
+let categoryBudgets = (() => {
+  try {
+    const raw = localStorage.getItem(CATEGORY_BUDGETS_KEY);
+    return normalizeCategoryBudgetsLocal(raw ? JSON.parse(raw) : {});
+  } catch {
+    return normalizeCategoryBudgetsLocal({});
+  }
+})();
+
+let recurringExpenses = (() => {
+  try {
+    const raw = localStorage.getItem(RECURRING_EXPENSES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+})();
+
+let quickPresets = (() => {
+  const defaults =
+    typeof window !== "undefined" && Array.isArray(window.AppEnhancements?.DEFAULT_QUICK_PRESETS)
+      ? window.AppEnhancements.DEFAULT_QUICK_PRESETS
+      : [];
+  try {
+    const raw = localStorage.getItem(QUICK_PRESETS_KEY);
+    if (raw === null) return defaults.map((p) => ({ ...p }));
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : defaults.map((p) => ({ ...p }));
+  } catch {
+    return defaults.map((p) => ({ ...p }));
+  }
+})();
+
+function saveCategoryBudgets() {
+  categoryBudgetsUpdatedAt = Date.now();
+  persistAppKey(CATEGORY_BUDGETS_UPDATED_AT_KEY, categoryBudgetsUpdatedAt, { syncCloud: false });
+  persistAppKey(CATEGORY_BUDGETS_KEY, categoryBudgets, { syncCloud: true });
+}
+
+function saveRecurringExpenses() {
+  persistAppKey(RECURRING_EXPENSES_KEY, recurringExpenses, { syncCloud: true });
+}
+
+function saveQuickPresets() {
+  persistAppKey(QUICK_PRESETS_KEY, quickPresets, { syncCloud: true });
+}
+
+function getCurrentMonthExpensesList() {
+  const monthKey = getTodayDateString().slice(0, 7);
+  return (Array.isArray(expenseHistory) ? expenseHistory : []).filter(
+    (exp) => getExpenseDateInfo(exp).monthKey === monthKey
+  );
+}
+
+function getCategoryBudgetStatsForMonth() {
+  const monthExps = getCurrentMonthExpensesList();
+  if (typeof window !== "undefined" && window.AppEnhancements?.computeCategoryBudgetStats) {
+    return window.AppEnhancements.computeCategoryBudgetStats(categoryBudgets, monthExps);
+  }
+  return [];
+}
+
+function getCategoryBudgetAlertMessage(category) {
+  const stats = getCategoryBudgetStatsForMonth();
+  const match = stats.find((s) => s.category === category);
+  if (!match || match.budget <= 0) return "";
+  if (match.status === "exceeded") {
+    return `⚠️ Budget ${category} superato: € ${match.spent.toFixed(2)} / € ${match.budget.toFixed(2)}!`;
+  }
+  if (match.status === "warning") {
+    return `⚠️ Sei al ${match.rawPct}% del budget ${category} (€ ${match.spent.toFixed(2)} / € ${match.budget.toFixed(2)}).`;
+  }
+  return "";
+}
+
+function renderCategoryBudgets() {
+  const cats = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
+  cats.forEach((cat) => {
+    const inp = document.getElementById(`budget-input-${cat}`);
+    if (inp && document.activeElement !== inp) {
+      inp.value = categoryBudgets[cat] > 0 ? String(categoryBudgets[cat]) : "";
+    }
+  });
+
+  if (!categoryBudgetsBarsEl) return;
+  const stats = getCategoryBudgetStatsForMonth();
+  const configured = stats.filter((s) => s.budget > 0);
+  const currentMonthLabel = formatMonthKeyLabel(getTodayDateString().slice(0, 7));
+  if (categoryBudgetsSubtitleEl) {
+    categoryBudgetsSubtitleEl.textContent =
+      configured.length > 0
+        ? `Monitoraggio spese di ${currentMonthLabel} rispetto ai limiti impostati`
+        : `Imposta un limite mensile per tenere sotto controllo le spese di ${currentMonthLabel}`;
+  }
+
+  if (configured.length === 0) {
+    categoryBudgetsBarsEl.innerHTML = `<div class="section-hint">Nessun limite impostato. Premi <strong>"✏️ Imposta Budget"</strong> per definire i tetti mensili per categoria.</div>`;
+    return;
+  }
+
+  categoryBudgetsBarsEl.innerHTML = "";
+  configured.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "category-budget-row";
+    const statusClass =
+      item.status === "exceeded" ? "is-exceeded" : item.status === "warning" ? "is-warning" : "";
+    const statusLabel =
+      item.status === "exceeded"
+        ? `Superato (+€ ${Math.abs(item.remaining).toFixed(2)})`
+        : item.status === "warning"
+        ? `${item.rawPct}% · Quasi al limite`
+        : `${item.rawPct}% · Rimangono € ${item.remaining.toFixed(2)}`;
+    row.innerHTML = `
+      <div class="category-budget-row-top">
+        <span>${escapeHtml(item.category)}</span>
+        <span class="category-budget-amounts ${statusClass}">€ ${item.spent.toFixed(2)} / € ${item.budget.toFixed(2)} (${escapeHtml(statusLabel)})</span>
+      </div>
+      <div class="category-budget-track">
+        <div class="category-budget-fill ${statusClass}" style="width: ${item.pct}%;"></div>
+      </div>
+    `;
+    categoryBudgetsBarsEl.appendChild(row);
+  });
+}
+
+if (btnToggleBudgetEditor && categoryBudgetsFormEl) {
+  btnToggleBudgetEditor.addEventListener("click", () => {
+    const isOpen = categoryBudgetsFormEl.style.display !== "none";
+    categoryBudgetsFormEl.style.display = isOpen ? "none" : "flex";
+    btnToggleBudgetEditor.setAttribute("aria-expanded", isOpen ? "false" : "true");
+    btnToggleBudgetEditor.textContent = isOpen ? "✏️ Imposta Budget" : "Chiudi ▴";
+  });
+}
+
+if (categoryBudgetsFormEl) {
+  categoryBudgetsFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const next = {};
+    ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"].forEach((cat) => {
+      const inp = document.getElementById(`budget-input-${cat}`);
+      const val = parseFloat(inp?.value || "0");
+      next[cat] = Number.isFinite(val) && val > 0 ? Math.round(val * 100) / 100 : 0;
+    });
+    categoryBudgets = normalizeCategoryBudgetsLocal(next);
+    saveCategoryBudgets();
+    renderCategoryBudgets();
+    categoryBudgetsFormEl.style.display = "none";
+    if (btnToggleBudgetEditor) {
+      btnToggleBudgetEditor.setAttribute("aria-expanded", "false");
+      btnToggleBudgetEditor.textContent = "✏️ Imposta Budget";
+    }
+    showToast("Budget mensili per categoria salvati.");
+  });
+}
+
+function updateRecurringDayLabel() {
+  if (!recExpDayLabel || !recExpDayInput || !recExpFrequencySelect) return;
+  if (recExpFrequencySelect.value === "Settimanale") {
+    recExpDayLabel.textContent = "Giorno settimana (1=Lun ... 7=Dom)";
+    recExpDayInput.max = "7";
+    if (Number(recExpDayInput.value) > 7) recExpDayInput.value = "1";
+  } else {
+    recExpDayLabel.textContent = "Giorno del mese (1-31)";
+    recExpDayInput.max = "31";
+  }
+}
+
+if (recExpFrequencySelect) {
+  recExpFrequencySelect.addEventListener("change", updateRecurringDayLabel);
+}
+
+function renderRecurringExpenses() {
+  if (!recurringExpensesListEl || !recurringExpensesEmptyEl) return;
+  recurringExpensesListEl.innerHTML = "";
+
+  if (!Array.isArray(recurringExpenses) || recurringExpenses.length === 0) {
+    recurringExpensesEmptyEl.style.display = "block";
+    return;
+  }
+  recurringExpensesEmptyEl.style.display = "none";
+
+  const weekdayNames = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+  recurringExpenses.forEach((rule) => {
+    const li = document.createElement("li");
+    li.className = `recurring-expense-item ${rule.active === false ? "is-paused" : ""}`;
+    const whenText =
+      rule.frequency === "Settimanale"
+        ? `Ogni settimana (${weekdayNames[(Number(rule.dayOfMonth || 1) - 1) % 7] || "Lun"})`
+        : `Ogni mese il giorno ${Number(rule.dayOfMonth || 1)}`;
+    const lastText = rule.lastAppliedKey ? ` · Ultima: ${rule.lastAppliedKey}` : "";
+
+    const infoDiv = document.createElement("div");
+    infoDiv.className = "recurring-expense-info";
+    infoDiv.innerHTML = `
+      <span class="recurring-expense-title">${escapeHtml(rule.description)}</span>
+      <span class="recurring-expense-meta">${escapeHtml(rule.category)}${rule.store ? ` · ${escapeHtml(rule.store)}` : ""} · ${escapeHtml(whenText)}${escapeHtml(lastText)}</span>
+    `;
+
+    const rightDiv = document.createElement("div");
+    rightDiv.className = "recurring-expense-right";
+
+    const amountSpan = document.createElement("span");
+    amountSpan.className = "recurring-expense-amount";
+    amountSpan.textContent = `€ ${Number(rule.amount || 0).toFixed(2)}`;
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "btn-outline btn-sm-export";
+    toggleBtn.textContent = rule.active === false ? "▶ Riprendi" : "⏸ Pausa";
+    toggleBtn.addEventListener("click", () => {
+      recurringExpenses = recurringExpenses.map((r) =>
+        r.id === rule.id ? { ...r, active: r.active === false, updatedAt: Date.now() } : r
+      );
+      saveRecurringExpenses();
+      renderRecurringExpenses();
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-delete";
+    delBtn.title = "Elimina spesa ricorrente";
+    delBtn.textContent = "✕";
+    delBtn.addEventListener("click", () => {
+      showConfirm(`Vuoi eliminare la spesa ricorrente "${rule.description}"?`, () => {
+        recurringExpenses = recurringExpenses.filter((r) => r.id !== rule.id);
+        saveRecurringExpenses();
+        notifyCloudDelete("recurringExpenses", rule.id);
+        renderRecurringExpenses();
+        showToast("Spesa ricorrente eliminata.");
+      });
+    });
+
+    rightDiv.appendChild(amountSpan);
+    rightDiv.appendChild(toggleBtn);
+    rightDiv.appendChild(delBtn);
+    li.appendChild(infoDiv);
+    li.appendChild(rightDiv);
+    recurringExpensesListEl.appendChild(li);
+  });
+}
+
+function runDueRecurringExpensesCheck(manualTrigger = false) {
+  if (typeof window === "undefined" || !window.AppEnhancements?.evaluateDueRecurringExpenses) {
+    return 0;
+  }
+  const { updatedList, generatedExpenses } = window.AppEnhancements.evaluateDueRecurringExpenses(
+    recurringExpenses,
+    new Date()
+  );
+  if (generatedExpenses.length === 0) {
+    if (manualTrigger) {
+      showToast("Nessuna nuova spesa ricorrente da registrare oggi.");
+    }
+    return 0;
+  }
+
+  recurringExpenses = updatedList;
+  saveRecurringExpenses();
+
+  generatedExpenses.forEach((exp) => {
+    expenses.unshift(exp);
+    expenseHistory.unshift(exp);
+  });
+  saveExpenses();
+  saveExpenseHistory();
+
+  renderExpenses();
+  renderRecurringExpenses();
+  if (tabReportsView.classList.contains("active")) {
+    renderReports();
+  }
+
+  const alertedCat = generatedExpenses[0]?.category;
+  const budgetMsg = alertedCat ? getCategoryBudgetAlertMessage(alertedCat) : "";
+  showToast(
+    budgetMsg ||
+      `🔁 ${generatedExpenses.length} ${
+        generatedExpenses.length === 1 ? "spesa ricorrente registrata" : "spese ricorrenti registrate"
+      } automaticamente.`
+  );
+  return generatedExpenses.length;
+}
+
+if (recurringExpenseFormEl) {
+  recurringExpenseFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const desc = recExpDescInput?.value.trim() || "";
+    const store = recExpStoreInput?.value.trim() || "";
+    const amount = parseFloat(recExpAmountInput?.value || "0");
+    const category = recExpCategorySelect?.value || "Casa";
+    const frequency = recExpFrequencySelect?.value === "Settimanale" ? "Settimanale" : "Mensile";
+    const maxDay = frequency === "Settimanale" ? 7 : 31;
+    const dayOfMonth = Math.min(maxDay, Math.max(1, parseInt(recExpDayInput?.value || "1", 10) || 1));
+
+    if (!desc || !Number.isFinite(amount) || amount <= 0) {
+      showToast("Inserisci descrizione e importo valido per la spesa ricorrente.");
+      return;
+    }
+
+    const now = Date.now();
+    recurringExpenses.unshift({
+      id: now + Math.floor(Math.random() * 1000),
+      description: desc,
+      store,
+      category,
+      amount: Math.round(amount * 100) / 100,
+      frequency,
+      dayOfMonth,
+      active: true,
+      lastAppliedKey: "",
+      updatedAt: now,
+    });
+    saveRecurringExpenses();
+    recurringExpenseFormEl.reset();
+    if (recExpDayInput) recExpDayInput.value = "1";
+    updateRecurringDayLabel();
+    renderRecurringExpenses();
+    showToast("Spesa ricorrente aggiunta.");
+  });
+}
+
+if (btnRunRecurringNow) {
+  btnRunRecurringNow.addEventListener("click", () => {
+    runDueRecurringExpensesCheck(true);
+  });
+}
+
+function triggerQuickPresetExpense(preset) {
+  if (!preset) return;
+  const amount = Math.round(Number(preset.amount || 0) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) return;
+
+  const now = Date.now();
+  const newExp = {
+    id: now + Math.floor(Math.random() * 100),
+    description: preset.description || preset.label || "Spesa rapida",
+    quantity: 1,
+    store: preset.store || "",
+    amount,
+    category: preset.category || "Altro",
+    tags: [],
+    date: new Date().toLocaleDateString("it-IT"),
+    updatedAt: now,
+  };
+
+  expenses.unshift(newExp);
+  expenseHistory.unshift(newExp);
+  saveExpenses();
+  saveExpenseHistory();
+  renderExpenses();
+  if (tabReportsView.classList.contains("active")) {
+    renderReports();
+  }
+
+  const budgetMsg = getCategoryBudgetAlertMessage(newExp.category);
+  showToast(budgetMsg || `⚡ Registrato: ${preset.label} (€ ${amount.toFixed(2)})`);
+}
+
+function renderQuickPresets() {
+  if (indexQuickPresetsBarEl) {
+    indexQuickPresetsBarEl.innerHTML = "";
+    if (!Array.isArray(quickPresets) || quickPresets.length === 0) {
+      indexQuickPresetsBarEl.innerHTML =
+        '<span class="section-hint">Nessun pulsante rapido configurato. Premi "⚙️ Personalizza" per aggiungerne uno.</span>';
+    } else {
+      quickPresets.forEach((preset) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quick-preset-tap-btn";
+        btn.title = `${preset.description || preset.label} (${preset.category}) — Clicca per registrare subito`;
+        btn.innerHTML = `
+          <span>${escapeHtml(preset.icon || "⚡")}</span>
+          <span>${escapeHtml(preset.label)}</span>
+          <span class="quick-preset-amount">€ ${Number(preset.amount || 0).toFixed(2)}</span>
+        `;
+        btn.addEventListener("click", () => triggerQuickPresetExpense(preset));
+        indexQuickPresetsBarEl.appendChild(btn);
+      });
+    }
+  }
+
+  if (quickPresetsManageListEl) {
+    quickPresetsManageListEl.innerHTML = "";
+    (quickPresets || []).forEach((preset) => {
+      const li = document.createElement("li");
+      li.className = "quick-preset-manage-item";
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent = `${preset.icon || "⚡"} ${preset.label} — € ${Number(
+        preset.amount || 0
+      ).toFixed(2)} (${preset.category}${preset.store ? ` · ${preset.store}` : ""})`;
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-delete";
+      delBtn.textContent = "✕";
+      delBtn.title = "Rimuovi pulsante rapido";
+      delBtn.addEventListener("click", () => {
+        quickPresets = quickPresets.filter((p) => p.id !== preset.id);
+        saveQuickPresets();
+        notifyCloudDelete("quickPresets", preset.id);
+        renderQuickPresets();
+        showToast("Pulsante rapido rimosso.");
+      });
+      li.appendChild(labelSpan);
+      li.appendChild(delBtn);
+      quickPresetsManageListEl.appendChild(li);
+    });
+  }
+}
+
+if (btnToggleQuickPresetsEditor && quickPresetsEditorEl) {
+  btnToggleQuickPresetsEditor.addEventListener("click", () => {
+    const isOpen = quickPresetsEditorEl.style.display !== "none";
+    quickPresetsEditorEl.style.display = isOpen ? "none" : "flex";
+    btnToggleQuickPresetsEditor.setAttribute("aria-expanded", isOpen ? "false" : "true");
+    btnToggleQuickPresetsEditor.textContent = isOpen ? "⚙️ Personalizza" : "Chiudi ▴";
+  });
+}
+
+if (quickPresetsEditorEl) {
+  quickPresetsEditorEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const label = qpLabelInput?.value.trim() || "";
+    const amount = parseFloat(qpAmountInput?.value || "0");
+    if (!label || !Number.isFinite(amount) || amount <= 0) {
+      showToast("Inserisci un'etichetta e un importo valido.");
+      return;
+    }
+    const now = Date.now();
+    quickPresets.push({
+      id: now + Math.floor(Math.random() * 1000),
+      icon: (qpIconInput?.value.trim() || "⚡").slice(0, 4),
+      label,
+      description: label,
+      store: qpStoreInput?.value.trim() || "",
+      category: qpCategorySelect?.value || "Alimentari",
+      amount: Math.round(amount * 100) / 100,
+      updatedAt: now,
+    });
+    saveQuickPresets();
+    quickPresetsEditorEl.reset();
+    if (qpIconInput) qpIconInput.value = "⚡";
+    renderQuickPresets();
+    showToast("Pulsante rapido aggiunto.");
+  });
+}
+
+if (btnResetQuickPresets) {
+  btnResetQuickPresets.addEventListener("click", () => {
+    const defaults =
+      typeof window !== "undefined" && Array.isArray(window.AppEnhancements?.DEFAULT_QUICK_PRESETS)
+        ? window.AppEnhancements.DEFAULT_QUICK_PRESETS
+        : [];
+    const oldIds = (quickPresets || []).map((p) => p.id);
+    quickPresets = defaults.map((p) => ({ ...p, updatedAt: Date.now() }));
+    saveQuickPresets();
+    oldIds.forEach((id) => {
+      if (!quickPresets.some((q) => q.id === id)) {
+        notifyCloudDelete("quickPresets", id);
+      }
+    });
+    renderQuickPresets();
+    showToast("Pulsanti rapidi predefiniti ripristinati.");
+  });
+}
+
+function getCloudSyncSnapshot() {
+  const wSettings = typeof readWeatherSettings === "function" ? readWeatherSettings() : DEFAULT_WEATHER_SETTINGS;
+  const wLoc = typeof readSavedWeatherLocation === "function" ? readSavedWeatherLocation() : {};
+  const currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  const hiddenBlocks = Object.entries(indexLayoutConfig?.visible || {})
+    .filter(([, visible]) => visible === false)
+    .map(([key]) => key);
+
+  return {
+    shoppingList,
+    expenses,
+    expenseHistory,
+    remindersList,
+    remindersArchive,
+    notesList,
+    recurringExpenses,
+    quickPresets,
+    categoryBudgets: {
+      ...categoryBudgets,
+      updatedAt: categoryBudgetsUpdatedAt || Date.now(),
+    },
+    preferences: {
+      theme: currentTheme,
+      weatherCity: wLoc?.city || wLoc?.label || "",
+      weatherTempUnit: wSettings?.tempUnit === "F" ? "F" : "C",
+      weatherWindUnit: wSettings?.windUnit === "ms" ? "ms" : "kmh",
+      monthlyIncome: Number(savingsPlan?.monthlyIncome || 0),
+      savingsGoalName: savingsPlan?.goalName || "",
+      savingsGoalTarget: Number(savingsPlan?.targetAmount || 0),
+      indexOrder: Array.isArray(indexLayoutConfig?.order)
+        ? indexLayoutConfig.order
+        : ["weather", "quickActions", "reminders", "notes"],
+      hiddenIndexBlocks: hiddenBlocks,
+      updatedAt: preferencesUpdatedAt || Date.now(),
+    },
+  };
+}
+
+function applyCloudMergedSnapshot(merged) {
+  if (!merged || typeof merged !== "object") return;
+  suppressCloudSyncPush = true;
+  try {
+    if (Array.isArray(merged.shoppingList)) {
+      shoppingList = merged.shoppingList;
+      persistAppKey("shopping_list", shoppingList, { syncCloud: false });
+    }
+    if (Array.isArray(merged.expenses)) {
+      expenses = merged.expenses;
+      persistAppKey("current_expenses", expenses, { syncCloud: false });
+      persistAppKey("expenses", expenses, { syncCloud: false });
+    }
+    if (Array.isArray(merged.expenseHistory)) {
+      expenseHistory = merged.expenseHistory;
+      persistAppKey("expense_history", expenseHistory, { syncCloud: false });
+    }
+    if (Array.isArray(merged.remindersList)) {
+      remindersList = merged.remindersList;
+      persistAppKey("reminders_list", remindersList, { syncCloud: false });
+    }
+    if (Array.isArray(merged.remindersArchive)) {
+      remindersArchive = merged.remindersArchive;
+      persistAppKey("reminders_archive", remindersArchive, { syncCloud: false });
+    }
+    if (Array.isArray(merged.notesList)) {
+      notesList = merged.notesList;
+      syncNotesWithServiceWorker("sync");
+      if (window.AppLocalDB?.set) window.AppLocalDB.set("notes_list", notesList).catch(() => {});
+      try {
+        localStorage.setItem("notes_list", JSON.stringify(notesList));
+      } catch {
+        try {
+          localStorage.setItem("notes_list", JSON.stringify(compactNotesForLocalStorage(notesList)));
+        } catch {}
+      }
+    }
+    if (Array.isArray(merged.recurringExpenses)) {
+      recurringExpenses = merged.recurringExpenses;
+      persistAppKey(RECURRING_EXPENSES_KEY, recurringExpenses, { syncCloud: false });
+    }
+    if (Array.isArray(merged.quickPresets) && merged.quickPresets.length > 0) {
+      quickPresets = merged.quickPresets;
+      persistAppKey(QUICK_PRESETS_KEY, quickPresets, { syncCloud: false });
+    }
+    if (merged.categoryBudgets && typeof merged.categoryBudgets === "object") {
+      categoryBudgets = normalizeCategoryBudgetsLocal(merged.categoryBudgets);
+      categoryBudgetsUpdatedAt = Number(merged.categoryBudgets.clientUpdatedAt || Date.now());
+      persistAppKey(CATEGORY_BUDGETS_UPDATED_AT_KEY, categoryBudgetsUpdatedAt, { syncCloud: false });
+      persistAppKey(CATEGORY_BUDGETS_KEY, categoryBudgets, { syncCloud: false });
+    }
+
+    if (merged.preferences && typeof merged.preferences === "object") {
+      const rp = merged.preferences;
+      const remoteTs = Number(rp.clientUpdatedAt || 0);
+      if (remoteTs >= preferencesUpdatedAt) {
+        preferencesUpdatedAt = remoteTs;
+        persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+        if (rp.theme === "dark" || rp.theme === "light") {
+          applyThemePreference(rp.theme, false);
+          persistAppKey(THEME_STORAGE_KEY, rp.theme, { syncCloud: false });
+        }
+        savingsPlan = {
+          ...savingsPlan,
+          goalName: typeof rp.savingsGoalName === "string" ? rp.savingsGoalName : savingsPlan.goalName,
+          targetAmount:
+            typeof rp.savingsGoalTarget === "number" ? rp.savingsGoalTarget : savingsPlan.targetAmount,
+          monthlyIncome:
+            typeof rp.monthlyIncome === "number" ? rp.monthlyIncome : savingsPlan.monthlyIncome,
+        };
+        persistAppKey("savings_plan", savingsPlan, { syncCloud: false });
+        populateSavingsFormFromState();
+
+        if (Array.isArray(rp.indexOrder) && rp.indexOrder.length > 0) {
+          const hiddenSet = new Set(Array.isArray(rp.hiddenIndexBlocks) ? rp.hiddenIndexBlocks : []);
+          const nextVis = { weather: true, quickActions: true, reminders: true, notes: true };
+          Object.keys(nextVis).forEach((k) => {
+            nextVis[k] = !hiddenSet.has(k);
+          });
+          indexLayoutConfig = sanitizeIndexLayoutConfig({
+            order: rp.indexOrder,
+            visible: nextVis,
+          });
+          persistAppKey(INDEX_LAYOUT_STORAGE_KEY, indexLayoutConfig, { syncCloud: false });
+          applyIndexLayoutConfig();
+          renderIndexConfigList();
+        }
+      }
+    }
+
+    renderShoppingList();
+    renderExpenses();
+    renderReminders();
+    renderNotes();
+    renderCategoryBudgets();
+    renderRecurringExpenses();
+    renderQuickPresets();
+    renderSavingsCalculator();
+    renderIndexOverview();
+    if (tabReportsView.classList.contains("active")) {
+      renderReports();
+    }
+  } finally {
+    suppressCloudSyncPush = false;
+  }
+}
+
+function formatCloudSyncErrorMessage(rawError) {
+  if (!rawError) return "";
+  const rawStr = String(rawError);
+  let extracted = rawStr;
+  if (rawStr.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(rawStr);
+      if (parsed && typeof parsed.error === "string") {
+        extracted = parsed.error;
+      }
+    } catch {}
+  }
+  const lower = extracted.toLowerCase();
+  if (lower.includes("unavailable") || lower.includes("offline") || lower.includes("network")) {
+    return "Connessione al cloud temporaneamente non disponibile. I dati restano salvati in locale e si sincronizzeranno al ripristino della rete.";
+  }
+  return extracted;
+}
+
+function updateCloudSyncUi(status) {
+  if (!status) return;
+  const user = status.user;
+  const state = status.syncState || "local";
+
+  if (btnCloudSync) {
+    btnCloudSync.classList.remove("is-synced", "is-syncing", "is-error");
+    if (user) {
+      if (state === "syncing") btnCloudSync.classList.add("is-syncing");
+      else if (state === "error") btnCloudSync.classList.add("is-error");
+      else btnCloudSync.classList.add("is-synced");
+    }
+  }
+  if (cloudSyncBtnLabel) {
+    if (!user) cloudSyncBtnLabel.textContent = "Sync";
+    else if (state === "syncing") cloudSyncBtnLabel.textContent = "Sync...";
+    else if (state === "error") cloudSyncBtnLabel.textContent = "Errore";
+    else cloudSyncBtnLabel.textContent = "Attivo";
+  }
+
+  if (cloudSyncAccountTitle) {
+    cloudSyncAccountTitle.textContent = user
+      ? user.displayName || user.email || "Account Google connesso"
+      : "Modalità solo locale";
+  }
+  if (cloudSyncAccountSubtitle) {
+    cloudSyncAccountSubtitle.textContent = user
+      ? user.email || "Sincronizzazione cloud attiva tra dispositivi"
+      : "I dati restano sul dispositivo in IndexedDB finché non accedi con Google.";
+  }
+  if (cloudSyncStateBadge) {
+    cloudSyncStateBadge.className = "cloud-sync-pill";
+    if (!user) {
+      cloudSyncStateBadge.classList.add("is-local");
+      cloudSyncStateBadge.textContent = "Solo Locale";
+    } else if (state === "syncing") {
+      cloudSyncStateBadge.classList.add("is-syncing");
+      cloudSyncStateBadge.textContent = "Sincronizzazione...";
+    } else if (state === "error") {
+      cloudSyncStateBadge.classList.add("is-error");
+      cloudSyncStateBadge.textContent = "Errore Sync";
+    } else {
+      cloudSyncStateBadge.classList.add("is-synced");
+      cloudSyncStateBadge.textContent = "Sincronizzato ✓";
+    }
+  }
+  if (cloudSyncLastSync) {
+    cloudSyncLastSync.textContent = status.lastSyncAt
+      ? `Ultimo aggiornamento cloud: ${new Date(status.lastSyncAt).toLocaleString("it-IT")}`
+      : user
+      ? "In attesa della prima sincronizzazione..."
+      : "Nessuna sincronizzazione cloud attiva.";
+  }
+  if (cloudSyncErrorBox) {
+    const cleanErr = formatCloudSyncErrorMessage(status.lastSyncError);
+    if (cleanErr) {
+      cloudSyncErrorBox.style.display = "block";
+      cloudSyncErrorBox.textContent = `Dettaglio: ${cleanErr}`;
+    } else {
+      cloudSyncErrorBox.style.display = "none";
+      cloudSyncErrorBox.textContent = "";
+    }
+  }
+
+  if (btnCloudGoogleSignin) btnCloudGoogleSignin.style.display = user ? "none" : "inline-flex";
+  if (btnCloudSyncNow) btnCloudSyncNow.style.display = user ? "inline-flex" : "none";
+  if (btnCloudSignout) btnCloudSignout.style.display = user ? "inline-flex" : "none";
+}
+
+let firebaseSyncWired = false;
+let firebaseSyncReadyPromise = null;
+async function ensureCloudSyncReady() {
+  if (!isHttpProtocol()) return null;
+  if (window.AppFirebaseSync && firebaseSyncWired) return window.AppFirebaseSync;
+  if (firebaseSyncReadyPromise) return firebaseSyncReadyPromise;
+  firebaseSyncReadyPromise = (async () => {
+    if (!window.AppFirebaseSync && window.AppEnhancements?.ensureFirebaseSyncLoaded) {
+      await window.AppEnhancements.ensureFirebaseSyncLoaded(APP_ASSET_VERSION);
+    }
+    if (window.AppFirebaseSync && !firebaseSyncWired) {
+      firebaseSyncWired = true;
+      window.AppFirebaseSync.init({
+        getSnapshot: getCloudSyncSnapshot,
+        applyMergedSnapshot: applyCloudMergedSnapshot,
+      });
+      window.AppFirebaseSync.subscribe(updateCloudSyncUi);
+    }
+    return window.AppFirebaseSync || null;
+  })();
+  try {
+    return await firebaseSyncReadyPromise;
+  } finally {
+    firebaseSyncReadyPromise = null;
+  }
+}
+
+function openCloudSyncModal() {
+  if (!cloudSyncOverlay) return;
+  cloudSyncOverlay.style.display = "flex";
+  if (!isHttpProtocol()) {
+    updateCloudSyncUi({
+      user: null,
+      syncState: "local",
+      lastSyncAt: 0,
+      lastSyncError:
+        "La sincronizzazione Google Cloud richiede l'apertura dell'app da indirizzo web (https://) e non dal file locale spese.html.",
+    });
+    return;
+  }
+  ensureCloudSyncReady()
+    .then((fb) => {
+      if (fb) updateCloudSyncUi(fb.getStatus());
+    })
+    .catch((err) => {
+      updateCloudSyncUi({
+        user: null,
+        syncState: "error",
+        lastSyncAt: 0,
+        lastSyncError: err?.message || "Impossibile caricare il modulo Cloud Sync.",
+      });
+    });
+}
+
+function closeCloudSyncModal() {
+  if (cloudSyncOverlay) cloudSyncOverlay.style.display = "none";
+}
+
+if (btnCloudSync) btnCloudSync.addEventListener("click", openCloudSyncModal);
+if (cloudSyncCloseBtn) cloudSyncCloseBtn.addEventListener("click", closeCloudSyncModal);
+if (cloudSyncDoneBtn) cloudSyncDoneBtn.addEventListener("click", closeCloudSyncModal);
+if (cloudSyncOverlay) {
+  cloudSyncOverlay.addEventListener("click", (e) => {
+    if (e.target === cloudSyncOverlay) closeCloudSyncModal();
+  });
+}
+
+if (btnCloudGoogleSignin) {
+  btnCloudGoogleSignin.addEventListener("click", async () => {
+    try {
+      const fb = await ensureCloudSyncReady();
+      if (!fb) {
+        showToast("Cloud Sync disponibile solo online (https://).");
+        return;
+      }
+      btnCloudGoogleSignin.disabled = true;
+      await fb.signInWithGoogle();
+      showToast("Accesso Google completato! Sincronizzazione avviata.");
+    } catch (err) {
+      showToast("Accesso Google annullato o bloccato dal browser.");
+      if (cloudSyncErrorBox && err?.message) {
+        cloudSyncErrorBox.style.display = "block";
+        cloudSyncErrorBox.textContent = err.message;
+      }
+    } finally {
+      btnCloudGoogleSignin.disabled = false;
+    }
+  });
+}
+
+if (btnCloudSyncNow) {
+  btnCloudSyncNow.addEventListener("click", async () => {
+    try {
+      const fb = await ensureCloudSyncReady();
+      if (!fb) return;
+      btnCloudSyncNow.disabled = true;
+      await fb.syncNow();
+      showToast("Dati sincronizzati con successo!");
+    } catch {
+      showToast("Errore durante la sincronizzazione.");
+    } finally {
+      btnCloudSyncNow.disabled = false;
+    }
+  });
+}
+
+if (btnCloudSignout) {
+  btnCloudSignout.addEventListener("click", async () => {
+    try {
+      const fb = await ensureCloudSyncReady();
+      if (!fb) return;
+      await fb.signOutUser();
+      showToast("Account Google disconnesso. Modalità solo locale attiva.");
+    } catch {}
+  });
+}
+
+async function hydrateAppStateFromIndexedDB() {
+  if (typeof window === "undefined" || !window.AppLocalDB?.migrateAndHydrate) {
+    runDueRecurringExpensesCheck(false);
+    return;
+  }
+
+  try {
+    const idbData = await window.AppLocalDB.migrateAndHydrate(ALL_IDB_SYNC_KEYS);
+    if (idbData && typeof idbData === "object") {
+      suppressCloudSyncPush = true;
+      try {
+        if (Array.isArray(idbData.shopping_list)) shoppingList = idbData.shopping_list;
+        if (Array.isArray(idbData.current_expenses)) expenses = idbData.current_expenses;
+        if (Array.isArray(idbData.expense_history)) expenseHistory = idbData.expense_history;
+        if (Array.isArray(idbData.reminders_list)) remindersList = idbData.reminders_list;
+        if (Array.isArray(idbData.reminders_archive)) remindersArchive = idbData.reminders_archive;
+        if (Array.isArray(idbData.notes_list) && idbData.notes_list.length >= notesList.length) {
+          notesList = idbData.notes_list;
+        }
+        if (idbData.category_budgets) {
+          categoryBudgets = normalizeCategoryBudgetsLocal(idbData.category_budgets);
+        }
+        if (Number(idbData[CATEGORY_BUDGETS_UPDATED_AT_KEY]) > 0) {
+          categoryBudgetsUpdatedAt = Number(idbData[CATEGORY_BUDGETS_UPDATED_AT_KEY]);
+        }
+        if (Array.isArray(idbData.recurring_expenses)) {
+          recurringExpenses = idbData.recurring_expenses;
+        }
+        if (Array.isArray(idbData.quick_presets)) {
+          quickPresets = idbData.quick_presets;
+        }
+        if (idbData.savings_plan && typeof idbData.savings_plan === "object") {
+          savingsPlan = { ...DEFAULT_SAVINGS_PLAN, ...idbData.savings_plan };
+        }
+        if (idbData.index_layout_config && typeof idbData.index_layout_config === "object") {
+          indexLayoutConfig = sanitizeIndexLayoutConfig(idbData.index_layout_config);
+        }
+        if (idbData.app_theme_preference === "dark" || idbData.app_theme_preference === "light") {
+          applyThemePreference(idbData.app_theme_preference, false);
+        }
+        if (Number(idbData[PREFS_UPDATED_AT_KEY]) > 0) {
+          preferencesUpdatedAt = Number(idbData[PREFS_UPDATED_AT_KEY]);
+        }
+      } finally {
+        suppressCloudSyncPush = false;
+      }
+
+      renderShoppingList();
+      renderExpenses();
+      renderReminders();
+      renderNotes();
+      populateSavingsFormFromState();
+      renderSavingsCalculator();
+      applyIndexLayoutConfig();
+      renderIndexConfigList();
+      renderCategoryBudgets();
+      renderRecurringExpenses();
+      renderQuickPresets();
+      renderIndexOverview();
+    }
+  } catch {}
+
+  runDueRecurringExpensesCheck(false);
+
+  if (isHttpProtocol() && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+    setTimeout(() => {
+      ensureCloudSyncReady().catch(() => {});
+    }, 350);
+  }
+}
+
+// ==============================================================================
 // 14. AVVIO INIZIALE
 // ==============================================================================
 renderFrequentDropdowns();
@@ -19685,11 +21366,15 @@ populateSavingsFormFromState();
 renderSavingsCalculator();
 applyIndexLayoutConfig();
 renderIndexConfigList();
+renderCategoryBudgets();
+renderRecurringExpenses();
+renderQuickPresets();
 renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);
 initConnectionMonitor();
 initIndexWeatherWidget();
+hydrateAppStateFromIndexedDB();
 
 if (typeof window !== "undefined" && window.location.hash === "#troubleshooting") {
   setTimeout(() => openTroubleshootingModal(), 150);
@@ -19704,6 +21389,8 @@ if (typeof window !== "undefined" && window.location.hash === "#troubleshooting"
     }
   } catch {}
 })();
+
+
 
 
 </script>

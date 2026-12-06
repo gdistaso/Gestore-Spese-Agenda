@@ -1,0 +1,426 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Root workspace marker document for an authenticated user without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "createdAt", "updatedAt"]
+    },
+    "UserProfilePrivate": {
+      "title": "UserProfilePrivate",
+      "description": "Isolated PII profile stored strictly under the owning user's private subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "CategoryBudgetsDoc": {
+      "title": "CategoryBudgetsDoc",
+      "description": "Monthly spending cap thresholds per expense category.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "Alimentari": { "type": "number" },
+        "Trasporti": { "type": "number" },
+        "Svago": { "type": "number" },
+        "Casa": { "type": "number" },
+        "Altro": { "type": "number" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "Alimentari",
+        "Trasporti",
+        "Svago",
+        "Casa",
+        "Altro",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferencesDoc": {
+      "title": "UserPreferencesDoc",
+      "description": "User interface preferences, weather config, savings profile, and index block order.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "weatherCity": { "type": "string", "maxLength": 120 },
+        "weatherTempUnit": { "type": "string", "enum": ["C", "F"] },
+        "weatherWindUnit": { "type": "string", "enum": ["kmh", "ms"] },
+        "monthlyIncome": { "type": "number" },
+        "savingsGoalName": { "type": "string", "maxLength": 120 },
+        "savingsGoalTarget": { "type": "number" },
+        "indexOrder": { "type": "array" },
+        "hiddenIndexBlocks": { "type": "array" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "theme",
+        "weatherCity",
+        "weatherTempUnit",
+        "weatherWindUnit",
+        "monthlyIncome",
+        "savingsGoalName",
+        "savingsGoalTarget",
+        "indexOrder",
+        "hiddenIndexBlocks",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "An item on the user's shopping list.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 60 },
+        "store": { "type": "string", "maxLength": 80 },
+        "qty": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 24 },
+        "price": { "type": "number" },
+        "checked": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 300 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "name",
+        "category",
+        "store",
+        "qty",
+        "unit",
+        "price",
+        "checked",
+        "note",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "A registered or archived expense entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "store": { "type": "string", "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"]
+        },
+        "amount": { "type": "number" },
+        "originalAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 24 },
+        "date": { "type": "string", "maxLength": 20 },
+        "archived": { "type": "boolean" },
+        "tags": { "type": "array" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "description",
+        "store",
+        "category",
+        "amount",
+        "originalAmount",
+        "currency",
+        "quantity",
+        "unit",
+        "date",
+        "archived",
+        "tags",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReminderRecord": {
+      "title": "ReminderRecord",
+      "description": "A due date or personal reminder (active or archived).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["Scadenza", "Promemoria"] },
+        "category": { "type": "string", "maxLength": 60 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "dueTime": { "type": "string", "maxLength": 10 },
+        "amount": { "type": "number" },
+        "recurrence": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 400 },
+        "completed": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "archiveStatus": { "type": "string", "maxLength": 40 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "title",
+        "type",
+        "category",
+        "dueDate",
+        "dueTime",
+        "amount",
+        "recurrence",
+        "note",
+        "completed",
+        "archived",
+        "archiveStatus",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NoteRecord": {
+      "title": "NoteRecord",
+      "description": "A personal text/checklist note synced across devices (binary media kept local).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "checklist": { "type": "array" },
+        "pinned": { "type": "boolean" },
+        "hasMedia": { "type": "boolean" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "title",
+        "category",
+        "content",
+        "checklist",
+        "pinned",
+        "hasMedia",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecurringExpense": {
+      "title": "RecurringExpense",
+      "description": "A scheduled recurring expense rule for automatic monthly or weekly registration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "store": { "type": "string", "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"]
+        },
+        "amount": { "type": "number" },
+        "frequency": { "type": "string", "enum": ["Mensile", "Settimanale"] },
+        "dayOfMonth": { "type": "number" },
+        "active": { "type": "boolean" },
+        "lastAppliedKey": { "type": "string", "maxLength": 32 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "description",
+        "store",
+        "category",
+        "amount",
+        "frequency",
+        "dayOfMonth",
+        "active",
+        "lastAppliedKey",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuickPreset": {
+      "title": "QuickPreset",
+      "description": "A 1-tap quick expense template displayed on the Index screen.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": { "type": "number" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "store": { "type": "string", "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"]
+        },
+        "amount": { "type": "number" },
+        "icon": { "type": "string", "maxLength": 16 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "label",
+        "description",
+        "store",
+        "category",
+        "amount",
+        "icon",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root workspace document per user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfilePrivate" },
+      "description": "Private PII profile per user."
+    },
+    "/users/{userId}/budgets/{docId}": {
+      "schema": { "$ref": "#/entities/CategoryBudgetsDoc" },
+      "description": "Monthly spending cap settings per expense category."
+    },
+    "/users/{userId}/preferences/{docId}": {
+      "schema": { "$ref": "#/entities/UserPreferencesDoc" },
+      "description": "App theme, weather, savings goal, and index block configuration."
+    },
+    "/users/{userId}/shopping/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "User's shopping list items."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "User's active and archived expenses."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderRecord" },
+      "description": "User's active and archived reminders and due dates."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/NoteRecord" },
+      "description": "User's text and checklist notes."
+    },
+    "/users/{userId}/recurringExpenses/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringExpense" },
+      "description": "User's automatic recurring expense schedules."
+    },
+    "/users/{userId}/quickPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/QuickPreset" },
+      "description": "User's 1-tap quick expense templates."
+    }
+  }
+}

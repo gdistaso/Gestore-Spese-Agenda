@@ -1,0 +1,511 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidOwnerField(data, userId) {
+      return isValidId(data.ownerId) && data.ownerId == userId && data.ownerId == request.auth.uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isValidExpenseCategory(val) {
+      return val in ['Alimentari', 'Trasporti', 'Svago', 'Casa', 'Altro'];
+    }
+
+    function hasValidParentWorkspace(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'createdAt', 'updatedAt'])
+        && isValidOwnerField(data, userId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidOwnerField(data, userId)
+        && isValidString(data.email, 0, 200)
+        && isValidString(data.displayName, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryBudgets(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'Alimentari', 'Trasporti', 'Svago', 'Casa', 'Altro',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'Alimentari', 'Trasporti', 'Svago', 'Casa', 'Altro',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.Alimentari, 1000000)
+        && isNonNegNumber(data.Trasporti, 1000000)
+        && isNonNegNumber(data.Svago, 1000000)
+        && isNonNegNumber(data.Casa, 1000000)
+        && isNonNegNumber(data.Altro, 1000000)
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'theme', 'weatherCity', 'weatherTempUnit', 'weatherWindUnit',
+          'monthlyIncome', 'savingsGoalName', 'savingsGoalTarget',
+          'indexOrder', 'hiddenIndexBlocks', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'theme', 'weatherCity', 'weatherTempUnit', 'weatherWindUnit',
+          'monthlyIncome', 'savingsGoalName', 'savingsGoalTarget',
+          'indexOrder', 'hiddenIndexBlocks', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && data.theme in ['light', 'dark']
+        && isValidString(data.weatherCity, 0, 120)
+        && data.weatherTempUnit in ['C', 'F']
+        && data.weatherWindUnit in ['kmh', 'ms']
+        && isNonNegNumber(data.monthlyIncome, 10000000)
+        && isValidString(data.savingsGoalName, 0, 120)
+        && isNonNegNumber(data.savingsGoalTarget, 100000000)
+        && data.indexOrder is list
+        && data.indexOrder.size() <= 10
+        && (data.indexOrder.size() == 0 || isValidString(data.indexOrder[0], 1, 40))
+        && data.hiddenIndexBlocks is list
+        && data.hiddenIndexBlocks.size() <= 10
+        && (data.hiddenIndexBlocks.size() == 0 || isValidString(data.hiddenIndexBlocks[0], 1, 40))
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShoppingItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'name', 'category', 'store', 'qty', 'unit',
+          'price', 'checked', 'note', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientId', 'name', 'category', 'store', 'qty', 'unit',
+          'price', 'checked', 'note', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.clientId, 999999999999999)
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.category, 0, 60)
+        && isValidString(data.store, 0, 80)
+        && isNonNegNumber(data.qty, 100000)
+        && isValidString(data.unit, 0, 24)
+        && isNonNegNumber(data.price, 1000000)
+        && data.checked is bool
+        && isValidString(data.note, 0, 300)
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'description', 'store', 'category', 'amount',
+          'originalAmount', 'currency', 'quantity', 'unit', 'date', 'archived',
+          'tags', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientId', 'description', 'store', 'category', 'amount',
+          'originalAmount', 'currency', 'quantity', 'unit', 'date', 'archived',
+          'tags', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.clientId, 999999999999999)
+        && isValidString(data.description, 1, 160)
+        && isValidString(data.store, 0, 80)
+        && isValidExpenseCategory(data.category)
+        && isNonNegNumber(data.amount, 10000000)
+        && isNonNegNumber(data.originalAmount, 10000000)
+        && isValidString(data.currency, 1, 8)
+        && isNonNegNumber(data.quantity, 100000)
+        && isValidString(data.unit, 0, 24)
+        && isValidString(data.date, 0, 20)
+        && data.archived is bool
+        && data.tags is list
+        && data.tags.size() <= 10
+        && (data.tags.size() == 0 || isValidString(data.tags[0], 1, 40))
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminderRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'title', 'type', 'category', 'dueDate',
+          'dueTime', 'amount', 'recurrence', 'note', 'completed', 'archived',
+          'archiveStatus', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientId', 'title', 'type', 'category', 'dueDate',
+          'dueTime', 'amount', 'recurrence', 'note', 'completed', 'archived',
+          'archiveStatus', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.clientId, 999999999999999)
+        && isValidString(data.title, 1, 160)
+        && data.type in ['Scadenza', 'Promemoria']
+        && isValidString(data.category, 0, 60)
+        && isValidString(data.dueDate, 0, 20)
+        && isValidString(data.dueTime, 0, 10)
+        && isNonNegNumber(data.amount, 10000000)
+        && isValidString(data.recurrence, 0, 40)
+        && isValidString(data.note, 0, 400)
+        && data.completed is bool
+        && data.archived is bool
+        && isValidString(data.archiveStatus, 0, 40)
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoteRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'title', 'category', 'content', 'checklist',
+          'pinned', 'hasMedia', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientId', 'title', 'category', 'content', 'checklist',
+          'pinned', 'hasMedia', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.clientId, 999999999999999)
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.category, 0, 60)
+        && isValidString(data.content, 0, 20000)
+        && data.checklist is list
+        && data.checklist.size() <= 100
+        && (
+          data.checklist.size() == 0
+          || (
+            data.checklist[0] is map
+            && data.checklist[0].text is string
+            && data.checklist[0].text.size() <= 500
+            && data.checklist[0].done is bool
+          )
+        )
+        && data.pinned is bool
+        && data.hasMedia is bool
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecurringExpense(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'description', 'store', 'category', 'amount',
+          'frequency', 'dayOfMonth', 'active', 'lastAppliedKey',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientId', 'description', 'store', 'category', 'amount',
+          'frequency', 'dayOfMonth', 'active', 'lastAppliedKey',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.clientId, 999999999999999)
+        && isValidString(data.description, 1, 160)
+        && isValidString(data.store, 0, 80)
+        && isValidExpenseCategory(data.category)
+        && isNonNegNumber(data.amount, 10000000)
+        && data.frequency in ['Mensile', 'Settimanale']
+        && data.dayOfMonth is number
+        && data.dayOfMonth >= 1
+        && data.dayOfMonth <= 31
+        && data.active is bool
+        && isValidString(data.lastAppliedKey, 0, 32)
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuickPreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'label', 'description', 'store', 'category',
+          'amount', 'icon', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientId', 'label', 'description', 'store', 'category',
+          'amount', 'icon', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwnerField(data, userId)
+        && isNonNegNumber(data.clientId, 999999999999999)
+        && isValidString(data.label, 1, 50)
+        && isValidString(data.description, 1, 120)
+        && isValidString(data.store, 0, 80)
+        && isValidExpenseCategory(data.category)
+        && isNonNegNumber(data.amount, 10000000)
+        && isValidString(data.icon, 0, 16)
+        && isNonNegNumber(data.clientUpdatedAt, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && docId == 'profile' && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'profile'
+          && isValidPrivateProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'profile'
+          && isValidPrivateProfile(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt'])
+          && hasValidParentWorkspace(userId);
+        allow delete: if false;
+      }
+
+      match /budgets/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && docId == 'monthly' && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'monthly'
+          && isValidCategoryBudgets(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'monthly'
+          && isValidCategoryBudgets(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'Alimentari', 'Trasporti', 'Svago', 'Casa', 'Altro', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(docId) && docId == 'monthly' && existing().ownerId == request.auth.uid;
+      }
+
+      match /preferences/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && docId == 'app' && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'app'
+          && isValidPreferences(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'app'
+          && isValidPreferences(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'weatherCity', 'weatherTempUnit', 'weatherWindUnit',
+            'monthlyIncome', 'savingsGoalName', 'savingsGoalTarget',
+            'indexOrder', 'hiddenIndexBlocks', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(docId) && docId == 'app' && existing().ownerId == request.auth.uid;
+      }
+
+      match /shopping/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidShoppingItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidShoppingItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientId', 'name', 'category', 'store', 'qty', 'unit',
+            'price', 'checked', 'note', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(expenseId)
+          && isValidExpenseRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(expenseId)
+          && isValidExpenseRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientId', 'description', 'store', 'category', 'amount',
+            'originalAmount', 'currency', 'quantity', 'unit', 'date',
+            'archived', 'tags', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(expenseId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminderRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminderRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientId', 'title', 'type', 'category', 'dueDate', 'dueTime',
+            'amount', 'recurrence', 'note', 'completed', 'archived',
+            'archiveStatus', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(reminderId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(noteId)
+          && isValidNoteRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(noteId)
+          && isValidNoteRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientId', 'title', 'category', 'content', 'checklist',
+            'pinned', 'hasMedia', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(noteId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /recurringExpenses/{recurringId} {
+        allow get: if isOwner(userId) && isValidId(recurringId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(recurringId)
+          && isValidRecurringExpense(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(recurringId)
+          && isValidRecurringExpense(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientId', 'description', 'store', 'category', 'amount',
+            'frequency', 'dayOfMonth', 'active', 'lastAppliedKey',
+            'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(recurringId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /quickPresets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(presetId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(presetId)
+          && isValidQuickPreset(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(userId);
+        allow update: if isOwner(userId)
+          && isValidId(presetId)
+          && isValidQuickPreset(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientId', 'label', 'description', 'store', 'category',
+            'amount', 'icon', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && hasValidParentWorkspace(userId);
+        allow delete: if isOwner(userId) && isValidId(presetId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v28";
+const CACHE_VERSION = "v30";
 const CACHE_PREFIX = "gestore-spese-";
 
 const CACHES = {
@@ -12,9 +12,11 @@ const SHELL_CORE_URLS = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/style.css?v=28.0",
-  "/app.js?v=28.0",
-  "/reports-chart.bundle.js?v=28.0",
+  "/style.css?v=29.1",
+  "/app-modules.bundle.js?v=29.1",
+  "/app.js?v=29.1",
+  "/reports-chart.bundle.js?v=29.1",
+  "/firebase-sync.bundle.js?v=29.1",
 ];
 
 const SHELL_CANONICAL_PATHS = new Set([
@@ -22,8 +24,10 @@ const SHELL_CANONICAL_PATHS = new Set([
   "/index.html",
   "/manifest.json",
   "/style.css",
+  "/app-modules.bundle.js",
   "/app.js",
   "/reports-chart.bundle.js",
+  "/firebase-sync.bundle.js",
 ]);
 
 const STATIC_ASSET_URLS = [

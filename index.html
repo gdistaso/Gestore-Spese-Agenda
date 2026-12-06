@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gestore Spese">
-  <link rel="stylesheet" href="style.css?v=28.0">
+  <link rel="stylesheet" href="style.css?v=29.1">
 </head>
 <body>
   <div id="gmp-quota-banner" class="gmp-quota-banner" role="alert" style="display: none;">
@@ -36,6 +36,16 @@
         <p class="subtitle">Indice generale, lista della spesa, spese, promemoria, scadenze e note</p>
       </div>
       <div class="header-actions">
+        <button
+          type="button"
+          id="btn-cloud-sync"
+          class="btn-cloud-sync"
+          aria-label="Sincronizzazione Cloud"
+          title="Sincronizza dati tra PC e Telefonino con Google"
+        >
+          <span class="cloud-sync-icon" aria-hidden="true">☁️</span>
+          <span class="cloud-sync-label" id="cloud-sync-btn-label">Sync</span>
+        </button>
         <button
           type="button"
           id="btn-theme-toggle"
@@ -333,6 +343,43 @@
           <button type="button" class="quick-action-btn" id="qa-add-note">
             + Nuova Nota
           </button>
+        </div>
+
+        <div class="quick-presets-wrapper">
+          <div class="quick-presets-header">
+            <span class="quick-presets-title">⚡ Spese Rapide (1-Tap)</span>
+            <button
+              type="button"
+              id="btn-toggle-quick-presets-editor"
+              class="btn-outline btn-sm-export"
+              aria-expanded="false"
+              aria-controls="quick-presets-editor"
+            >
+              ⚙️ Personalizza
+            </button>
+          </div>
+          <div id="index-quick-presets-bar" class="index-quick-presets-bar" aria-label="Pulsanti spesa rapida 1-tap"></div>
+          <form id="quick-presets-editor" class="quick-presets-editor" style="display: none;">
+            <p class="section-hint">Aggiungi un pulsante rapido per registrare spese ricorrenti con un solo tocco.</p>
+            <div class="quick-preset-form-grid">
+              <input type="text" id="qp-icon" value="⚡" maxlength="4" placeholder="Icona" aria-label="Icona pulsante" class="qp-icon-input">
+              <input type="text" id="qp-label" placeholder="Etichetta (es. Pizza)" maxlength="40" required aria-label="Etichetta">
+              <input type="number" id="qp-amount" step="0.01" min="0.01" placeholder="Importo €" required aria-label="Importo Euro">
+              <select id="qp-category" aria-label="Categoria">
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Trasporti">🚗 Trasporti</option>
+                <option value="Casa">🏠 Casa</option>
+                <option value="Altro">✨ Altro</option>
+              </select>
+              <input type="text" id="qp-store" placeholder="Negozio (opz.)" maxlength="60" aria-label="Negozio opzionale">
+              <button type="submit" class="btn-outline-primary btn-sm-export">+ Aggiungi</button>
+            </div>
+            <ul id="quick-presets-manage-list" class="quick-presets-manage-list"></ul>
+            <div class="quick-presets-editor-footer">
+              <button type="button" id="btn-reset-quick-presets" class="btn-outline btn-sm-export">↺ Ripristina predefiniti</button>
+            </div>
+          </form>
         </div>
       </section>
 
@@ -707,6 +754,113 @@
 
         <div id="empty-state" class="empty-state">
           <p id="empty-state-text">Nessuna spesa registrata. Aggiungine una dal modulo sopra!</p>
+        </div>
+      </section>
+
+      <!-- Budget Mensili per Categoria -->
+      <section class="list-section category-budgets-section" id="category-budgets-section" aria-label="Budget mensili per categoria">
+        <div class="list-header">
+          <div>
+            <h2>🎯 Budget Mensile per Categoria</h2>
+            <p class="section-hint" id="category-budgets-subtitle">Imposta limiti mensili per monitorare le spese in tempo reale</p>
+          </div>
+          <button
+            type="button"
+            id="btn-toggle-budget-editor"
+            class="btn-outline btn-sm-export"
+            aria-expanded="false"
+            aria-controls="category-budgets-form"
+          >
+            ✏️ Imposta Budget
+          </button>
+        </div>
+        <div id="category-budgets-bars" class="category-budgets-bars"></div>
+        <form id="category-budgets-form" class="category-budgets-form" style="display: none;">
+          <p class="section-hint">Inserisci <code>0</code> o lascia vuoto per non impostare un limite sulla categoria.</p>
+          <div class="category-budgets-grid">
+            <div class="form-group">
+              <label for="budget-input-Alimentari">🛒 Alimentari (€/mese)</label>
+              <input type="number" id="budget-input-Alimentari" min="0" step="10" placeholder="Es. 400">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Trasporti">🚗 Trasporti (€/mese)</label>
+              <input type="number" id="budget-input-Trasporti" min="0" step="10" placeholder="Es. 150">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Svago">🍿 Svago (€/mese)</label>
+              <input type="number" id="budget-input-Svago" min="0" step="10" placeholder="Es. 120">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Casa">🏠 Casa (€/mese)</label>
+              <input type="number" id="budget-input-Casa" min="0" step="10" placeholder="Es. 500">
+            </div>
+            <div class="form-group">
+              <label for="budget-input-Altro">✨ Altro (€/mese)</label>
+              <input type="number" id="budget-input-Altro" min="0" step="10" placeholder="Es. 100">
+            </div>
+          </div>
+          <div class="category-budgets-form-actions">
+            <button type="submit" id="btn-save-category-budgets" class="btn-primary">💾 Salva Budget Mensili</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Spese Ricorrenti Automatiche -->
+      <section class="list-section recurring-expenses-section" id="recurring-expenses-section" aria-label="Spese ricorrenti automatiche">
+        <div class="list-header">
+          <div>
+            <h2>🔁 Spese Ricorrenti Automatiche</h2>
+            <p class="section-hint">Le spese fisse vengono registrate automaticamente alla scadenza prevista</p>
+          </div>
+          <button type="button" id="btn-run-recurring-now" class="btn-outline-primary btn-sm-export" title="Verifica e registra le spese ricorrenti dovute oggi">
+            ▶ Applica dovute
+          </button>
+        </div>
+
+        <form id="recurring-expense-form" class="recurring-expense-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-exp-desc">Descrizione spesa fissa</label>
+              <input type="text" id="rec-exp-desc" placeholder="Es. Affitto, Fibra, Abbonamento..." required autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-store">Fornitore / Beneficiario (opz.)</label>
+              <input type="text" id="rec-exp-store" placeholder="Es. TIM, Enel, Palestra..." autocomplete="off">
+            </div>
+          </div>
+          <div class="form-row recurring-form-3col">
+            <div class="form-group">
+              <label for="rec-exp-amount">Importo (€)</label>
+              <input type="number" id="rec-exp-amount" step="0.01" min="0.01" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-category">Categoria</label>
+              <select id="rec-exp-category">
+                <option value="Casa">🏠 Casa</option>
+                <option value="Trasporti">🚗 Trasporti</option>
+                <option value="Alimentari">🛒 Alimentari</option>
+                <option value="Svago">🍿 Svago</option>
+                <option value="Altro">✨ Altro</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-frequency">Frequenza</label>
+              <select id="rec-exp-frequency">
+                <option value="Mensile">Mensile</option>
+                <option value="Settimanale">Settimanale</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rec-exp-day" id="rec-exp-day-label">Giorno del mese (1-31)</label>
+              <input type="number" id="rec-exp-day" min="1" max="31" value="1" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-outline-primary" id="btn-add-recurring-expense">+ Aggiungi Spesa Ricorrente</button>
+        </form>
+
+        <ul id="recurring-expenses-list" class="recurring-expenses-list"></ul>
+        <div id="recurring-expenses-empty" class="empty-state">
+          <p>Nessuna spesa ricorrente impostata. Aggiungi affitto, bollette o abbonamenti fissi qui sopra.</p>
         </div>
       </section>
     </main>
@@ -1705,6 +1859,58 @@
     </div>
   </div>
 
+  <!-- Modale Sincronizzazione Cloud Firebase (Google Auth + Firestore) -->
+  <div id="cloud-sync-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cloud-sync-title" style="display: none;">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <h2 id="cloud-sync-title">☁️ Sincronizzazione Cloud (PC &amp; Telefonino)</h2>
+        <button type="button" id="cloud-sync-close-btn" class="btn-icon-action" aria-label="Chiudi">✕</button>
+      </div>
+
+      <p class="section-hint" style="font-size: 0.9rem; line-height: 1.5;">
+        Accedi con lo stesso account <strong>Google</strong> su PC e smartphone per mantenere sincronizzati automaticamente lista della spesa, spese, storico, budget, ricorrenze, scadenze e note.
+      </p>
+
+      <div class="cloud-sync-status-card" id="cloud-sync-status-card">
+        <div class="cloud-sync-status-row">
+          <div>
+            <strong id="cloud-sync-account-title">Modalità solo locale</strong>
+            <p class="section-hint" id="cloud-sync-account-subtitle">I dati vengono salvati localmente nel browser (IndexedDB).</p>
+          </div>
+          <span class="cloud-sync-pill is-local" id="cloud-sync-state-badge">Solo Locale</span>
+        </div>
+        <div class="cloud-sync-meta" id="cloud-sync-last-sync">Nessuna sincronizzazione cloud attiva.</div>
+        <div class="cloud-sync-error-box" id="cloud-sync-error-box" style="display: none;"></div>
+      </div>
+
+      <div class="cloud-sync-actions-row">
+        <button type="button" id="btn-cloud-google-signin" class="btn-primary">
+          🔐 Accedi con Google per Sincronizzare
+        </button>
+        <button type="button" id="btn-cloud-sync-now" class="btn-outline-primary" style="display: none;">
+          🔄 Sincronizza ora
+        </button>
+        <button type="button" id="btn-cloud-signout" class="btn-outline" style="display: none;">
+          🚪 Disconnetti account
+        </button>
+      </div>
+
+      <div class="download-guide-box" style="margin-top: 12px;">
+        <strong>Cosa viene sincronizzato nel Cloud:</strong>
+        <ul>
+          <li>✅ Lista della spesa, spese correnti e storico completo</li>
+          <li>✅ Scadenze, promemoria, archivio, spese ricorrenti e preset rapidi</li>
+          <li>✅ Budget mensili, obiettivi di risparmio, tema e configurazione Indice</li>
+          <li>✅ Note testuali e checklist (eventuali audio, foto o disegni pesanti restano in locale sul dispositivo)</li>
+        </ul>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="cloud-sync-done-btn" class="btn-modal-cancel">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale Guida Troubleshooting Connessione, Cookie & Download -->
   <div id="troubleshooting-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="troubleshooting-title" style="display: none;">
     <div class="modal-box modal-box-wide">
@@ -1864,7 +2070,7 @@
   <!-- Toast di notifica -->
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
-  <script src="reports-chart.bundle.js?v=28.0"></script>
-  <script src="app.js?v=28.0"></script>
+  <script src="app-modules.bundle.js?v=29.1"></script>
+  <script src="app.js?v=29.1"></script>
 </body>
 </html>

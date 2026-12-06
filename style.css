@@ -5613,8 +5613,386 @@ button {
   border-top-color: var(--border-subtle);
 }
 
+/* ==============================================================================
+   CLOUD SYNC BUTTON & MODAL
+   ============================================================================== */
+.btn-cloud-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-input);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--theme-transition);
+}
 
+.btn-cloud-sync:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-accent);
+}
 
+.btn-cloud-sync.is-synced {
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
 
+.btn-cloud-sync.is-syncing {
+  background-color: var(--bg-accent-soft);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
 
+.btn-cloud-sync.is-error {
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
 
+.cloud-sync-status-card {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-sync-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cloud-sync-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cloud-sync-pill.is-local {
+  background-color: var(--bg-nav);
+  color: var(--text-secondary);
+}
+
+.cloud-sync-pill.is-synced {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+}
+
+.cloud-sync-pill.is-syncing {
+  background-color: var(--bg-accent-soft);
+  color: var(--text-accent);
+}
+
+.cloud-sync-pill.is-error {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.cloud-sync-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.cloud-sync-error-box {
+  background-color: var(--danger-bg-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  word-break: break-word;
+}
+
+.cloud-sync-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* ==============================================================================
+   SPESE RAPIDE 1-TAP (INDICE)
+   ============================================================================== */
+.quick-presets-wrapper {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-presets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quick-presets-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.index-quick-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-preset-tap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-accent-soft);
+  background-color: var(--bg-accent-soft);
+  color: var(--text-accent-strong);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.quick-preset-tap-btn:hover {
+  background-color: var(--bg-accent-softer);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card);
+}
+
+.quick-preset-tap-btn:active {
+  transform: scale(0.97);
+}
+
+.quick-preset-amount {
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.quick-presets-editor {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-preset-form-grid {
+  display: grid;
+  grid-template-columns: 56px 1fr 100px 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .quick-preset-form-grid {
+    grid-template-columns: 56px 1fr 1fr;
+  }
+}
+
+.quick-preset-form-grid input,
+.quick-preset-form-grid select {
+  padding: 8px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.qp-icon-input {
+  text-align: center;
+}
+
+.quick-presets-manage-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-preset-manage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.84rem;
+}
+
+.quick-presets-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==============================================================================
+   BUDGET MENSILI PER CATEGORIA
+   ============================================================================== */
+.category-budgets-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.category-budget-row {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.category-budget-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.category-budget-amounts {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.category-budget-amounts.is-warning {
+  color: var(--warn-text);
+}
+
+.category-budget-amounts.is-exceeded {
+  color: var(--danger-text);
+}
+
+.category-budget-track {
+  height: 8px;
+  background-color: var(--bg-nav);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.category-budget-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+  background-color: #10b981;
+}
+
+.category-budget-fill.is-warning {
+  background-color: #f59e0b;
+}
+
+.category-budget-fill.is-exceeded {
+  background-color: #ef4444;
+}
+
+.category-budgets-form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.category-budgets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.category-budgets-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==============================================================================
+   SPESE RICORRENTI AUTOMATICHE
+   ============================================================================== */
+.recurring-expense-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.recurring-form-3col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.recurring-expenses-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recurring-expense-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.recurring-expense-item.is-paused {
+  opacity: 0.65;
+}
+
+.recurring-expense-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.recurring-expense-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+
+.recurring-expense-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.recurring-expense-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.recurring-expense-amount {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}

@@ -12,9 +12,86 @@ function escapeHtml(str) {
 }
 
 // ==============================================================================
-// 0B. TEMA CHIARO / SCURO (DARK MODE CON VARIABILI CSS + LOCALSTORAGE)
+// 0B. VERSIONE ASSET, PERSISTENZA INDEXEDDB, SYNC CLOUD & DARK MODE
 // ==============================================================================
+const APP_ASSET_VERSION = "29.1";
 const THEME_STORAGE_KEY = "app_theme_preference";
+const PREFS_UPDATED_AT_KEY = "app_preferences_updated_at";
+const CATEGORY_BUDGETS_KEY = "category_budgets";
+const CATEGORY_BUDGETS_UPDATED_AT_KEY = "category_budgets_updated_at";
+const RECURRING_EXPENSES_KEY = "recurring_expenses";
+const QUICK_PRESETS_KEY = "quick_presets";
+
+const ALL_IDB_SYNC_KEYS = [
+  "current_expenses",
+  "expenses",
+  "expense_history",
+  "shopping_list",
+  "reminders_list",
+  "reminders_archive",
+  "notes_list",
+  "savings_plan",
+  "index_layout_config",
+  "app_theme_preference",
+  PREFS_UPDATED_AT_KEY,
+  CATEGORY_BUDGETS_KEY,
+  CATEGORY_BUDGETS_UPDATED_AT_KEY,
+  RECURRING_EXPENSES_KEY,
+  QUICK_PRESETS_KEY,
+  "expense_tags",
+  "frequent_items",
+  "frequent_stores",
+  "weather_widget_settings",
+  "weather_widget_location",
+];
+
+let preferencesUpdatedAt = Number(localStorage.getItem(PREFS_UPDATED_AT_KEY) || 0) || 0;
+let categoryBudgetsUpdatedAt = Number(localStorage.getItem(CATEGORY_BUDGETS_UPDATED_AT_KEY) || 0) || 0;
+let suppressCloudSyncPush = false;
+
+function uiDebounce(fn, delayMs = 180) {
+  if (typeof window !== "undefined" && window.AppEnhancements?.debounce) {
+    return window.AppEnhancements.debounce(fn, delayMs);
+  }
+  let t = null;
+  return function (...args) {
+    if (t) clearTimeout(t);
+    t = setTimeout(() => {
+      t = null;
+      fn.apply(this, args);
+    }, delayMs);
+  };
+}
+
+function scheduleCloudSyncPush() {
+  if (suppressCloudSyncPush) return;
+  if (typeof window !== "undefined" && window.AppFirebaseSync?.schedulePushSync) {
+    window.AppFirebaseSync.schedulePushSync();
+  }
+}
+
+function notifyCloudDelete(subcollectionName, itemId) {
+  if (suppressCloudSyncPush || !itemId) return;
+  if (typeof window !== "undefined" && window.AppFirebaseSync?.deleteRemoteItem) {
+    window.AppFirebaseSync.deleteRemoteItem(subcollectionName, itemId).catch(() => {});
+  }
+}
+
+function persistAppKey(key, value, options = {}) {
+  const { syncCloud = true, localStorageValue = undefined } = options;
+  if (typeof window !== "undefined" && window.AppLocalDB?.set) {
+    window.AppLocalDB.set(key, value).catch(() => {});
+  }
+  try {
+    const lsVal = localStorageValue !== undefined ? localStorageValue : value;
+    const serialized = typeof lsVal === "string" ? lsVal : JSON.stringify(lsVal);
+    localStorage.setItem(key, serialized);
+  } catch {}
+  if (syncCloud) {
+    scheduleCloudSyncPush();
+  }
+}
+
 const btnThemeToggle = document.getElementById("btn-theme-toggle");
 
 function getInitialThemePreference() {
@@ -56,9 +133,9 @@ function applyThemePreference(theme, persist = false) {
   }
 
   if (persist) {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, normalized);
-    } catch {}
+    preferencesUpdatedAt = Date.now();
+    persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+    persistAppKey(THEME_STORAGE_KEY, normalized, { syncCloud: true });
   }
 
   if (typeof window !== "undefined") {
@@ -620,11 +697,9 @@ let savingsPlan = (() => {
 })();
 
 function saveSavingsPlan() {
-  try {
-    localStorage.setItem("savings_plan", JSON.stringify(savingsPlan));
-  } catch {
-    // ignore storage errors
-  }
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey("savings_plan", savingsPlan, { syncCloud: true });
 }
 
 // ==============================================================================
@@ -927,6 +1002,18 @@ function switchTab(target) {
     tabReportsBtn.classList.add("active");
     tabReportsView.classList.add("active");
     renderReports();
+    if (
+      typeof window.renderReportsChart !== "function" &&
+      window.AppEnhancements?.ensureReportsBundleLoaded
+    ) {
+      window.AppEnhancements.ensureReportsBundleLoaded(APP_ASSET_VERSION)
+        .then(() => {
+          if (tabReportsView.classList.contains("active")) {
+            renderReportsData();
+          }
+        })
+        .catch(() => {});
+    }
   } else if (target === "savings" && tabSavingsBtn && tabSavingsView) {
     tabSavingsBtn.classList.add("active");
     tabSavingsView.classList.add("active");
@@ -1081,7 +1168,7 @@ function addRecurrenceToDate(dateStr, recurrence) {
 // 5. GESTIONE DELLA LISTA DELLA SPESA (SCHEDA 1)
 // ==============================================================================
 function saveShoppingList() {
-  localStorage.setItem("shopping_list", JSON.stringify(shoppingList));
+  persistAppKey("shopping_list", shoppingList, { syncCloud: true });
 }
 
 function updateShoppingBadge() {
@@ -1168,9 +1255,10 @@ shoppingForm.addEventListener("submit", function (e) {
 });
 
 window.toggleShoppingItem = function (id) {
+  const now = Date.now();
   shoppingList = shoppingList.map((item) => {
     if (item.id === id) {
-      return { ...item, checked: !item.checked };
+      return { ...item, checked: !item.checked, updatedAt: now };
     }
     return item;
   });
@@ -1181,12 +1269,15 @@ window.toggleShoppingItem = function (id) {
 window.deleteShoppingItem = function (id) {
   shoppingList = shoppingList.filter((item) => item.id !== id);
   saveShoppingList();
+  notifyCloudDelete("shopping", id);
   renderShoppingList();
 };
 
 clearCheckedShoppingBtn.addEventListener("click", function () {
+  const removedIds = shoppingList.filter((item) => item.checked).map((item) => item.id);
   shoppingList = shoppingList.filter((item) => !item.checked);
   saveShoppingList();
+  removedIds.forEach((id) => notifyCloudDelete("shopping", id));
   renderShoppingList();
   showToast("Articoli spuntati rimossi.");
 });
@@ -1495,12 +1586,12 @@ if (deleteStoreBtn && storeSelect) {
 // 7. GESTIONE REGISTRO SPESE (SCHEDA 2)
 // ==============================================================================
 function saveExpenses() {
-  localStorage.setItem("current_expenses", JSON.stringify(expenses));
-  localStorage.setItem("expenses", JSON.stringify(expenses));
+  persistAppKey("current_expenses", expenses, { syncCloud: false });
+  persistAppKey("expenses", expenses, { syncCloud: true });
 }
 
 function saveExpenseHistory() {
-  localStorage.setItem("expense_history", JSON.stringify(expenseHistory));
+  persistAppKey("expense_history", expenseHistory, { syncCloud: true });
 }
 
 function createExpenseTagPicker({ selectedEl, inputEl, addBtnEl, suggestionsEl }) {
@@ -1690,6 +1781,9 @@ function renderExpenses() {
   });
 
   renderIndexOverview();
+  if (typeof renderCategoryBudgets === "function") {
+    renderCategoryBudgets();
+  }
   if (typeof renderSavingsCalculator === "function") {
     renderSavingsCalculator();
   }
@@ -1782,10 +1876,15 @@ expenseForm.addEventListener("submit", function (event) {
   const scanStatusBoxEl = document.getElementById("scan-result-status");
   if (scanStatusBoxEl) scanStatusBoxEl.style.display = "none";
   descriptionInput.focus();
+  const budgetWarningMsg =
+    typeof getCategoryBudgetAlertMessage === "function"
+      ? getCategoryBudgetAlertMessage(category)
+      : "";
   showToast(
-    fxPayload && fxPayload.originalCurrency !== "EUR"
-      ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
-      : "Spesa salvata nel registro."
+    budgetWarningMsg ||
+      (fxPayload && fxPayload.originalCurrency !== "EUR"
+        ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
+        : "Spesa salvata nel registro.")
   );
 });
 
@@ -1797,6 +1896,7 @@ window.deleteExpense = function (id) {
       expenseHistory = expenseHistory.filter((expense) => expense.id !== id);
       saveExpenses();
       saveExpenseHistory();
+      notifyCloudDelete("expenses", id);
       renderExpenses();
       if (tabReportsView.classList.contains("active")) {
         renderReports();
@@ -1828,6 +1928,7 @@ window.deleteHistoryExpense = function (id) {
       expenses = expenses.filter((e) => e.id !== id);
       saveExpenseHistory();
       saveExpenses();
+      notifyCloudDelete("expenses", id);
       renderReports();
       renderExpenses();
       showToast("Spesa eliminata dallo storico.");
@@ -1839,11 +1940,11 @@ window.deleteHistoryExpense = function (id) {
 // 8. GESTIONE PROMEMORIA, SCADENZE & ARCHIVIO (SCHEDA 3)
 // ==============================================================================
 function saveReminders() {
-  localStorage.setItem("reminders_list", JSON.stringify(remindersList));
+  persistAppKey("reminders_list", remindersList, { syncCloud: true });
 }
 
 function saveRemindersArchive() {
-  localStorage.setItem("reminders_archive", JSON.stringify(remindersArchive));
+  persistAppKey("reminders_archive", remindersArchive, { syncCloud: true });
 }
 
 function switchRemindersViewMode(mode) {
@@ -2709,8 +2810,9 @@ reminderForm.addEventListener("submit", function (e) {
   };
 
   if (editId) {
+    const now = Date.now();
     remindersList = remindersList.map((r) =>
-      r.id === editId ? { ...r, ...payload } : r
+      r.id === editId ? { ...r, ...payload, updatedAt: now } : r
     );
     showToast("Promemoria aggiornato.");
   } else {
@@ -2719,6 +2821,7 @@ reminderForm.addEventListener("submit", function (e) {
       ...payload,
       completed: false,
       createdAt: Date.now(),
+      updatedAt: Date.now(),
     };
     remindersList.unshift(newReminder);
     showToast(`${payload.type} salvata.`);
@@ -2786,6 +2889,7 @@ window.restoreArchivedReminder = function (id) {
     ...item,
     completed: false,
     nextSpawned: false,
+    updatedAt: Date.now(),
   };
   delete restored.archivedAt;
   delete restored.completedAt;
@@ -2802,6 +2906,7 @@ window.deleteArchivedReminder = function (id) {
   showConfirm("Vuoi eliminare definitivamente questa scadenza dall'archivio?", () => {
     remindersArchive = remindersArchive.filter((a) => a.id !== id);
     saveRemindersArchive();
+    notifyCloudDelete("reminders", id);
     renderReminders();
     showToast("Voce rimossa dall'archivio.");
   });
@@ -2854,6 +2959,7 @@ window.deleteReminder = function (id) {
       resetReminderFormMode();
     }
     saveReminders();
+    notifyCloudDelete("reminders", id);
     renderReminders();
     showToast("Elemento eliminato.");
   });
@@ -2890,10 +2996,13 @@ reminderFilterTypeSelect.addEventListener("change", (e) => {
 });
 
 if (archiveSearchInput) {
-  archiveSearchInput.addEventListener("input", (e) => {
-    archiveSearchQuery = e.target.value;
-    renderRemindersArchive();
-  });
+  archiveSearchInput.addEventListener(
+    "input",
+    uiDebounce((e) => {
+      archiveSearchQuery = e.target.value;
+      renderRemindersArchive();
+    }, 180)
+  );
 }
 
 if (archiveFilterCategorySelect) {
@@ -2914,8 +3023,10 @@ if (clearArchiveRemindersBtn) {
   clearArchiveRemindersBtn.addEventListener("click", () => {
     if (remindersArchive.length === 0) return;
     showConfirm("Vuoi svuotare definitivamente tutto l'archivio scadenze?", () => {
+      const removedIds = remindersArchive.map((a) => a.id);
       remindersArchive = [];
       saveRemindersArchive();
+      removedIds.forEach((id) => notifyCloudDelete("reminders", id));
       renderReminders();
       showToast("Archivio scadenze svuotato.");
     });
@@ -3172,14 +3283,19 @@ async function hydrateNotesFromServiceWorkerCache() {
 
 function saveNotes(syncMode = "sync", targetPayload = null) {
   syncNotesWithServiceWorker(syncMode, targetPayload);
+  if (typeof window !== "undefined" && window.AppLocalDB?.set) {
+    window.AppLocalDB.set("notes_list", notesList).catch(() => {});
+  }
   try {
     localStorage.setItem("notes_list", JSON.stringify(notesList));
+    scheduleCloudSyncPush();
     return true;
   } catch (err) {
-    if (isHttpProtocol() && ("serviceWorker" in navigator || "caches" in window)) {
+    if (isHttpProtocol() && ("serviceWorker" in navigator || "caches" in window || window.AppLocalDB)) {
       try {
         const compacted = compactNotesForLocalStorage(notesList);
         localStorage.setItem("notes_list", JSON.stringify(compacted));
+        scheduleCloudSyncPush();
         return true;
       } catch {}
     }
@@ -4216,15 +4332,19 @@ window.deleteNote = function (id) {
       resetNoteFormMode();
     }
     saveNotes("delete", id);
+    notifyCloudDelete("notes", id);
     renderNotes();
     showToast("Nota eliminata.");
   });
 };
 
-noteSearchInput.addEventListener("input", (e) => {
-  noteSearchQuery = e.target.value;
-  renderNotes();
-});
+noteSearchInput.addEventListener(
+  "input",
+  uiDebounce((e) => {
+    noteSearchQuery = e.target.value;
+    renderNotes();
+  }, 180)
+);
 
 noteFilterCategorySelect.addEventListener("change", (e) => {
   noteCategoryFilter = e.target.value;
@@ -4464,119 +4584,123 @@ function renderIndexOverview() {
   }
 }
 
-// Ricerca globale nell'Indice Generale
-indexGlobalSearch.addEventListener("input", function () {
-  const query = this.value.trim().toLowerCase();
-  if (!query) {
-    indexSearchResults.style.display = "none";
-    indexSearchResults.innerHTML = "";
-    return;
-  }
-
-  const results = [];
-
-  shoppingList.forEach((item) => {
-    if (item.name.toLowerCase().includes(query) || (item.category || "").toLowerCase().includes(query)) {
-      results.push({
-        title: item.name,
-        meta: `${item.category}${item.quantity ? ` · ${item.quantity}` : ""}${item.checked ? " · Spuntato" : ""}`,
-        section: "🛒 Lista",
-        target: "shopping",
-      });
+// Ricerca globale nell'Indice Generale (con debounce mobile)
+indexGlobalSearch.addEventListener(
+  "input",
+  uiDebounce(function () {
+    const rawVal = indexGlobalSearch.value;
+    const query = rawVal.trim().toLowerCase();
+    if (!query) {
+      indexSearchResults.style.display = "none";
+      indexSearchResults.innerHTML = "";
+      return;
     }
-  });
 
-  remindersList.forEach((rem) => {
-    if (
-      rem.title.toLowerCase().includes(query) ||
-      (rem.note || "").toLowerCase().includes(query) ||
-      (rem.category || "").toLowerCase().includes(query)
-    ) {
-      const st = getReminderDueStatus(rem);
-      results.push({
-        title: rem.title,
-        meta: `${rem.type} · ${st.label}`,
-        section: "⏰ Scadenze",
-        target: "reminders",
-      });
-    }
-  });
+    const results = [];
 
-  remindersArchive.forEach((arch) => {
-    if (
-      (arch.title || "").toLowerCase().includes(query) ||
-      (arch.note || "").toLowerCase().includes(query) ||
-      (arch.category || "").toLowerCase().includes(query)
-    ) {
-      results.push({
-        title: arch.title,
-        meta: `${arch.archiveStatus || "Archiviata"} · ${arch.dueDate ? formatItalianDate(arch.dueDate) : "Senza data"}`,
-        section: "🗄️ Archivio",
-        target: "reminders-archive",
-      });
-    }
-  });
-
-  notesList.forEach((note) => {
-    if (getNoteSearchableText(note).includes(query)) {
-      results.push({
-        title: note.title,
-        meta: `${note.category} · ${getNoteSummarySnippet(note)}`,
-        section: "📝 Note",
-        target: "notes",
-      });
-    }
-  });
-
-  expenseHistory.forEach((exp) => {
-    const expTags = normalizeExpenseTagsArray(exp.tags);
-    const tagsMatch = expTags.some((t) => t.toLowerCase().includes(query));
-    if (
-      exp.description.toLowerCase().includes(query) ||
-      (exp.store || "").toLowerCase().includes(query) ||
-      (exp.category || "").toLowerCase().includes(query) ||
-      tagsMatch
-    ) {
-      results.push({
-        title: `${exp.description} (€ ${Number(exp.amount).toFixed(2)})`,
-        meta: `${exp.category}${exp.store ? ` · ${exp.store}` : ""}${expTags.length ? ` · ${expTags.join(" ")}` : ""} · ${exp.date}`,
-        section: "📊 Storico",
-        target: "reports",
-      });
-    }
-  });
-
-  indexSearchResults.style.display = "flex";
-  indexSearchResults.innerHTML = "";
-
-  if (results.length === 0) {
-    indexSearchResults.innerHTML = `<div class="section-hint">Nessun risultato trovato per "${escapeHtml(this.value.trim())}".</div>`;
-    return;
-  }
-
-  results.slice(0, 14).forEach((res) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "search-result-item";
-    btn.innerHTML = `
-      <div>
-        <div class="search-result-title">${escapeHtml(res.title)}</div>
-        <div class="search-result-meta">${escapeHtml(res.meta)}</div>
-      </div>
-      <span class="search-result-section">${escapeHtml(res.section)} →</span>
-    `;
-    btn.addEventListener("click", () => {
-      if (res.target === "reminders-archive") {
-        switchTab("reminders");
-        switchRemindersViewMode("archive");
-      } else {
-        if (res.target === "reminders") switchRemindersViewMode("active");
-        switchTab(res.target);
+    shoppingList.forEach((item) => {
+      if (item.name.toLowerCase().includes(query) || (item.category || "").toLowerCase().includes(query)) {
+        results.push({
+          title: item.name,
+          meta: `${item.category}${item.quantity ? ` · ${item.quantity}` : ""}${item.checked ? " · Spuntato" : ""}`,
+          section: "🛒 Lista",
+          target: "shopping",
+        });
       }
     });
-    indexSearchResults.appendChild(btn);
-  });
-});
+
+    remindersList.forEach((rem) => {
+      if (
+        rem.title.toLowerCase().includes(query) ||
+        (rem.note || "").toLowerCase().includes(query) ||
+        (rem.category || "").toLowerCase().includes(query)
+      ) {
+        const st = getReminderDueStatus(rem);
+        results.push({
+          title: rem.title,
+          meta: `${rem.type} · ${st.label}`,
+          section: "⏰ Scadenze",
+          target: "reminders",
+        });
+      }
+    });
+
+    remindersArchive.forEach((arch) => {
+      if (
+        (arch.title || "").toLowerCase().includes(query) ||
+        (arch.note || "").toLowerCase().includes(query) ||
+        (arch.category || "").toLowerCase().includes(query)
+      ) {
+        results.push({
+          title: arch.title,
+          meta: `${arch.archiveStatus || "Archiviata"} · ${arch.dueDate ? formatItalianDate(arch.dueDate) : "Senza data"}`,
+          section: "🗄️ Archivio",
+          target: "reminders-archive",
+        });
+      }
+    });
+
+    notesList.forEach((note) => {
+      if (getNoteSearchableText(note).includes(query)) {
+        results.push({
+          title: note.title,
+          meta: `${note.category} · ${getNoteSummarySnippet(note)}`,
+          section: "📝 Note",
+          target: "notes",
+        });
+      }
+    });
+
+    expenseHistory.forEach((exp) => {
+      const expTags = normalizeExpenseTagsArray(exp.tags);
+      const tagsMatch = expTags.some((t) => t.toLowerCase().includes(query));
+      if (
+        exp.description.toLowerCase().includes(query) ||
+        (exp.store || "").toLowerCase().includes(query) ||
+        (exp.category || "").toLowerCase().includes(query) ||
+        tagsMatch
+      ) {
+        results.push({
+          title: `${exp.description} (€ ${Number(exp.amount).toFixed(2)})`,
+          meta: `${exp.category}${exp.store ? ` · ${exp.store}` : ""}${expTags.length ? ` · ${expTags.join(" ")}` : ""} · ${exp.date}`,
+          section: "📊 Storico",
+          target: "reports",
+        });
+      }
+    });
+
+    indexSearchResults.style.display = "flex";
+    indexSearchResults.innerHTML = "";
+
+    if (results.length === 0) {
+      indexSearchResults.innerHTML = `<div class="section-hint">Nessun risultato trovato per "${escapeHtml(rawVal.trim())}".</div>`;
+      return;
+    }
+
+    results.slice(0, 14).forEach((res) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "search-result-item";
+      btn.innerHTML = `
+        <div>
+          <div class="search-result-title">${escapeHtml(res.title)}</div>
+          <div class="search-result-meta">${escapeHtml(res.meta)}</div>
+        </div>
+        <span class="search-result-section">${escapeHtml(res.section)} →</span>
+      `;
+      btn.addEventListener("click", () => {
+        if (res.target === "reminders-archive") {
+          switchTab("reminders");
+          switchRemindersViewMode("archive");
+        } else {
+          if (res.target === "reminders") switchRemindersViewMode("active");
+          switchTab(res.target);
+        }
+      });
+      indexSearchResults.appendChild(btn);
+    });
+  }, 180)
+);
 
 // Helper Widget Note Rapide nell'Indice Generale
 const expandedIndexNoteIds = new Set();
@@ -4801,9 +4925,9 @@ let indexLayoutConfig = (() => {
 let draggedIndexBlockId = null;
 
 function saveIndexLayoutConfig() {
-  try {
-    localStorage.setItem(INDEX_LAYOUT_STORAGE_KEY, JSON.stringify(indexLayoutConfig));
-  } catch {}
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey(INDEX_LAYOUT_STORAGE_KEY, indexLayoutConfig, { syncCloud: true });
 }
 
 function applyIndexLayoutConfig() {
@@ -6645,7 +6769,16 @@ function formatMonthKeyLabel(monthKey) {
   return `${monthName} ${yr}`;
 }
 
-function exportMonthlyPdfReport(targetMonthKey) {
+async function exportMonthlyPdfReport(targetMonthKey) {
+  if (
+    typeof window.generateMonthlyPdfReport !== "function" &&
+    window.AppEnhancements?.ensureReportsBundleLoaded
+  ) {
+    try {
+      showToast("Caricamento generatore PDF...");
+      await window.AppEnhancements.ensureReportsBundleLoaded(APP_ASSET_VERSION);
+    } catch {}
+  }
   if (typeof window.generateMonthlyPdfReport !== "function") {
     showToast("Generatore PDF non disponibile. Ricarica la pagina.");
     return;
@@ -6794,7 +6927,7 @@ if (btnExportBackup) {
     );
 
     const backup = {
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       current_expenses: expenses,
       expense_history: expenseHistory,
@@ -6806,6 +6939,9 @@ if (btnExportBackup) {
       notes_list: portableNotes,
       savings_plan: savingsPlan,
       expense_tags: savedExpenseTags,
+      category_budgets: categoryBudgets,
+      recurring_expenses: recurringExpenses,
+      quick_presets: quickPresets,
     };
 
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -6885,6 +7021,19 @@ if (btnImportBackup && importBackupInput) {
               populateSavingsFormFromState();
             }
 
+            if (parsed.category_budgets && typeof parsed.category_budgets === "object") {
+              categoryBudgets = normalizeCategoryBudgetsLocal(parsed.category_budgets);
+              saveCategoryBudgets();
+            }
+            if (Array.isArray(parsed.recurring_expenses)) {
+              recurringExpenses = parsed.recurring_expenses;
+              saveRecurringExpenses();
+            }
+            if (Array.isArray(parsed.quick_presets)) {
+              quickPresets = parsed.quick_presets;
+              saveQuickPresets();
+            }
+
             if (Array.isArray(parsed.expense_tags)) {
               registerExpenseTags(parsed.expense_tags);
             }
@@ -6902,6 +7051,9 @@ if (btnImportBackup && importBackupInput) {
             renderReminders();
             renderNotes();
             renderReports();
+            renderCategoryBudgets();
+            renderRecurringExpenses();
+            renderQuickPresets();
             renderSavingsCalculator();
             renderIndexOverview();
             showToast("Backup ripristinato con successo!");
@@ -7194,10 +7346,15 @@ if (quickExpenseForm) {
     }
 
     closeQuickEntryOverlay();
+    const budgetWarningMsg =
+      typeof getCategoryBudgetAlertMessage === "function"
+        ? getCategoryBudgetAlertMessage(category)
+        : "";
     showToast(
-      fxPayload && fxPayload.originalCurrency !== "EUR"
-        ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
-        : "Spesa salvata nel registro."
+      budgetWarningMsg ||
+        (fxPayload && fxPayload.originalCurrency !== "EUR"
+          ? `Spesa convertita (${fxPayload.originalAmount.toFixed(2)} ${fxPayload.originalCurrency} → € ${amount.toFixed(2)}) e salvata.`
+          : "Spesa salvata nel registro.")
     );
   });
 }
@@ -8010,11 +8167,12 @@ async function buildSingleFileHtmlFromPage() {
     return "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
   }
 
-  const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
+  const [htmlTextRaw, cssText, modulesBundleText, reportsBundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=28.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=28.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=28.0", false),
+    fetchLocalAssetTextWithCacheFallback(`style.css?v=${APP_ASSET_VERSION}`, false),
+    fetchLocalAssetTextWithCacheFallback(`app-modules.bundle.js?v=${APP_ASSET_VERSION}`, false),
+    fetchLocalAssetTextWithCacheFallback(`reports-chart.bundle.js?v=${APP_ASSET_VERSION}`, false),
+    fetchLocalAssetTextWithCacheFallback(`app.js?v=${APP_ASSET_VERSION}`, false),
   ]);
 
   let htmlText = htmlTextRaw;
@@ -8025,12 +8183,12 @@ async function buildSingleFileHtmlFromPage() {
     () => `<style>\n${cssText}\n</style>`
   );
   htmlText = htmlText.replace(
-    new RegExp(`<script src="reports-chart\\.bundle\\.js[^"]*">${closeScriptTag}`),
-    () => `<script>${bundleText}${closeScriptTag}`
+    new RegExp(`<script src="app-modules\\.bundle\\.js[^"]*">${closeScriptTag}`),
+    () => `<script>${modulesBundleText}${closeScriptTag}`
   );
   htmlText = htmlText.replace(
     new RegExp(`<script src="app\\.js[^"]*">${closeScriptTag}`),
-    () => `<script>\n${jsText}\n${closeScriptTag}`
+    () => `<script>${reportsBundleText}${closeScriptTag}\n  <script>\n${jsText}\n${closeScriptTag}`
   );
   return htmlText;
 }
@@ -8190,12 +8348,6 @@ if (btnModalCopySingleFile) {
       btnModalCopySingleFile.textContent = originalText;
     }
   });
-}
-
-if (typeof window !== "undefined") {
-  setTimeout(() => {
-    prepareSingleFileOfflinePayload().catch(() => {});
-  }, 1500);
 }
 
 if (btnTriggerPwaInstall) {
@@ -9667,14 +9819,6 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           }
         } catch {}
       }
-      if (!hasLocalOfflinePackage) {
-        try {
-          const built = await prepareSingleFileOfflinePayload();
-          if (built && built.blobUrl) {
-            hasLocalOfflinePackage = true;
-          }
-        } catch {}
-      }
 
       if (hasLocalOfflinePackage) {
         checks.push({
@@ -9682,7 +9826,7 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           label: "Pacchetto offline (spese.html)",
           detail: speseRes.authBlocked
             ? "Pronto localmente nel browser (il proxy blocca il percorso diretto, ma puoi scaricarlo dai pulsanti dell'app)."
-            : "Pacchetto offline assemblato e pronto localmente nel browser.",
+            : "Pacchetto offline pronto localmente nel browser.",
         });
       } else if (speseRes.authBlocked) {
         checks.push({
@@ -9695,13 +9839,11 @@ async function runConnectionDiagnostics(showFeedbackToast = false) {
           "Il download diretto di spese.html è limitato dai cookie/proxy su questo browser: usa 'Copia file HTML' o apri in una nuova scheda."
         );
       } else {
-        hasCriticalFailure = true;
         checks.push({
-          level: "fail",
+          level: "ok",
           label: "Pacchetto offline (spese.html)",
-          detail: "File non raggiungibile dal server e non ancora in cache locale.",
+          detail: "Verrà assemblato su richiesta al clic su Scarica App.",
         });
-        warnings.push("Il file spese.html non risulta raggiungibile dal server locale.");
       }
     }
   }
@@ -9873,6 +10015,9 @@ function initConnectionMonitor() {
 
   window.addEventListener("online", () => {
     runConnectionDiagnostics(false).catch(() => {});
+    if (isHttpProtocol() && !firebaseSyncWired) {
+      ensureCloudSyncReady().catch(() => {});
+    }
   });
   window.addEventListener("offline", () => {
     connectionWarningDismissed = false;
@@ -10727,9 +10872,9 @@ function readWeatherSettings() {
 }
 
 function saveWeatherSettings(settings) {
-  try {
-    localStorage.setItem(WEATHER_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  } catch {}
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey(WEATHER_SETTINGS_STORAGE_KEY, settings, { syncCloud: true });
 }
 
 function formatWeatherTemp(tempC, settings, includeUnit = true) {
@@ -10793,9 +10938,9 @@ function readSavedWeatherLocation() {
 }
 
 function saveWeatherLocation(loc) {
-  try {
-    localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(loc));
-  } catch {}
+  preferencesUpdatedAt = Date.now();
+  persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+  persistAppKey(WEATHER_STORAGE_KEY, loc, { syncCloud: true });
 }
 
 function getWeatherFallbackEmoji(conditionType, isDaytime) {
@@ -11740,6 +11885,951 @@ function initIndexWeatherWidget() {
 }
 
 // ==============================================================================
+// 13F. BUDGET CATEGORIA, SPESE RICORRENTI, SPESE RAPIDE 1-TAP, INDEXEDDB & SYNC
+// ==============================================================================
+const categoryBudgetsBarsEl = document.getElementById("category-budgets-bars");
+const categoryBudgetsFormEl = document.getElementById("category-budgets-form");
+const btnToggleBudgetEditor = document.getElementById("btn-toggle-budget-editor");
+const categoryBudgetsSubtitleEl = document.getElementById("category-budgets-subtitle");
+
+const recurringExpenseFormEl = document.getElementById("recurring-expense-form");
+const recExpDescInput = document.getElementById("rec-exp-desc");
+const recExpStoreInput = document.getElementById("rec-exp-store");
+const recExpAmountInput = document.getElementById("rec-exp-amount");
+const recExpCategorySelect = document.getElementById("rec-exp-category");
+const recExpFrequencySelect = document.getElementById("rec-exp-frequency");
+const recExpDayInput = document.getElementById("rec-exp-day");
+const recExpDayLabel = document.getElementById("rec-exp-day-label");
+const recurringExpensesListEl = document.getElementById("recurring-expenses-list");
+const recurringExpensesEmptyEl = document.getElementById("recurring-expenses-empty");
+const btnRunRecurringNow = document.getElementById("btn-run-recurring-now");
+
+const indexQuickPresetsBarEl = document.getElementById("index-quick-presets-bar");
+const btnToggleQuickPresetsEditor = document.getElementById("btn-toggle-quick-presets-editor");
+const quickPresetsEditorEl = document.getElementById("quick-presets-editor");
+const quickPresetsManageListEl = document.getElementById("quick-presets-manage-list");
+const btnResetQuickPresets = document.getElementById("btn-reset-quick-presets");
+const qpIconInput = document.getElementById("qp-icon");
+const qpLabelInput = document.getElementById("qp-label");
+const qpAmountInput = document.getElementById("qp-amount");
+const qpCategorySelect = document.getElementById("qp-category");
+const qpStoreInput = document.getElementById("qp-store");
+
+const btnCloudSync = document.getElementById("btn-cloud-sync");
+const cloudSyncBtnLabel = document.getElementById("cloud-sync-btn-label");
+const cloudSyncOverlay = document.getElementById("cloud-sync-overlay");
+const cloudSyncCloseBtn = document.getElementById("cloud-sync-close-btn");
+const cloudSyncDoneBtn = document.getElementById("cloud-sync-done-btn");
+const cloudSyncAccountTitle = document.getElementById("cloud-sync-account-title");
+const cloudSyncAccountSubtitle = document.getElementById("cloud-sync-account-subtitle");
+const cloudSyncStateBadge = document.getElementById("cloud-sync-state-badge");
+const cloudSyncLastSync = document.getElementById("cloud-sync-last-sync");
+const cloudSyncErrorBox = document.getElementById("cloud-sync-error-box");
+const btnCloudGoogleSignin = document.getElementById("btn-cloud-google-signin");
+const btnCloudSyncNow = document.getElementById("btn-cloud-sync-now");
+const btnCloudSignout = document.getElementById("btn-cloud-signout");
+
+function normalizeCategoryBudgetsLocal(raw) {
+  if (typeof window !== "undefined" && window.AppEnhancements?.normalizeCategoryBudgets) {
+    return window.AppEnhancements.normalizeCategoryBudgets(raw);
+  }
+  const cats = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
+  const out = {};
+  cats.forEach((c) => {
+    const n = Number(raw?.[c]);
+    out[c] = Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+  });
+  return out;
+}
+
+let categoryBudgets = (() => {
+  try {
+    const raw = localStorage.getItem(CATEGORY_BUDGETS_KEY);
+    return normalizeCategoryBudgetsLocal(raw ? JSON.parse(raw) : {});
+  } catch {
+    return normalizeCategoryBudgetsLocal({});
+  }
+})();
+
+let recurringExpenses = (() => {
+  try {
+    const raw = localStorage.getItem(RECURRING_EXPENSES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+})();
+
+let quickPresets = (() => {
+  const defaults =
+    typeof window !== "undefined" && Array.isArray(window.AppEnhancements?.DEFAULT_QUICK_PRESETS)
+      ? window.AppEnhancements.DEFAULT_QUICK_PRESETS
+      : [];
+  try {
+    const raw = localStorage.getItem(QUICK_PRESETS_KEY);
+    if (raw === null) return defaults.map((p) => ({ ...p }));
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : defaults.map((p) => ({ ...p }));
+  } catch {
+    return defaults.map((p) => ({ ...p }));
+  }
+})();
+
+function saveCategoryBudgets() {
+  categoryBudgetsUpdatedAt = Date.now();
+  persistAppKey(CATEGORY_BUDGETS_UPDATED_AT_KEY, categoryBudgetsUpdatedAt, { syncCloud: false });
+  persistAppKey(CATEGORY_BUDGETS_KEY, categoryBudgets, { syncCloud: true });
+}
+
+function saveRecurringExpenses() {
+  persistAppKey(RECURRING_EXPENSES_KEY, recurringExpenses, { syncCloud: true });
+}
+
+function saveQuickPresets() {
+  persistAppKey(QUICK_PRESETS_KEY, quickPresets, { syncCloud: true });
+}
+
+function getCurrentMonthExpensesList() {
+  const monthKey = getTodayDateString().slice(0, 7);
+  return (Array.isArray(expenseHistory) ? expenseHistory : []).filter(
+    (exp) => getExpenseDateInfo(exp).monthKey === monthKey
+  );
+}
+
+function getCategoryBudgetStatsForMonth() {
+  const monthExps = getCurrentMonthExpensesList();
+  if (typeof window !== "undefined" && window.AppEnhancements?.computeCategoryBudgetStats) {
+    return window.AppEnhancements.computeCategoryBudgetStats(categoryBudgets, monthExps);
+  }
+  return [];
+}
+
+function getCategoryBudgetAlertMessage(category) {
+  const stats = getCategoryBudgetStatsForMonth();
+  const match = stats.find((s) => s.category === category);
+  if (!match || match.budget <= 0) return "";
+  if (match.status === "exceeded") {
+    return `⚠️ Budget ${category} superato: € ${match.spent.toFixed(2)} / € ${match.budget.toFixed(2)}!`;
+  }
+  if (match.status === "warning") {
+    return `⚠️ Sei al ${match.rawPct}% del budget ${category} (€ ${match.spent.toFixed(2)} / € ${match.budget.toFixed(2)}).`;
+  }
+  return "";
+}
+
+function renderCategoryBudgets() {
+  const cats = ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"];
+  cats.forEach((cat) => {
+    const inp = document.getElementById(`budget-input-${cat}`);
+    if (inp && document.activeElement !== inp) {
+      inp.value = categoryBudgets[cat] > 0 ? String(categoryBudgets[cat]) : "";
+    }
+  });
+
+  if (!categoryBudgetsBarsEl) return;
+  const stats = getCategoryBudgetStatsForMonth();
+  const configured = stats.filter((s) => s.budget > 0);
+  const currentMonthLabel = formatMonthKeyLabel(getTodayDateString().slice(0, 7));
+  if (categoryBudgetsSubtitleEl) {
+    categoryBudgetsSubtitleEl.textContent =
+      configured.length > 0
+        ? `Monitoraggio spese di ${currentMonthLabel} rispetto ai limiti impostati`
+        : `Imposta un limite mensile per tenere sotto controllo le spese di ${currentMonthLabel}`;
+  }
+
+  if (configured.length === 0) {
+    categoryBudgetsBarsEl.innerHTML = `<div class="section-hint">Nessun limite impostato. Premi <strong>"✏️ Imposta Budget"</strong> per definire i tetti mensili per categoria.</div>`;
+    return;
+  }
+
+  categoryBudgetsBarsEl.innerHTML = "";
+  configured.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "category-budget-row";
+    const statusClass =
+      item.status === "exceeded" ? "is-exceeded" : item.status === "warning" ? "is-warning" : "";
+    const statusLabel =
+      item.status === "exceeded"
+        ? `Superato (+€ ${Math.abs(item.remaining).toFixed(2)})`
+        : item.status === "warning"
+        ? `${item.rawPct}% · Quasi al limite`
+        : `${item.rawPct}% · Rimangono € ${item.remaining.toFixed(2)}`;
+    row.innerHTML = `
+      <div class="category-budget-row-top">
+        <span>${escapeHtml(item.category)}</span>
+        <span class="category-budget-amounts ${statusClass}">€ ${item.spent.toFixed(2)} / € ${item.budget.toFixed(2)} (${escapeHtml(statusLabel)})</span>
+      </div>
+      <div class="category-budget-track">
+        <div class="category-budget-fill ${statusClass}" style="width: ${item.pct}%;"></div>
+      </div>
+    `;
+    categoryBudgetsBarsEl.appendChild(row);
+  });
+}
+
+if (btnToggleBudgetEditor && categoryBudgetsFormEl) {
+  btnToggleBudgetEditor.addEventListener("click", () => {
+    const isOpen = categoryBudgetsFormEl.style.display !== "none";
+    categoryBudgetsFormEl.style.display = isOpen ? "none" : "flex";
+    btnToggleBudgetEditor.setAttribute("aria-expanded", isOpen ? "false" : "true");
+    btnToggleBudgetEditor.textContent = isOpen ? "✏️ Imposta Budget" : "Chiudi ▴";
+  });
+}
+
+if (categoryBudgetsFormEl) {
+  categoryBudgetsFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const next = {};
+    ["Alimentari", "Trasporti", "Svago", "Casa", "Altro"].forEach((cat) => {
+      const inp = document.getElementById(`budget-input-${cat}`);
+      const val = parseFloat(inp?.value || "0");
+      next[cat] = Number.isFinite(val) && val > 0 ? Math.round(val * 100) / 100 : 0;
+    });
+    categoryBudgets = normalizeCategoryBudgetsLocal(next);
+    saveCategoryBudgets();
+    renderCategoryBudgets();
+    categoryBudgetsFormEl.style.display = "none";
+    if (btnToggleBudgetEditor) {
+      btnToggleBudgetEditor.setAttribute("aria-expanded", "false");
+      btnToggleBudgetEditor.textContent = "✏️ Imposta Budget";
+    }
+    showToast("Budget mensili per categoria salvati.");
+  });
+}
+
+function updateRecurringDayLabel() {
+  if (!recExpDayLabel || !recExpDayInput || !recExpFrequencySelect) return;
+  if (recExpFrequencySelect.value === "Settimanale") {
+    recExpDayLabel.textContent = "Giorno settimana (1=Lun ... 7=Dom)";
+    recExpDayInput.max = "7";
+    if (Number(recExpDayInput.value) > 7) recExpDayInput.value = "1";
+  } else {
+    recExpDayLabel.textContent = "Giorno del mese (1-31)";
+    recExpDayInput.max = "31";
+  }
+}
+
+if (recExpFrequencySelect) {
+  recExpFrequencySelect.addEventListener("change", updateRecurringDayLabel);
+}
+
+function renderRecurringExpenses() {
+  if (!recurringExpensesListEl || !recurringExpensesEmptyEl) return;
+  recurringExpensesListEl.innerHTML = "";
+
+  if (!Array.isArray(recurringExpenses) || recurringExpenses.length === 0) {
+    recurringExpensesEmptyEl.style.display = "block";
+    return;
+  }
+  recurringExpensesEmptyEl.style.display = "none";
+
+  const weekdayNames = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+  recurringExpenses.forEach((rule) => {
+    const li = document.createElement("li");
+    li.className = `recurring-expense-item ${rule.active === false ? "is-paused" : ""}`;
+    const whenText =
+      rule.frequency === "Settimanale"
+        ? `Ogni settimana (${weekdayNames[(Number(rule.dayOfMonth || 1) - 1) % 7] || "Lun"})`
+        : `Ogni mese il giorno ${Number(rule.dayOfMonth || 1)}`;
+    const lastText = rule.lastAppliedKey ? ` · Ultima: ${rule.lastAppliedKey}` : "";
+
+    const infoDiv = document.createElement("div");
+    infoDiv.className = "recurring-expense-info";
+    infoDiv.innerHTML = `
+      <span class="recurring-expense-title">${escapeHtml(rule.description)}</span>
+      <span class="recurring-expense-meta">${escapeHtml(rule.category)}${rule.store ? ` · ${escapeHtml(rule.store)}` : ""} · ${escapeHtml(whenText)}${escapeHtml(lastText)}</span>
+    `;
+
+    const rightDiv = document.createElement("div");
+    rightDiv.className = "recurring-expense-right";
+
+    const amountSpan = document.createElement("span");
+    amountSpan.className = "recurring-expense-amount";
+    amountSpan.textContent = `€ ${Number(rule.amount || 0).toFixed(2)}`;
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "btn-outline btn-sm-export";
+    toggleBtn.textContent = rule.active === false ? "▶ Riprendi" : "⏸ Pausa";
+    toggleBtn.addEventListener("click", () => {
+      recurringExpenses = recurringExpenses.map((r) =>
+        r.id === rule.id ? { ...r, active: r.active === false, updatedAt: Date.now() } : r
+      );
+      saveRecurringExpenses();
+      renderRecurringExpenses();
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-delete";
+    delBtn.title = "Elimina spesa ricorrente";
+    delBtn.textContent = "✕";
+    delBtn.addEventListener("click", () => {
+      showConfirm(`Vuoi eliminare la spesa ricorrente "${rule.description}"?`, () => {
+        recurringExpenses = recurringExpenses.filter((r) => r.id !== rule.id);
+        saveRecurringExpenses();
+        notifyCloudDelete("recurringExpenses", rule.id);
+        renderRecurringExpenses();
+        showToast("Spesa ricorrente eliminata.");
+      });
+    });
+
+    rightDiv.appendChild(amountSpan);
+    rightDiv.appendChild(toggleBtn);
+    rightDiv.appendChild(delBtn);
+    li.appendChild(infoDiv);
+    li.appendChild(rightDiv);
+    recurringExpensesListEl.appendChild(li);
+  });
+}
+
+function runDueRecurringExpensesCheck(manualTrigger = false) {
+  if (typeof window === "undefined" || !window.AppEnhancements?.evaluateDueRecurringExpenses) {
+    return 0;
+  }
+  const { updatedList, generatedExpenses } = window.AppEnhancements.evaluateDueRecurringExpenses(
+    recurringExpenses,
+    new Date()
+  );
+  if (generatedExpenses.length === 0) {
+    if (manualTrigger) {
+      showToast("Nessuna nuova spesa ricorrente da registrare oggi.");
+    }
+    return 0;
+  }
+
+  recurringExpenses = updatedList;
+  saveRecurringExpenses();
+
+  generatedExpenses.forEach((exp) => {
+    expenses.unshift(exp);
+    expenseHistory.unshift(exp);
+  });
+  saveExpenses();
+  saveExpenseHistory();
+
+  renderExpenses();
+  renderRecurringExpenses();
+  if (tabReportsView.classList.contains("active")) {
+    renderReports();
+  }
+
+  const alertedCat = generatedExpenses[0]?.category;
+  const budgetMsg = alertedCat ? getCategoryBudgetAlertMessage(alertedCat) : "";
+  showToast(
+    budgetMsg ||
+      `🔁 ${generatedExpenses.length} ${
+        generatedExpenses.length === 1 ? "spesa ricorrente registrata" : "spese ricorrenti registrate"
+      } automaticamente.`
+  );
+  return generatedExpenses.length;
+}
+
+if (recurringExpenseFormEl) {
+  recurringExpenseFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const desc = recExpDescInput?.value.trim() || "";
+    const store = recExpStoreInput?.value.trim() || "";
+    const amount = parseFloat(recExpAmountInput?.value || "0");
+    const category = recExpCategorySelect?.value || "Casa";
+    const frequency = recExpFrequencySelect?.value === "Settimanale" ? "Settimanale" : "Mensile";
+    const maxDay = frequency === "Settimanale" ? 7 : 31;
+    const dayOfMonth = Math.min(maxDay, Math.max(1, parseInt(recExpDayInput?.value || "1", 10) || 1));
+
+    if (!desc || !Number.isFinite(amount) || amount <= 0) {
+      showToast("Inserisci descrizione e importo valido per la spesa ricorrente.");
+      return;
+    }
+
+    const now = Date.now();
+    recurringExpenses.unshift({
+      id: now + Math.floor(Math.random() * 1000),
+      description: desc,
+      store,
+      category,
+      amount: Math.round(amount * 100) / 100,
+      frequency,
+      dayOfMonth,
+      active: true,
+      lastAppliedKey: "",
+      updatedAt: now,
+    });
+    saveRecurringExpenses();
+    recurringExpenseFormEl.reset();
+    if (recExpDayInput) recExpDayInput.value = "1";
+    updateRecurringDayLabel();
+    renderRecurringExpenses();
+    showToast("Spesa ricorrente aggiunta.");
+  });
+}
+
+if (btnRunRecurringNow) {
+  btnRunRecurringNow.addEventListener("click", () => {
+    runDueRecurringExpensesCheck(true);
+  });
+}
+
+function triggerQuickPresetExpense(preset) {
+  if (!preset) return;
+  const amount = Math.round(Number(preset.amount || 0) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) return;
+
+  const now = Date.now();
+  const newExp = {
+    id: now + Math.floor(Math.random() * 100),
+    description: preset.description || preset.label || "Spesa rapida",
+    quantity: 1,
+    store: preset.store || "",
+    amount,
+    category: preset.category || "Altro",
+    tags: [],
+    date: new Date().toLocaleDateString("it-IT"),
+    updatedAt: now,
+  };
+
+  expenses.unshift(newExp);
+  expenseHistory.unshift(newExp);
+  saveExpenses();
+  saveExpenseHistory();
+  renderExpenses();
+  if (tabReportsView.classList.contains("active")) {
+    renderReports();
+  }
+
+  const budgetMsg = getCategoryBudgetAlertMessage(newExp.category);
+  showToast(budgetMsg || `⚡ Registrato: ${preset.label} (€ ${amount.toFixed(2)})`);
+}
+
+function renderQuickPresets() {
+  if (indexQuickPresetsBarEl) {
+    indexQuickPresetsBarEl.innerHTML = "";
+    if (!Array.isArray(quickPresets) || quickPresets.length === 0) {
+      indexQuickPresetsBarEl.innerHTML =
+        '<span class="section-hint">Nessun pulsante rapido configurato. Premi "⚙️ Personalizza" per aggiungerne uno.</span>';
+    } else {
+      quickPresets.forEach((preset) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quick-preset-tap-btn";
+        btn.title = `${preset.description || preset.label} (${preset.category}) — Clicca per registrare subito`;
+        btn.innerHTML = `
+          <span>${escapeHtml(preset.icon || "⚡")}</span>
+          <span>${escapeHtml(preset.label)}</span>
+          <span class="quick-preset-amount">€ ${Number(preset.amount || 0).toFixed(2)}</span>
+        `;
+        btn.addEventListener("click", () => triggerQuickPresetExpense(preset));
+        indexQuickPresetsBarEl.appendChild(btn);
+      });
+    }
+  }
+
+  if (quickPresetsManageListEl) {
+    quickPresetsManageListEl.innerHTML = "";
+    (quickPresets || []).forEach((preset) => {
+      const li = document.createElement("li");
+      li.className = "quick-preset-manage-item";
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent = `${preset.icon || "⚡"} ${preset.label} — € ${Number(
+        preset.amount || 0
+      ).toFixed(2)} (${preset.category}${preset.store ? ` · ${preset.store}` : ""})`;
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-delete";
+      delBtn.textContent = "✕";
+      delBtn.title = "Rimuovi pulsante rapido";
+      delBtn.addEventListener("click", () => {
+        quickPresets = quickPresets.filter((p) => p.id !== preset.id);
+        saveQuickPresets();
+        notifyCloudDelete("quickPresets", preset.id);
+        renderQuickPresets();
+        showToast("Pulsante rapido rimosso.");
+      });
+      li.appendChild(labelSpan);
+      li.appendChild(delBtn);
+      quickPresetsManageListEl.appendChild(li);
+    });
+  }
+}
+
+if (btnToggleQuickPresetsEditor && quickPresetsEditorEl) {
+  btnToggleQuickPresetsEditor.addEventListener("click", () => {
+    const isOpen = quickPresetsEditorEl.style.display !== "none";
+    quickPresetsEditorEl.style.display = isOpen ? "none" : "flex";
+    btnToggleQuickPresetsEditor.setAttribute("aria-expanded", isOpen ? "false" : "true");
+    btnToggleQuickPresetsEditor.textContent = isOpen ? "⚙️ Personalizza" : "Chiudi ▴";
+  });
+}
+
+if (quickPresetsEditorEl) {
+  quickPresetsEditorEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const label = qpLabelInput?.value.trim() || "";
+    const amount = parseFloat(qpAmountInput?.value || "0");
+    if (!label || !Number.isFinite(amount) || amount <= 0) {
+      showToast("Inserisci un'etichetta e un importo valido.");
+      return;
+    }
+    const now = Date.now();
+    quickPresets.push({
+      id: now + Math.floor(Math.random() * 1000),
+      icon: (qpIconInput?.value.trim() || "⚡").slice(0, 4),
+      label,
+      description: label,
+      store: qpStoreInput?.value.trim() || "",
+      category: qpCategorySelect?.value || "Alimentari",
+      amount: Math.round(amount * 100) / 100,
+      updatedAt: now,
+    });
+    saveQuickPresets();
+    quickPresetsEditorEl.reset();
+    if (qpIconInput) qpIconInput.value = "⚡";
+    renderQuickPresets();
+    showToast("Pulsante rapido aggiunto.");
+  });
+}
+
+if (btnResetQuickPresets) {
+  btnResetQuickPresets.addEventListener("click", () => {
+    const defaults =
+      typeof window !== "undefined" && Array.isArray(window.AppEnhancements?.DEFAULT_QUICK_PRESETS)
+        ? window.AppEnhancements.DEFAULT_QUICK_PRESETS
+        : [];
+    const oldIds = (quickPresets || []).map((p) => p.id);
+    quickPresets = defaults.map((p) => ({ ...p, updatedAt: Date.now() }));
+    saveQuickPresets();
+    oldIds.forEach((id) => {
+      if (!quickPresets.some((q) => q.id === id)) {
+        notifyCloudDelete("quickPresets", id);
+      }
+    });
+    renderQuickPresets();
+    showToast("Pulsanti rapidi predefiniti ripristinati.");
+  });
+}
+
+function getCloudSyncSnapshot() {
+  const wSettings = typeof readWeatherSettings === "function" ? readWeatherSettings() : DEFAULT_WEATHER_SETTINGS;
+  const wLoc = typeof readSavedWeatherLocation === "function" ? readSavedWeatherLocation() : {};
+  const currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  const hiddenBlocks = Object.entries(indexLayoutConfig?.visible || {})
+    .filter(([, visible]) => visible === false)
+    .map(([key]) => key);
+
+  return {
+    shoppingList,
+    expenses,
+    expenseHistory,
+    remindersList,
+    remindersArchive,
+    notesList,
+    recurringExpenses,
+    quickPresets,
+    categoryBudgets: {
+      ...categoryBudgets,
+      updatedAt: categoryBudgetsUpdatedAt || Date.now(),
+    },
+    preferences: {
+      theme: currentTheme,
+      weatherCity: wLoc?.city || wLoc?.label || "",
+      weatherTempUnit: wSettings?.tempUnit === "F" ? "F" : "C",
+      weatherWindUnit: wSettings?.windUnit === "ms" ? "ms" : "kmh",
+      monthlyIncome: Number(savingsPlan?.monthlyIncome || 0),
+      savingsGoalName: savingsPlan?.goalName || "",
+      savingsGoalTarget: Number(savingsPlan?.targetAmount || 0),
+      indexOrder: Array.isArray(indexLayoutConfig?.order)
+        ? indexLayoutConfig.order
+        : ["weather", "quickActions", "reminders", "notes"],
+      hiddenIndexBlocks: hiddenBlocks,
+      updatedAt: preferencesUpdatedAt || Date.now(),
+    },
+  };
+}
+
+function applyCloudMergedSnapshot(merged) {
+  if (!merged || typeof merged !== "object") return;
+  suppressCloudSyncPush = true;
+  try {
+    if (Array.isArray(merged.shoppingList)) {
+      shoppingList = merged.shoppingList;
+      persistAppKey("shopping_list", shoppingList, { syncCloud: false });
+    }
+    if (Array.isArray(merged.expenses)) {
+      expenses = merged.expenses;
+      persistAppKey("current_expenses", expenses, { syncCloud: false });
+      persistAppKey("expenses", expenses, { syncCloud: false });
+    }
+    if (Array.isArray(merged.expenseHistory)) {
+      expenseHistory = merged.expenseHistory;
+      persistAppKey("expense_history", expenseHistory, { syncCloud: false });
+    }
+    if (Array.isArray(merged.remindersList)) {
+      remindersList = merged.remindersList;
+      persistAppKey("reminders_list", remindersList, { syncCloud: false });
+    }
+    if (Array.isArray(merged.remindersArchive)) {
+      remindersArchive = merged.remindersArchive;
+      persistAppKey("reminders_archive", remindersArchive, { syncCloud: false });
+    }
+    if (Array.isArray(merged.notesList)) {
+      notesList = merged.notesList;
+      syncNotesWithServiceWorker("sync");
+      if (window.AppLocalDB?.set) window.AppLocalDB.set("notes_list", notesList).catch(() => {});
+      try {
+        localStorage.setItem("notes_list", JSON.stringify(notesList));
+      } catch {
+        try {
+          localStorage.setItem("notes_list", JSON.stringify(compactNotesForLocalStorage(notesList)));
+        } catch {}
+      }
+    }
+    if (Array.isArray(merged.recurringExpenses)) {
+      recurringExpenses = merged.recurringExpenses;
+      persistAppKey(RECURRING_EXPENSES_KEY, recurringExpenses, { syncCloud: false });
+    }
+    if (Array.isArray(merged.quickPresets) && merged.quickPresets.length > 0) {
+      quickPresets = merged.quickPresets;
+      persistAppKey(QUICK_PRESETS_KEY, quickPresets, { syncCloud: false });
+    }
+    if (merged.categoryBudgets && typeof merged.categoryBudgets === "object") {
+      categoryBudgets = normalizeCategoryBudgetsLocal(merged.categoryBudgets);
+      categoryBudgetsUpdatedAt = Number(merged.categoryBudgets.clientUpdatedAt || Date.now());
+      persistAppKey(CATEGORY_BUDGETS_UPDATED_AT_KEY, categoryBudgetsUpdatedAt, { syncCloud: false });
+      persistAppKey(CATEGORY_BUDGETS_KEY, categoryBudgets, { syncCloud: false });
+    }
+
+    if (merged.preferences && typeof merged.preferences === "object") {
+      const rp = merged.preferences;
+      const remoteTs = Number(rp.clientUpdatedAt || 0);
+      if (remoteTs >= preferencesUpdatedAt) {
+        preferencesUpdatedAt = remoteTs;
+        persistAppKey(PREFS_UPDATED_AT_KEY, preferencesUpdatedAt, { syncCloud: false });
+        if (rp.theme === "dark" || rp.theme === "light") {
+          applyThemePreference(rp.theme, false);
+          persistAppKey(THEME_STORAGE_KEY, rp.theme, { syncCloud: false });
+        }
+        savingsPlan = {
+          ...savingsPlan,
+          goalName: typeof rp.savingsGoalName === "string" ? rp.savingsGoalName : savingsPlan.goalName,
+          targetAmount:
+            typeof rp.savingsGoalTarget === "number" ? rp.savingsGoalTarget : savingsPlan.targetAmount,
+          monthlyIncome:
+            typeof rp.monthlyIncome === "number" ? rp.monthlyIncome : savingsPlan.monthlyIncome,
+        };
+        persistAppKey("savings_plan", savingsPlan, { syncCloud: false });
+        populateSavingsFormFromState();
+
+        if (Array.isArray(rp.indexOrder) && rp.indexOrder.length > 0) {
+          const hiddenSet = new Set(Array.isArray(rp.hiddenIndexBlocks) ? rp.hiddenIndexBlocks : []);
+          const nextVis = { weather: true, quickActions: true, reminders: true, notes: true };
+          Object.keys(nextVis).forEach((k) => {
+            nextVis[k] = !hiddenSet.has(k);
+          });
+          indexLayoutConfig = sanitizeIndexLayoutConfig({
+            order: rp.indexOrder,
+            visible: nextVis,
+          });
+          persistAppKey(INDEX_LAYOUT_STORAGE_KEY, indexLayoutConfig, { syncCloud: false });
+          applyIndexLayoutConfig();
+          renderIndexConfigList();
+        }
+      }
+    }
+
+    renderShoppingList();
+    renderExpenses();
+    renderReminders();
+    renderNotes();
+    renderCategoryBudgets();
+    renderRecurringExpenses();
+    renderQuickPresets();
+    renderSavingsCalculator();
+    renderIndexOverview();
+    if (tabReportsView.classList.contains("active")) {
+      renderReports();
+    }
+  } finally {
+    suppressCloudSyncPush = false;
+  }
+}
+
+function formatCloudSyncErrorMessage(rawError) {
+  if (!rawError) return "";
+  const rawStr = String(rawError);
+  let extracted = rawStr;
+  if (rawStr.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(rawStr);
+      if (parsed && typeof parsed.error === "string") {
+        extracted = parsed.error;
+      }
+    } catch {}
+  }
+  const lower = extracted.toLowerCase();
+  if (lower.includes("unavailable") || lower.includes("offline") || lower.includes("network")) {
+    return "Connessione al cloud temporaneamente non disponibile. I dati restano salvati in locale e si sincronizzeranno al ripristino della rete.";
+  }
+  return extracted;
+}
+
+function updateCloudSyncUi(status) {
+  if (!status) return;
+  const user = status.user;
+  const state = status.syncState || "local";
+
+  if (btnCloudSync) {
+    btnCloudSync.classList.remove("is-synced", "is-syncing", "is-error");
+    if (user) {
+      if (state === "syncing") btnCloudSync.classList.add("is-syncing");
+      else if (state === "error") btnCloudSync.classList.add("is-error");
+      else btnCloudSync.classList.add("is-synced");
+    }
+  }
+  if (cloudSyncBtnLabel) {
+    if (!user) cloudSyncBtnLabel.textContent = "Sync";
+    else if (state === "syncing") cloudSyncBtnLabel.textContent = "Sync...";
+    else if (state === "error") cloudSyncBtnLabel.textContent = "Errore";
+    else cloudSyncBtnLabel.textContent = "Attivo";
+  }
+
+  if (cloudSyncAccountTitle) {
+    cloudSyncAccountTitle.textContent = user
+      ? user.displayName || user.email || "Account Google connesso"
+      : "Modalità solo locale";
+  }
+  if (cloudSyncAccountSubtitle) {
+    cloudSyncAccountSubtitle.textContent = user
+      ? user.email || "Sincronizzazione cloud attiva tra dispositivi"
+      : "I dati restano sul dispositivo in IndexedDB finché non accedi con Google.";
+  }
+  if (cloudSyncStateBadge) {
+    cloudSyncStateBadge.className = "cloud-sync-pill";
+    if (!user) {
+      cloudSyncStateBadge.classList.add("is-local");
+      cloudSyncStateBadge.textContent = "Solo Locale";
+    } else if (state === "syncing") {
+      cloudSyncStateBadge.classList.add("is-syncing");
+      cloudSyncStateBadge.textContent = "Sincronizzazione...";
+    } else if (state === "error") {
+      cloudSyncStateBadge.classList.add("is-error");
+      cloudSyncStateBadge.textContent = "Errore Sync";
+    } else {
+      cloudSyncStateBadge.classList.add("is-synced");
+      cloudSyncStateBadge.textContent = "Sincronizzato ✓";
+    }
+  }
+  if (cloudSyncLastSync) {
+    cloudSyncLastSync.textContent = status.lastSyncAt
+      ? `Ultimo aggiornamento cloud: ${new Date(status.lastSyncAt).toLocaleString("it-IT")}`
+      : user
+      ? "In attesa della prima sincronizzazione..."
+      : "Nessuna sincronizzazione cloud attiva.";
+  }
+  if (cloudSyncErrorBox) {
+    const cleanErr = formatCloudSyncErrorMessage(status.lastSyncError);
+    if (cleanErr) {
+      cloudSyncErrorBox.style.display = "block";
+      cloudSyncErrorBox.textContent = `Dettaglio: ${cleanErr}`;
+    } else {
+      cloudSyncErrorBox.style.display = "none";
+      cloudSyncErrorBox.textContent = "";
+    }
+  }
+
+  if (btnCloudGoogleSignin) btnCloudGoogleSignin.style.display = user ? "none" : "inline-flex";
+  if (btnCloudSyncNow) btnCloudSyncNow.style.display = user ? "inline-flex" : "none";
+  if (btnCloudSignout) btnCloudSignout.style.display = user ? "inline-flex" : "none";
+}
+
+let firebaseSyncWired = false;
+let firebaseSyncReadyPromise = null;
+async function ensureCloudSyncReady() {
+  if (!isHttpProtocol()) return null;
+  if (window.AppFirebaseSync && firebaseSyncWired) return window.AppFirebaseSync;
+  if (firebaseSyncReadyPromise) return firebaseSyncReadyPromise;
+  firebaseSyncReadyPromise = (async () => {
+    if (!window.AppFirebaseSync && window.AppEnhancements?.ensureFirebaseSyncLoaded) {
+      await window.AppEnhancements.ensureFirebaseSyncLoaded(APP_ASSET_VERSION);
+    }
+    if (window.AppFirebaseSync && !firebaseSyncWired) {
+      firebaseSyncWired = true;
+      window.AppFirebaseSync.init({
+        getSnapshot: getCloudSyncSnapshot,
+        applyMergedSnapshot: applyCloudMergedSnapshot,
+      });
+      window.AppFirebaseSync.subscribe(updateCloudSyncUi);
+    }
+    return window.AppFirebaseSync || null;
+  })();
+  try {
+    return await firebaseSyncReadyPromise;
+  } finally {
+    firebaseSyncReadyPromise = null;
+  }
+}
+
+function openCloudSyncModal() {
+  if (!cloudSyncOverlay) return;
+  cloudSyncOverlay.style.display = "flex";
+  if (!isHttpProtocol()) {
+    updateCloudSyncUi({
+      user: null,
+      syncState: "local",
+      lastSyncAt: 0,
+      lastSyncError:
+        "La sincronizzazione Google Cloud richiede l'apertura dell'app da indirizzo web (https://) e non dal file locale spese.html.",
+    });
+    return;
+  }
+  ensureCloudSyncReady()
+    .then((fb) => {
+      if (fb) updateCloudSyncUi(fb.getStatus());
+    })
+    .catch((err) => {
+      updateCloudSyncUi({
+        user: null,
+        syncState: "error",
+        lastSyncAt: 0,
+        lastSyncError: err?.message || "Impossibile caricare il modulo Cloud Sync.",
+      });
+    });
+}
+
+function closeCloudSyncModal() {
+  if (cloudSyncOverlay) cloudSyncOverlay.style.display = "none";
+}
+
+if (btnCloudSync) btnCloudSync.addEventListener("click", openCloudSyncModal);
+if (cloudSyncCloseBtn) cloudSyncCloseBtn.addEventListener("click", closeCloudSyncModal);
+if (cloudSyncDoneBtn) cloudSyncDoneBtn.addEventListener("click", closeCloudSyncModal);
+if (cloudSyncOverlay) {
+  cloudSyncOverlay.addEventListener("click", (e) => {
+    if (e.target === cloudSyncOverlay) closeCloudSyncModal();
+  });
+}
+
+if (btnCloudGoogleSignin) {
+  btnCloudGoogleSignin.addEventListener("click", async () => {
+    try {
+      const fb = await ensureCloudSyncReady();
+      if (!fb) {
+        showToast("Cloud Sync disponibile solo online (https://).");
+        return;
+      }
+      btnCloudGoogleSignin.disabled = true;
+      await fb.signInWithGoogle();
+      showToast("Accesso Google completato! Sincronizzazione avviata.");
+    } catch (err) {
+      showToast("Accesso Google annullato o bloccato dal browser.");
+      if (cloudSyncErrorBox && err?.message) {
+        cloudSyncErrorBox.style.display = "block";
+        cloudSyncErrorBox.textContent = err.message;
+      }
+    } finally {
+      btnCloudGoogleSignin.disabled = false;
+    }
+  });
+}
+
+if (btnCloudSyncNow) {
+  btnCloudSyncNow.addEventListener("click", async () => {
+    try {
+      const fb = await ensureCloudSyncReady();
+      if (!fb) return;
+      btnCloudSyncNow.disabled = true;
+      await fb.syncNow();
+      showToast("Dati sincronizzati con successo!");
+    } catch {
+      showToast("Errore durante la sincronizzazione.");
+    } finally {
+      btnCloudSyncNow.disabled = false;
+    }
+  });
+}
+
+if (btnCloudSignout) {
+  btnCloudSignout.addEventListener("click", async () => {
+    try {
+      const fb = await ensureCloudSyncReady();
+      if (!fb) return;
+      await fb.signOutUser();
+      showToast("Account Google disconnesso. Modalità solo locale attiva.");
+    } catch {}
+  });
+}
+
+async function hydrateAppStateFromIndexedDB() {
+  if (typeof window === "undefined" || !window.AppLocalDB?.migrateAndHydrate) {
+    runDueRecurringExpensesCheck(false);
+    return;
+  }
+
+  try {
+    const idbData = await window.AppLocalDB.migrateAndHydrate(ALL_IDB_SYNC_KEYS);
+    if (idbData && typeof idbData === "object") {
+      suppressCloudSyncPush = true;
+      try {
+        if (Array.isArray(idbData.shopping_list)) shoppingList = idbData.shopping_list;
+        if (Array.isArray(idbData.current_expenses)) expenses = idbData.current_expenses;
+        if (Array.isArray(idbData.expense_history)) expenseHistory = idbData.expense_history;
+        if (Array.isArray(idbData.reminders_list)) remindersList = idbData.reminders_list;
+        if (Array.isArray(idbData.reminders_archive)) remindersArchive = idbData.reminders_archive;
+        if (Array.isArray(idbData.notes_list) && idbData.notes_list.length >= notesList.length) {
+          notesList = idbData.notes_list;
+        }
+        if (idbData.category_budgets) {
+          categoryBudgets = normalizeCategoryBudgetsLocal(idbData.category_budgets);
+        }
+        if (Number(idbData[CATEGORY_BUDGETS_UPDATED_AT_KEY]) > 0) {
+          categoryBudgetsUpdatedAt = Number(idbData[CATEGORY_BUDGETS_UPDATED_AT_KEY]);
+        }
+        if (Array.isArray(idbData.recurring_expenses)) {
+          recurringExpenses = idbData.recurring_expenses;
+        }
+        if (Array.isArray(idbData.quick_presets)) {
+          quickPresets = idbData.quick_presets;
+        }
+        if (idbData.savings_plan && typeof idbData.savings_plan === "object") {
+          savingsPlan = { ...DEFAULT_SAVINGS_PLAN, ...idbData.savings_plan };
+        }
+        if (idbData.index_layout_config && typeof idbData.index_layout_config === "object") {
+          indexLayoutConfig = sanitizeIndexLayoutConfig(idbData.index_layout_config);
+        }
+        if (idbData.app_theme_preference === "dark" || idbData.app_theme_preference === "light") {
+          applyThemePreference(idbData.app_theme_preference, false);
+        }
+        if (Number(idbData[PREFS_UPDATED_AT_KEY]) > 0) {
+          preferencesUpdatedAt = Number(idbData[PREFS_UPDATED_AT_KEY]);
+        }
+      } finally {
+        suppressCloudSyncPush = false;
+      }
+
+      renderShoppingList();
+      renderExpenses();
+      renderReminders();
+      renderNotes();
+      populateSavingsFormFromState();
+      renderSavingsCalculator();
+      applyIndexLayoutConfig();
+      renderIndexConfigList();
+      renderCategoryBudgets();
+      renderRecurringExpenses();
+      renderQuickPresets();
+      renderIndexOverview();
+    }
+  } catch {}
+
+  runDueRecurringExpensesCheck(false);
+
+  if (isHttpProtocol() && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+    setTimeout(() => {
+      ensureCloudSyncReady().catch(() => {});
+    }, 350);
+  }
+}
+
+// ==============================================================================
 // 14. AVVIO INIZIALE
 // ==============================================================================
 renderFrequentDropdowns();
@@ -11752,11 +12842,15 @@ populateSavingsFormFromState();
 renderSavingsCalculator();
 applyIndexLayoutConfig();
 renderIndexConfigList();
+renderCategoryBudgets();
+renderRecurringExpenses();
+renderQuickPresets();
 renderIndexOverview();
 initDeviceNotifications();
 fetchLiveFxRates(false);
 initConnectionMonitor();
 initIndexWeatherWidget();
+hydrateAppStateFromIndexedDB();
 
 if (typeof window !== "undefined" && window.location.hash === "#troubleshooting") {
   setTimeout(() => openTroubleshootingModal(), 150);
@@ -11771,5 +12865,6 @@ if (typeof window !== "undefined" && window.location.hash === "#troubleshooting"
     }
   } catch {}
 })();
+
 
 
