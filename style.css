@@ -2971,7 +2971,31 @@ button {
   word-break: break-word;
 }
 
-.checklist-editor-item.is-done span {
+.checklist-editor-text-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.9rem;
+  color: #1f2937;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.checklist-editor-text-input:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.checklist-editor-text-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+}
+
+.checklist-editor-item.is-done span,
+.checklist-editor-item.is-done .checklist-editor-text-input {
   text-decoration: line-through;
   color: #9ca3af;
 }
@@ -3135,13 +3159,27 @@ button {
   border-radius: 8px;
 }
 
+.note-checklist-li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
 .note-checklist-row {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
   font-size: 0.9rem;
   color: #1f2937;
   cursor: pointer;
+}
+
+.note-checklist-row span {
+  word-break: break-word;
 }
 
 .note-checklist-row input[type="checkbox"] {
@@ -3156,6 +3194,92 @@ button {
 .note-checklist-row.is-done span {
   text-decoration: line-through;
   color: #9ca3af;
+}
+
+.note-checklist-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.note-checklist-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.note-checklist-btn:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.note-checklist-btn.is-save,
+.note-checklist-btn.is-add {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.note-checklist-btn.is-save:hover,
+.note-checklist-btn.is-add:hover {
+  background: #1d4ed8;
+}
+
+.note-checklist-btn.is-delete:hover,
+.note-checklist-btn.is-cancel:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.note-checklist-inline-form,
+.note-checklist-quick-add-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.note-checklist-inline-input,
+.note-checklist-quick-add-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.88rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+}
+
+.note-checklist-inline-input:focus,
+.note-checklist-quick-add-input:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.note-checklist-quick-add-li {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.note-checklist-quick-add-input {
+  font-size: 0.84rem;
+  background: #f8fafc;
 }
 
 .note-media-grid {
@@ -4925,7 +5049,7 @@ button {
 :root[data-theme="dark"] .shopping-item,
 :root[data-theme="dark"] .reminder-item,
 :root[data-theme="dark"] .checklist-editor-item,
-:root[data-theme="dark"] .note-checklist-row,
+:root[data-theme="dark"] .note-checklist-view,
 :root[data-theme="dark"] .audio-preview-box,
 :root[data-theme="dark"] .image-preview-box,
 :root[data-theme="dark"] .download-guide-box,
@@ -5440,6 +5564,53 @@ button {
   background-color: var(--success-bg);
   color: var(--success-text);
   border-left-color: #4ade80;
+}
+
+:root[data-theme="dark"] .checklist-editor-text-input {
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .checklist-editor-text-input:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-input);
+}
+
+:root[data-theme="dark"] .checklist-editor-text-input:focus {
+  background-color: var(--bg-input);
+  border-color: var(--accent);
+}
+
+:root[data-theme="dark"] .note-checklist-row {
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .note-checklist-btn {
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .note-checklist-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .note-checklist-btn.is-save,
+:root[data-theme="dark"] .note-checklist-btn.is-add {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .note-checklist-inline-input,
+:root[data-theme="dark"] .note-checklist-quick-add-input {
+  background-color: var(--bg-input);
+  border-color: var(--border-input);
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .note-checklist-quick-add-li {
+  border-top-color: var(--border-subtle);
 }
 
 

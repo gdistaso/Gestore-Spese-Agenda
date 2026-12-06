@@ -2973,7 +2973,7 @@ if (btnExportArchiveCsv) {
 // ==============================================================================
 // 9. GESTIONE NOTE E APPUNTI MULTIMEDIALI (SCHEDA 4)
 // ==============================================================================
-const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v27";
+const SW_NOTES_CACHE_NAME = "gestore-spese-notes-v28";
 const SW_NOTES_SNAPSHOT_PATH = "/__sw_cache__/notes/snapshot.json";
 const SW_NOTES_MEDIA_PREFIX = "/__sw_cache__/notes/media/";
 
@@ -3396,13 +3396,46 @@ function createNoteComposer({ mountEl, idPrefix }) {
       li.className = `checklist-editor-item ${item.done ? "is-done" : ""}`;
       li.innerHTML = `
         <input type="checkbox" ${item.done ? "checked" : ""} aria-label="Segna completato">
-        <span>${escapeHtml(item.text)}</span>
+        <input type="text" class="checklist-editor-text-input" value="${escapeHtml(item.text || "")}" aria-label="Modifica voce elenco" autocomplete="off">
         <button type="button" class="btn-delete" title="Rimuovi voce">✕</button>
       `;
-      li.querySelector('input[type="checkbox"]').addEventListener("change", () => {
+      const checkboxEl = li.querySelector('input[type="checkbox"]');
+      const textInputEl = li.querySelector(".checklist-editor-text-input");
+      let lastNonEmptyText = String(item.text || "").trim();
+
+      checkboxEl.addEventListener("change", () => {
         checklist[idx].done = !checklist[idx].done;
         renderChecklistEditor();
       });
+
+      textInputEl.addEventListener("input", (e) => {
+        const nextVal = e.target.value;
+        checklist[idx].text = nextVal;
+        if (nextVal.trim()) {
+          lastNonEmptyText = nextVal.trim();
+        }
+      });
+
+      textInputEl.addEventListener("blur", (e) => {
+        const trimmed = e.target.value.trim();
+        if (!trimmed) {
+          checklist[idx].text = lastNonEmptyText;
+          e.target.value = lastNonEmptyText;
+        } else {
+          checklist[idx].text = trimmed;
+          lastNonEmptyText = trimmed;
+          e.target.value = trimmed;
+        }
+      });
+
+      textInputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          textInputEl.blur();
+          if (checkInputEl) checkInputEl.focus();
+        }
+      });
+
       li.querySelector(".btn-delete").addEventListener("click", () => {
         checklist.splice(idx, 1);
         renderChecklistEditor();
@@ -3680,7 +3713,9 @@ function createNoteComposer({ mountEl, idPrefix }) {
       stopRecordingInternal();
       return {
         content: textareaEl.value.trim(),
-        checklist: checklist.map((it) => ({ ...it })),
+        checklist: checklist
+          .map((it) => ({ ...it, text: String(it.text || "").trim() }))
+          .filter((it) => it.text.length > 0),
         audioData: audioData || "",
         drawingData: hasDrawing ? canvas.toDataURL("image/jpeg", 0.85) : "",
         imageData: imageData || "",
@@ -3780,6 +3815,60 @@ function getNoteSummarySnippet(note) {
   return parts.join(" · ") || "Nota";
 }
 
+let editingNoteChecklistKey = null;
+
+function buildNoteChecklistViewHtml(note) {
+  if (!note || !Array.isArray(note.checklist) || note.checklist.length === 0) return "";
+  const itemsHtml = note.checklist
+    .map((item, idx) => {
+      const rowKey = `${note.id}:${idx}`;
+      if (editingNoteChecklistKey === rowKey) {
+        return `
+          <li class="note-checklist-li is-editing">
+            <form class="note-checklist-inline-form" onsubmit="saveInlineChecklistItemEdit(event, ${note.id}, ${idx})">
+              <input
+                type="text"
+                class="note-checklist-inline-input"
+                data-check-edit="${note.id}-${idx}"
+                value="${escapeHtml(item.text || "")}"
+                aria-label="Modifica voce elenco"
+                autocomplete="off"
+                onkeydown="handleInlineChecklistEditKeydown(event)"
+              >
+              <button type="submit" class="note-checklist-btn is-save" title="Salva voce" aria-label="Salva voce">✓</button>
+              <button type="button" class="note-checklist-btn is-cancel" title="Annulla modifica" aria-label="Annulla modifica" onclick="cancelInlineChecklistItemEdit()">✕</button>
+            </form>
+          </li>
+        `;
+      }
+      return `
+        <li class="note-checklist-li">
+          <label class="note-checklist-row ${item.done ? "is-done" : ""}">
+            <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleNoteChecklistItem(${note.id}, ${idx})">
+            <span>${escapeHtml(item.text)}</span>
+          </label>
+          <div class="note-checklist-item-actions">
+            <button type="button" class="note-checklist-btn" title="Modifica voce" aria-label="Modifica voce" onclick="startInlineChecklistItemEdit(${note.id}, ${idx})">✏️</button>
+            <button type="button" class="note-checklist-btn is-delete" title="Elimina voce" aria-label="Elimina voce" onclick="deleteNoteChecklistItem(${note.id}, ${idx})">✕</button>
+          </div>
+        </li>
+      `;
+    })
+    .join("");
+
+  return `
+    <ul class="note-checklist-view">
+      ${itemsHtml}
+      <li class="note-checklist-quick-add-li">
+        <form class="note-checklist-quick-add-form" onsubmit="addInlineChecklistItemToNote(event, ${note.id})">
+          <input type="text" class="note-checklist-quick-add-input" placeholder="+ Aggiungi una voce all'elenco..." aria-label="Aggiungi voce all'elenco" autocomplete="off">
+          <button type="submit" class="note-checklist-btn is-add" title="Aggiungi voce" aria-label="Aggiungi voce">+</button>
+        </form>
+      </li>
+    </ul>
+  `;
+}
+
 function renderNotes() {
   notesTotalCountEl.textContent = notesList.length;
 
@@ -3829,22 +3918,7 @@ function renderNotes() {
       if (note.drawingData) badges.push('<span class="badge-tag">🎨 Disegno</span>');
       if (note.imageData) badges.push('<span class="badge-tag">🖼️ Immagine</span>');
 
-      const checklistHtml =
-        Array.isArray(note.checklist) && note.checklist.length > 0
-          ? `<ul class="note-checklist-view">
-              ${note.checklist
-                .map(
-                  (item, idx) => `
-                  <li>
-                    <label class="note-checklist-row ${item.done ? "is-done" : ""}">
-                      <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleNoteChecklistItem(${note.id}, ${idx})">
-                      <span>${escapeHtml(item.text)}</span>
-                    </label>
-                  </li>`
-                )
-                .join("")}
-            </ul>`
-          : "";
+      const checklistHtml = buildNoteChecklistViewHtml(note);
 
       const audioHtml = note.audioData
         ? `<audio class="note-audio-player" controls src="${escapeHtml(note.audioData)}"></audio>`
@@ -3907,6 +3981,135 @@ window.toggleNoteChecklistItem = function (noteId, itemIdx) {
   });
   saveNotes(updatedNote ? "upsert" : "sync", updatedNote);
   renderNotes();
+};
+
+window.startInlineChecklistItemEdit = function (noteId, itemIdx) {
+  editingNoteChecklistKey = `${noteId}:${itemIdx}`;
+  renderNotes();
+  setTimeout(() => {
+    const candidates = Array.from(
+      document.querySelectorAll(`[data-check-edit="${noteId}-${itemIdx}"]`)
+    );
+    const targetInput = candidates.find((el) => el.offsetParent !== null) || candidates[0];
+    if (targetInput) {
+      targetInput.focus();
+      targetInput.select();
+    }
+  }, 20);
+};
+
+window.cancelInlineChecklistItemEdit = function () {
+  editingNoteChecklistKey = null;
+  renderNotes();
+};
+
+window.handleInlineChecklistEditKeydown = function (e) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    cancelInlineChecklistItemEdit();
+  }
+};
+
+window.saveInlineChecklistItemEdit = function (e, noteId, itemIdx) {
+  if (e) e.preventDefault();
+  const formEl = e && e.target ? e.target : null;
+  const inputEl = formEl ? formEl.querySelector(".note-checklist-inline-input") : null;
+  const newText = inputEl ? inputEl.value.trim() : "";
+  if (!newText) {
+    showToast("Inserisci il testo della voce.");
+    if (inputEl) inputEl.focus();
+    return;
+  }
+
+  let updatedNote = null;
+  const prevList = [...notesList];
+  notesList = notesList.map((n) => {
+    if (n.id !== noteId || !Array.isArray(n.checklist) || !n.checklist[itemIdx]) return n;
+    const updatedChecklist = n.checklist.map((item, idx) =>
+      idx === itemIdx ? { ...item, text: newText } : item
+    );
+    updatedNote = { ...n, checklist: updatedChecklist, updatedAt: Date.now() };
+    return updatedNote;
+  });
+
+  if (!saveNotes(updatedNote ? "upsert" : "sync", updatedNote)) {
+    notesList = prevList;
+    return;
+  }
+
+  editingNoteChecklistKey = null;
+  renderNotes();
+  showToast("Voce dell'elenco aggiornata.");
+};
+
+window.deleteNoteChecklistItem = function (noteId, itemIdx) {
+  const note = notesList.find((n) => n.id === noteId);
+  if (!note || !Array.isArray(note.checklist) || !note.checklist[itemIdx]) return;
+
+  const nextChecklist = note.checklist.filter((_, idx) => idx !== itemIdx);
+  const hasOtherBody =
+    Boolean(note.content && note.content.trim()) ||
+    nextChecklist.length > 0 ||
+    Boolean(note.audioData) ||
+    Boolean(note.drawingData) ||
+    Boolean(note.imageData);
+
+  if (!hasOtherBody) {
+    showToast("Una nota deve avere almeno un contenuto (oppure elimina l'intera nota).");
+    return;
+  }
+
+  const prevList = [...notesList];
+  let updatedNote = null;
+  notesList = notesList.map((n) => {
+    if (n.id !== noteId) return n;
+    updatedNote = { ...n, checklist: nextChecklist, updatedAt: Date.now() };
+    return updatedNote;
+  });
+
+  if (!saveNotes(updatedNote ? "upsert" : "sync", updatedNote)) {
+    notesList = prevList;
+    return;
+  }
+
+  if (editingNoteChecklistKey && editingNoteChecklistKey.startsWith(`${noteId}:`)) {
+    editingNoteChecklistKey = null;
+  }
+  renderNotes();
+  showToast("Voce rimossa dall'elenco.");
+};
+
+window.addInlineChecklistItemToNote = function (e, noteId) {
+  if (e) e.preventDefault();
+  const formEl = e && e.target ? e.target : null;
+  const inputEl = formEl ? formEl.querySelector(".note-checklist-quick-add-input") : null;
+  const newText = inputEl ? inputEl.value.trim() : "";
+  if (!newText) return;
+
+  const prevList = [...notesList];
+  let updatedNote = null;
+  notesList = notesList.map((n) => {
+    if (n.id !== noteId) return n;
+    const existing = Array.isArray(n.checklist) ? n.checklist : [];
+    const nextChecklist = [
+      ...existing,
+      {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        text: newText,
+        done: false,
+      },
+    ];
+    updatedNote = { ...n, checklist: nextChecklist, updatedAt: Date.now() };
+    return updatedNote;
+  });
+
+  if (!saveNotes(updatedNote ? "upsert" : "sync", updatedNote)) {
+    notesList = prevList;
+    return;
+  }
+
+  renderNotes();
+  showToast("Voce aggiunta all'elenco.");
 };
 
 noteForm.addEventListener("submit", function (e) {
@@ -4397,21 +4600,7 @@ function buildIndexNoteExpandedHtml(note) {
   }
 
   if (Array.isArray(note.checklist) && note.checklist.length > 0) {
-    parts.push(`
-      <ul class="note-checklist-view">
-        ${note.checklist
-          .map(
-            (item, idx) => `
-            <li>
-              <label class="note-checklist-row ${item.done ? "is-done" : ""}">
-                <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleNoteChecklistItem(${note.id}, ${idx})">
-                <span>${escapeHtml(item.text)}</span>
-              </label>
-            </li>`
-          )
-          .join("")}
-      </ul>
-    `);
+    parts.push(buildNoteChecklistViewHtml(note));
   }
 
   if (note.audioData) {
@@ -7823,9 +8012,9 @@ async function buildSingleFileHtmlFromPage() {
 
   const [htmlTextRaw, cssText, bundleText, jsText] = await Promise.all([
     fetchLocalAssetTextWithCacheFallback("index.html", true),
-    fetchLocalAssetTextWithCacheFallback("style.css?v=27.0", false),
-    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=27.0", false),
-    fetchLocalAssetTextWithCacheFallback("app.js?v=27.0", false),
+    fetchLocalAssetTextWithCacheFallback("style.css?v=28.0", false),
+    fetchLocalAssetTextWithCacheFallback("reports-chart.bundle.js?v=28.0", false),
+    fetchLocalAssetTextWithCacheFallback("app.js?v=28.0", false),
   ]);
 
   let htmlText = htmlTextRaw;
